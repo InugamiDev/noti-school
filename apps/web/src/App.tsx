@@ -51,7 +51,7 @@ import Admin from './Admin';
 import { isSiteRoute, sitePages, SiteHeader, SiteFooter } from './site/SiteShell';
 import { ScrollFx, Words, heroIntro } from './site/Flash';
 import { t } from './ui/i18n';
-import { style, setStyle, scrollTimeline } from './ui/style-flag';
+import { style, scrollTimeline } from './ui/style-flag';
 import './ui/glass.css';
 import MarketingPages from './site/MarketingPages';
 import { HomeSections } from './site/Sections';
@@ -1117,13 +1117,7 @@ export default function App() {
           </div>
         </Show>
       </main>
-      <SiteFooter
-        paused={paused()}
-        reduced={reduced()}
-        toggle={() => setPaused((v) => !v)}
-        slim={appRoute()}
-        glass={{ on: style() === 'glass', toggle: () => setStyle(style() === 'glass' ? 'classic' : 'glass') }}
-      />
+      <SiteFooter slim={appRoute()} />
     </div>
   );
 }

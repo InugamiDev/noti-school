@@ -492,8 +492,8 @@ test("one pause preference stops new marketing reveals and transitions across ro
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await visit(page, "home");
-  await page.getByRole("button", { name: "Pause site motion", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Resume site motion", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Pause animation", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Resume animation", exact: true })).toBeVisible();
   await page.getByRole("contentinfo").locator('a[href="#/product"]').click();
   await expect(page.locator('[data-site-page="product"]')).toBeVisible();
   const bands = page.locator("main .site-band");
@@ -516,9 +516,12 @@ for (const preference of ["reduced", "paused"] as const) {
     await page.emulateMedia({
       reducedMotion: preference === "reduced" ? "reduce" : "no-preference",
     });
+    if (preference === "paused") {
+      // The hero's pause control is the only manual switch; its choice carries to other routes.
+      await visit(page, "home");
+      await page.getByRole("button", { name: "Pause animation", exact: true }).click();
+    }
     await visit(page, "product");
-    if (preference === "paused")
-      await page.getByRole("button", { name: "Pause site motion", exact: true }).click();
     await page.getByRole("button", { name: "Open navigation", exact: true }).click();
     await assertStillVisible(
       page.getByRole("navigation", { name: "Site navigation", exact: true }),

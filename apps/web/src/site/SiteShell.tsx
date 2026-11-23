@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
-import { ArrowUpRight, ChevronDown, Menu, Pause, Play, Sparkles, X } from 'lucide-solid';
+import { ArrowUpRight, ChevronDown, Menu, X } from 'lucide-solid';
 
 export const sitePages = {
   '/': [
@@ -252,14 +252,9 @@ const footerGroups = [
   },
 ] as const;
 
-export function SiteFooter(props: {
-  paused: boolean;
-  reduced: boolean;
-  toggle: () => void;
-  slim?: boolean;
-  /** Glass is the default style; this switches to classic and back. */
-  glass?: { on: boolean; toggle: () => void } | undefined;
-}) {
+// Owner decision 2026-11-24: no footer motion or style switches. The hero's own pause control and
+// the system reduced-motion setting still stop site motion.
+export function SiteFooter(props: { slim?: boolean }) {
   return (
     <footer class="site-footer" classList={{ 'site-footer-slim': !!props.slim }}>
       <Show when={!props.slim}>
@@ -309,22 +304,6 @@ export function SiteFooter(props: {
         >
           <a href="#/admin">For institutions</a>
           <a href="#/contact">Pilot enquiries</a>
-        </Show>
-        <button disabled={props.reduced} aria-pressed={props.paused} onClick={props.toggle}>
-          {props.paused || props.reduced ? <Play size={14} /> : <Pause size={14} />}
-          {props.reduced
-            ? 'System reduced motion'
-            : props.paused
-              ? 'Resume site motion'
-              : 'Pause site motion'}
-        </button>
-        <Show when={props.glass}>
-          {(glass) => (
-            <button class="glass-switch" aria-pressed={glass().on} onClick={glass().toggle} title="Switch between the glass and classic styles">
-              <Sparkles size={14} />
-              Glass style
-            </button>
-          )}
         </Show>
       </div>
     </footer>

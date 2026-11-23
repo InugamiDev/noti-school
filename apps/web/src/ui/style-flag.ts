@@ -1,9 +1,8 @@
 import { createSignal } from 'solid-js';
 
-// Design flag. Glass is the default; ?style=classic (search or hash query) or the footer switch
-// goes back to the solid clay style. The choice is remembered in localStorage.
+// Design flag. Glass is the only shipped style (owner decision 2026-11-24: no visitor switch).
+// ?style=classic (search or hash query) still shows the solid clay style for that page load only.
 export type Style = 'classic' | 'glass';
-const KEY = 'noti.style';
 const styles: Style[] = ['classic', 'glass'];
 
 const fromUrl = () => {
@@ -12,25 +11,14 @@ const fromUrl = () => {
   const value = search ?? hash;
   return styles.includes(value as Style) ? (value as Style) : undefined;
 };
-const stored = () => {
-  try {
-    const value = localStorage.getItem(KEY);
-    return styles.includes(value as Style) ? (value as Style) : undefined;
-  } catch {
-    return undefined;
-  }
-};
-const remember = (value: Style) => {
-  try {
-    localStorage.setItem(KEY, value);
-  } catch {
-    /* Optional. */
-  }
-};
 
-const initial = fromUrl();
-if (initial) remember(initial);
-const [style, setStyleSignal] = createSignal<Style>(initial ?? stored() ?? 'glass');
+// A 'classic' choice saved by the removed footer switch must not stick with no way back.
+try {
+  localStorage.removeItem('noti.style');
+} catch {
+  /* Optional. */
+}
+const [style] = createSignal<Style>(fromUrl() ?? 'glass');
 /** True where CSS scroll-driven animations frost the header without an IntersectionObserver. */
 export const scrollTimeline = typeof CSS !== 'undefined' && CSS.supports('animation-timeline', 'scroll()');
 
@@ -43,11 +31,6 @@ export function applyStyle(value: Style) {
     CSS.supports('backdrop-filter', 'url(#glass-refract) blur(1px)') &&
     'chrome' in window;
   document.documentElement.dataset.refract = refract ? 'on' : 'off';
-}
-export function setStyle(value: Style) {
-  remember(value);
-  setStyleSignal(value);
-  applyStyle(value);
 }
 export { style };
 applyStyle(style());

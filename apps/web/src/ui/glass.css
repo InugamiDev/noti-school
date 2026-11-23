@@ -246,11 +246,3 @@ html[data-style='glass'] {
   }
 }
 
-/* Footer switch between the glass default and the classic style. */
-.glass-switch {
-  font-size: 12px;
-}
-.glass-switch[aria-pressed='true'] {
-  background: var(--cyan-soft);
-  color: var(--cyan);
-}
