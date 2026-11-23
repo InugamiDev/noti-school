@@ -784,7 +784,7 @@
       "type": "object",
       "properties": {
         "user_ids": {
-          "minItems": 1,
+          "default": [],
           "maxItems": 100,
           "type": "array",
           "items": {
@@ -792,11 +792,18 @@
             "minLength": 1,
             "maxLength": 512
           }
+        },
+        "emails": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
         }
       },
-      "required": [
-        "user_ids"
-      ],
       "additionalProperties": false
     },
     "UserLookupResult": {
