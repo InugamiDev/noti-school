@@ -279,13 +279,15 @@ export default function App() {
   const motionChange = () => setReduced(motionQuery.matches);
   motionQuery.addEventListener('change', motionChange);
   onCleanup(() => motionQuery.removeEventListener('change', motionChange));
-  const [visible, setVisible] = createSignal(document.visibilityState === 'visible');
-  const visibility = () => setVisible(document.visibilityState === 'visible');
-  document.addEventListener('visibilitychange', visibility);
-  onCleanup(() => document.removeEventListener('visibilitychange', visibility));
-  // Workspace pages get a quieter header and a slim footer.
+  // Workspace pages get a quieter header and a slim footer. The account page is part of the public site
+  // (owner feedback 2026-11-24: the sign-in screen must keep the full navigation).
   const appRoute = () => !isSiteRoute(route());
-  const siteMotion = () => !paused() && !reduced() && visible();
+  const siteChrome = () => !appRoute() || route().startsWith('/auth');
+  // intent: tab switches must not restart site motion (owner feedback 2026-11-24: lag on every refocus).
+  // Hidden tabs are already throttled by the browser and the hero scene pauses on document.hidden itself;
+  // tying data-motion to visibility stripped every animation on blur and replayed them all on focus.
+  // status: done | confidence: high
+  const siteMotion = () => !paused() && !reduced();
   // Glass header: CSS scroll-driven animation frosts it where supported; elsewhere a top sentinel
   // and an IntersectionObserver set data-scrolled. No scroll handler either way.
   const [scrolled, setScrolled] = createSignal(false);
@@ -799,7 +801,7 @@ export default function App() {
           </filter>
         </svg>
       </Show>
-      <SiteHeader route={route()} signedIn={!!me()} app={appRoute()} />
+      <SiteHeader route={route()} signedIn={!!me()} app={!siteChrome()} />
       <main id="main" tabIndex={-1}>
         <div class="scroll-sentinel" ref={sentinel} aria-hidden="true" />
         <Show when={route() === '/' || transitioning()}>
@@ -1117,7 +1119,7 @@ export default function App() {
           </div>
         </Show>
       </main>
-      <SiteFooter slim={appRoute()} />
+      <SiteFooter slim={!siteChrome()} />
     </div>
   );
 }

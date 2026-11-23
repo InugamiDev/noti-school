@@ -261,6 +261,12 @@ test('the header drops its "Sign in" pill on the account page while signed out; 
   await expect(header.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
   await expect(header.getByRole('link', { name: 'Sources', exact: true })).toBeVisible();
   await expect(header.getByRole('link', { name: 'History', exact: true })).toBeVisible();
+  // The account page keeps the full public navigation and footer (owner feedback 2026-11-24).
+  if ((page.viewportSize()?.width ?? 0) >= 1100) {
+    const product = header.getByRole('navigation', { name: 'Product navigation' });
+    for (const name of ['Product', 'Students', 'Universities', 'Pricing']) await expect(product.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  await expect(page.locator('footer.site-footer')).not.toHaveClass(/site-footer-slim/);
   // The pill returns on every other page, and reads "Account" once signed in.
   await header.getByRole('link', { name: 'Sources', exact: true }).click();
   await expect(header.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();

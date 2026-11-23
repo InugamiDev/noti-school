@@ -183,3 +183,17 @@ test('context loss releases scene GPU resources when the fallback starts',async(
  // Unmount after loss must not fail or double-release.
  await page.getByRole('link',{name:'For institutions'}).click();await expect(page.locator('.archive')).toHaveCount(0);
 });
+// Owner feedback 2026-11-24: every tab-out/tab-in made the hero lag. Hiding the tab must not switch site
+// motion off (which stripped and replayed every animation) or rebuild the scene; it only pauses drawing.
+test('tab out and back in keeps site motion on and the same scene canvas',async({page})=>{
+ await page.addInitScript(()=>{const target=window as Window&{simulatedHidden:boolean};target.simulatedHidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>target.simulatedHidden});Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>target.simulatedHidden?'hidden':'visible'});});
+ await page.emulateMedia({reducedMotion:'no-preference'});await fixture(page);await page.goto('/');
+ const shell=page.locator('.app-shell');await expect(shell).toHaveAttribute('data-motion','on');await expect(page.locator('canvas')).toBeVisible();
+ await page.locator('canvas').evaluate(el=>{(el as HTMLCanvasElement&{marker?:string}).marker='first';});
+ await page.evaluate(()=>{(window as Window&{simulatedHidden:boolean}).simulatedHidden=true;document.dispatchEvent(new Event('visibilitychange'));});
+ await expect(shell).toHaveAttribute('data-motion','on');
+ await page.evaluate(()=>{(window as Window&{simulatedHidden:boolean}).simulatedHidden=false;document.dispatchEvent(new Event('visibilitychange'));});
+ await expect(shell).toHaveAttribute('data-motion','on');
+ expect(await page.locator('canvas').evaluate(el=>(el as HTMLCanvasElement&{marker?:string}).marker)).toBe('first');
+ await expect(page.locator('canvas')).toHaveCount(1);
+});
