@@ -17,10 +17,13 @@ export const Environment = z.object({
   AUTH_DATABASE_URL: optional,
   BETTER_AUTH_SECRET: optional,
   INTERNAL_AUTH_SECRET: optional,
-  API_BIND_ADDRESS: z.literal('127.0.0.1:3810').default('127.0.0.1:3810'),
+  // Fixed loopback ports. NODE_ENV=test alone may move them (other loopback ports >= 1024) so suites can
+  // run on the HomeLab beside the live stack; parseEnvironment enforces the defaults everywhere else.
+  API_BIND_ADDRESS: z.string().default('127.0.0.1:3810'),
   AUTH_BIND_HOST: z.literal('127.0.0.1').default('127.0.0.1'),
-  AUTH_PORT: z.literal('3811').default('3811'),
-  AUTH_INTERNAL_URL: z.literal('http://127.0.0.1:3811').default('http://127.0.0.1:3811'),
+  AUTH_PORT: z.string().default('3811'),
+  AUTH_INTERNAL_URL: z.string().default('http://127.0.0.1:3811'),
+  API_INTERNAL_URL: z.string().default('http://127.0.0.1:3810'),
   AI_LIVE_CALLS_ENABLED: boolean,
   EVIDENCE_PROVIDER: z.enum(['openai', 'jev']).default('openai'),
   AI_MODE: z.enum(['disabled', 'mock', 'live']).default('disabled'),
@@ -48,7 +51,12 @@ export const Environment = z.object({
   SMTP_PASSWORD: optional,
   SMTP_FROM: z.email().optional(),
   SMTP_TLS_MODE: z.enum(['starttls', 'implicit']).default('starttls'),
-  REGISTRATION_MODE: z.literal('invite_only').default('invite_only'),
+  // Owner decision 2026-11-24 (self-serve SaaS): 'institution_domains' also lets a verified address at an
+  // institution's registered email domain sign up and join as a student. Admins only ever by invitation.
+  REGISTRATION_MODE: z.enum(['invite_only', 'institution_domains']).default('invite_only'),
+  // 'cloudflare': the service sits behind the noti-school Cloudflare Tunnel (loopback peer), so the visitor
+  // address is CF-Connecting-IP, trusted only when the TCP peer is loopback. 'none' uses the socket peer.
+  TRUSTED_PROXY: z.enum(['none', 'cloudflare']).default('none'),
   // Owner decision 2026-11-18: when true, a valid invitation handed to the invitee by the operator counts as
   // proof of that email, so invite-only password sign-up works without SMTP. Off by default.
   AUTH_INVITE_VERIFIES_EMAIL: z.enum(['true', 'false']).default('false'),
@@ -107,6 +115,15 @@ export function parseEnvironment(
       : !['http:', 'https:'].includes(origin.protocol))
   )
     throw new Error('APP_ORIGIN must be an exact allowed origin');
+  const loopbackPort = (value: string) => /^[0-9]{4,5}$/.test(value) && Number(value) >= 1024 && Number(value) <= 65535;
+  const ports =
+    env.NODE_ENV === 'test'
+      ? /^127\.0\.0\.1:[0-9]{4,5}$/.test(env.API_BIND_ADDRESS) && loopbackPort(env.API_BIND_ADDRESS.split(':')[1]!) &&
+        loopbackPort(env.AUTH_PORT) && env.AUTH_INTERNAL_URL === `http://127.0.0.1:${env.AUTH_PORT}` &&
+        env.API_INTERNAL_URL === `http://${env.API_BIND_ADDRESS}`
+      : env.API_BIND_ADDRESS === '127.0.0.1:3810' && env.AUTH_PORT === '3811' &&
+        env.AUTH_INTERNAL_URL === 'http://127.0.0.1:3811' && env.API_INTERNAL_URL === 'http://127.0.0.1:3810';
+  if (!ports) throw new Error('Service ports must be the fixed loopback ports outside tests');
   if (env.NODE_ENV === 'production' && env.AI_MODE === 'mock')
     throw new Error('Mock mode is forbidden in production');
   if (env.AI_LIVE_CALLS_ENABLED !== (env.AI_MODE === 'live'))

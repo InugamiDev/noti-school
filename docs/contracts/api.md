@@ -204,3 +204,38 @@ self-limit is reached (a single institution's exhausted share ends only that ins
 abstention with an explanation), `unavailable/provider_failed` during a 30 s cooldown after another TinyFish failure, else available.
 Discovery quota, rate limits or timeouts during an ask produce an abstention with an explanation, not an error.
 Live TinyFish behaviour, allowance accounting and Jev calibration are unverified (loopback mocks only).
+
+## Self-serve SaaS (frozen 24 November 2026)
+
+Owner decisions: invitations show their address prefilled and locked; verified university addresses can
+join their institution as students (`REGISTRATION_MODE=institution_domains`); universities request a
+space and a platform operator approves it; admins manage everything in the app. Schemas are in
+`packages/contracts/src/index.ts`; data is in `migrations/0008_saas.sql`.
+
+| Method and path | Who | Body → response |
+| --- | --- | --- |
+| `POST /api/v1/invitations/preview` | anyone holding the token (rate limited) | `InvitationPreviewRequest` → `InvitationPreview`; 404 for unknown, expired, revoked or redeemed |
+| `POST /api/v1/institution-requests` | public (rate limited per visitor IP and per contact) | `InstitutionRequestCreate` → `InstitutionRequestReceived` (201) |
+| `GET /api/v1/institutions/{id}/members` | institution admin | `MemberPage` (emails/names via auth `UserLookup`) |
+| `PATCH /api/v1/institutions/{id}/members/{user_id}` | institution admin | `MemberUpdate` → `Member`; never demotes or revokes the last active admin or yourself |
+| `GET/POST /api/v1/institutions/{id}/invitations` | institution admin | `InvitationPage` / `InvitationCreate` → `InvitationCreated` (mailed through auth when email is available) |
+| `POST /api/v1/institutions/{id}/invitations/{invitation_id}/revoke` | institution admin | → `InvitationSummary` |
+| `POST /api/v1/institutions/{id}/invitations/{invitation_id}/resend` | institution admin | → `InvitationResent` (rotates the token; the old link stops working) |
+| `GET/POST /api/v1/institutions/{id}/email-domains` | institution admin | `EmailDomainPage` / `EmailDomainCreate` → `EmailDomain`; 409 if another institution owns it |
+| `DELETE /api/v1/institutions/{id}/email-domains/{domain}` | institution admin | 204 |
+| `GET /api/v1/operator/institution-requests?status=` | platform operator | `InstitutionRequestPage` |
+| `POST /api/v1/operator/institution-requests/{id}/decision` | platform operator | `InstitutionRequestDecision` → `InstitutionRequest`; approve creates institution + email domain + admin invitation mailed to the contact |
+| `GET /api/v1/me` | signed in | `Me` now includes `operator` |
+
+Internal, loopback only, `Authorization: Bearer INTERNAL_AUTH_SECRET`:
+
+| Direction | Path | Body → response |
+| --- | --- | --- |
+| auth → api | `POST /internal/domains/check` | `DomainCheck` → `DomainMatch`, 403 when no institution owns the domain |
+| auth → api | `POST /internal/memberships/domain-join` | `DomainJoin` → `Membership` (student only; revoked or deleted identities never rejoin) |
+| api → auth | `POST /internal/mail/invitation` | `InvitationMail` → 202 / 503 when mail is not configured |
+| api → auth | `POST /internal/users/lookup` | `UserLookup` → `UserLookupResult` |
+
+Services reach each other through `API_INTERNAL_URL` and `AUTH_INTERNAL_URL` (fixed to 3810/3811 except
+under `NODE_ENV=test`). With `TRUSTED_PROXY=cloudflare`, rate limits key on `CF-Connecting-IP` only when the
+TCP peer is loopback.

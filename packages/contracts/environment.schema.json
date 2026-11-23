@@ -34,8 +34,7 @@
     },
     "API_BIND_ADDRESS": {
       "default": "127.0.0.1:3810",
-      "type": "string",
-      "const": "127.0.0.1:3810"
+      "type": "string"
     },
     "AUTH_BIND_HOST": {
       "default": "127.0.0.1",
@@ -44,13 +43,15 @@
     },
     "AUTH_PORT": {
       "default": "3811",
-      "type": "string",
-      "const": "3811"
+      "type": "string"
     },
     "AUTH_INTERNAL_URL": {
       "default": "http://127.0.0.1:3811",
-      "type": "string",
-      "const": "http://127.0.0.1:3811"
+      "type": "string"
+    },
+    "API_INTERNAL_URL": {
+      "default": "http://127.0.0.1:3810",
+      "type": "string"
     },
     "AI_LIVE_CALLS_ENABLED": {
       "default": "false",
@@ -188,7 +189,18 @@
     "REGISTRATION_MODE": {
       "default": "invite_only",
       "type": "string",
-      "const": "invite_only"
+      "enum": [
+        "invite_only",
+        "institution_domains"
+      ]
+    },
+    "TRUSTED_PROXY": {
+      "default": "none",
+      "type": "string",
+      "enum": [
+        "none",
+        "cloudflare"
+      ]
     },
     "AUTH_INVITE_VERIFIES_EMAIL": {
       "default": "false",

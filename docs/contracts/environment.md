@@ -92,3 +92,9 @@ validation cannot prove the later app's routing/security behavior. noti.school D
 The logrotate template caps individual rotated files when run by the existing host rotation lifecycle;
 `size 10M` is not an instantaneous disk quota. Coordinator must verify scheduling/frequency and available
 disk alerts. No PM2 plugin, daemon, provisioning, DNS, tunnel changes or production starts are executed.
+
+## Self-serve SaaS switches (24 November 2026)
+
+- `REGISTRATION_MODE`: `invite_only` (default) or `institution_domains`, which also lets a verified address at an institution's registered email domain sign up and join as a student. Admin roles only ever come from invitations.
+- `TRUSTED_PROXY`: `none` (default) or `cloudflare`. Behind the noti-school tunnel every TCP peer is loopback, so `cloudflare` keys rate limits on `CF-Connecting-IP`, trusted only from a loopback peer.
+- `API_INTERNAL_URL`, `API_BIND_ADDRESS`, `AUTH_PORT`, `AUTH_INTERNAL_URL`: fixed to 3810/3811 except under `NODE_ENV=test`, where suites may use other loopback ports ≥ 1024 so they can run on the HomeLab beside the live stack.

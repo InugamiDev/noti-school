@@ -26,7 +26,7 @@ export const AccountDeleted = object({ deleted: z.literal(true) });
 export const Institution = object({ id, slug: text, name: text, kind: z.enum(['school', 'personal']), domains: z.array(text.max(253)).max(20), coverage: z.enum(['none', 'synthetic_demo', 'approved_sources', 'web_discovery']) });
 export const Membership = object({ institution_id: id, role: z.enum(['student', 'admin']) });
 export const Session = object({ user_id: text, session_id: text, email_verified: z.literal(true), expires_at: time });
-export const Me = object({ identity: Session, memberships: z.array(Membership) });
+export const Me = object({ identity: Session, memberships: z.array(Membership), operator: z.boolean().default(false) });
 export const PageQuery = object({ cursor: z.string().max(1024).optional(), limit: z.coerce.number().int().min(1).max(100).default(20) });
 export const Locator = object({ page: z.number().int().positive().nullable(), section: z.string().max(500).nullable(), start_char: z.number().int().nonnegative(), end_char: z.number().int().positive() });
 export const Source = object({ id, institution_id: id, title: text, kind: z.enum(['pdf', 'text', 'url']), original_url: httpsUrl.nullable(), visibility: z.enum(['institution', 'admin']), current_version_id: id.nullable(), created_at: time });
@@ -78,6 +78,38 @@ export const InstitutionDomains = object({ domains: z.array(text.max(253)).min(1
 export const DiscoveryPage = object({ items: z.array(Discovery), next_cursor: z.null() });
 export const ChunkPage = page(Chunk);
 export const FeedbackContext = object({ feedback: Feedback, question: z.string().max(4000), answer: Answer });
-export const Schemas = { Confidence, WebDocument, WebDocumentPage, WebDocumentAction, InstitutionDomains, ChunkPage, FeedbackContext, IdentityCapabilities, AccountDelete, AccountDeleted, Conversation, ConversationPage, GraphEntityCreate, GraphEdgeCreate, GraphEdgeAction, Discovery, DiscoveryPage, ApiError, Capabilities, Institution, Membership, Session, Me, PageQuery, Locator, Source, Version, Chunk, Evidence, GraphEntity, GraphEdge, AskRequest, Answer, FeedbackRequest, Feedback, SourceCreate, VersionCreate, VersionAction, Job, SearchRequest, Budget, Health, InvitationCheck, InvitationValid, InvitationRedeem, PublicInvitationRedeem, FeedbackAction, InstitutionPage: page(Institution), SourcePage: page(Source), VersionPage: page(Version), FeedbackPage: page(Feedback), EvidencePage: page(Evidence), AnswerPage: page(Answer), GraphEdgePage: page(GraphEdge) };
+// intent: self-serve SaaS contract (owner decision 2026-11-24): invitee sees a locked address, admins
+//         manage members/invitations/email domains, universities request a space, operators decide.
+// status: frozen by P0 before the SaaS campaign; endpoints are listed in docs/contracts/api.md.
+const emailDomain = z.string().max(253).regex(/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/);
+const lowerEmail = z.email().max(254).transform(v => v.trim().toLowerCase());
+export const Role = z.enum(['student', 'admin']);
+/** POST /api/v1/invitations/preview: what the holder of a valid, unexpired, unrevoked token may see. */
+export const InvitationPreviewRequest = object({ token: text.max(256) });
+export const InvitationPreview = object({ email: z.email().nullable(), institution_name: text.max(200), role: Role, expires_at: time });
+export const InvitationCreate = object({ email: lowerEmail, role: Role, expires_hours: z.number().int().min(1).max(168).default(72) });
+export const InvitationSummary = object({ id, email: z.email().nullable(), role: Role, created_at: time, expires_at: time, redeemed_at: time.nullable(), revoked_at: time.nullable(), state: z.enum(['pending', 'redeemed', 'expired', 'revoked']) });
+/** Admins get the link once so they can hand it over when mail is unavailable; it is never listed again. */
+export const InvitationCreated = object({ invitation: InvitationSummary, link: z.url(), emailed: z.boolean() });
+export const InvitationResent = object({ emailed: z.boolean() });
+export const Member = object({ user_id: text.max(512), email: z.email().nullable(), name: z.string().max(200).nullable(), role: Role, revoked: z.boolean() });
+export const MemberUpdate = object({ role: Role.optional(), revoked: z.literal(true).optional() }).refine(v => v.role !== undefined || v.revoked !== undefined, 'Nothing to change');
+export const EmailDomain = object({ domain: emailDomain, created_at: time });
+export const EmailDomainCreate = object({ domain: emailDomain });
+export const InstitutionRequestCreate = object({ name: text.min(2).max(200), website: httpsUrl, email_domain: emailDomain, contact_name: text.max(200), contact_email: lowerEmail, role_title: z.string().trim().max(200).optional(), message: z.string().trim().max(2000).optional() });
+export const InstitutionRequestReceived = object({ id, status: z.literal('pending') });
+export const InstitutionRequest = object({ id, name: text, website: httpsUrl, email_domain: emailDomain, contact_name: text, contact_email: z.email(), role_title: z.string().nullable(), message: z.string().nullable(), status: z.enum(['pending', 'approved', 'rejected']), institution_id: id.nullable(), created_at: time, decided_at: time.nullable() });
+/** Approve creates the institution, its email domain and an admin invitation mailed to the contact. */
+export const InstitutionRequestDecision = object({ decision: z.enum(['approve', 'reject']), slug: z.string().regex(/^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/).optional() });
+export const Operator = object({ operator: z.literal(true) });
+// Internal (auth ⇄ api, bearer INTERNAL_AUTH_SECRET, loopback only).
+export const DomainCheck = object({ email: lowerEmail });
+export const DomainMatch = object({ institution_id: id, institution_name: text.max(200) });
+export const DomainJoin = object({ user_id: text.max(512), email: lowerEmail, email_verified: z.literal(true) });
+export const InvitationMail = object({ email: lowerEmail, link: z.url(), institution_name: text.max(200), role: Role, expires_at: time, language: Language.default('en') });
+export const UserLookup = object({ user_ids: z.array(text.max(512)).min(1).max(100) });
+export const UserLookupResult = object({ users: z.array(object({ user_id: text.max(512), email: z.email(), name: z.string().max(200).nullable() })).max(100) });
+
+export const Schemas = { Role, InvitationPreviewRequest, InvitationPreview, InvitationCreate, InvitationSummary, InvitationCreated, InvitationResent, Member, MemberUpdate, EmailDomain, EmailDomainCreate, InstitutionRequestCreate, InstitutionRequestReceived, InstitutionRequest, InstitutionRequestDecision, Operator, DomainCheck, DomainMatch, DomainJoin, InvitationMail, UserLookup, UserLookupResult, MemberPage: page(Member), InvitationPage: page(InvitationSummary), EmailDomainPage: page(EmailDomain), InstitutionRequestPage: page(InstitutionRequest), Confidence, WebDocument, WebDocumentPage, WebDocumentAction, InstitutionDomains, ChunkPage, FeedbackContext, IdentityCapabilities, AccountDelete, AccountDeleted, Conversation, ConversationPage, GraphEntityCreate, GraphEdgeCreate, GraphEdgeAction, Discovery, DiscoveryPage, ApiError, Capabilities, Institution, Membership, Session, Me, PageQuery, Locator, Source, Version, Chunk, Evidence, GraphEntity, GraphEdge, AskRequest, Answer, FeedbackRequest, Feedback, SourceCreate, VersionCreate, VersionAction, Job, SearchRequest, Budget, Health, InvitationCheck, InvitationValid, InvitationRedeem, PublicInvitationRedeem, FeedbackAction, InstitutionPage: page(Institution), SourcePage: page(Source), VersionPage: page(Version), FeedbackPage: page(Feedback), EvidencePage: page(Evidence), AnswerPage: page(Answer), GraphEdgePage: page(GraphEdge) };
 export type AskInput = z.infer<typeof AskRequest>;
 export type AnswerOutput = z.infer<typeof Answer>;
