@@ -2202,6 +2202,14 @@
             "reason"
           ],
           "additionalProperties": false
+        },
+        "registration": {
+          "default": "invite_only",
+          "type": "string",
+          "enum": [
+            "invite_only",
+            "institution_domains"
+          ]
         }
       },
       "required": [
@@ -2793,6 +2801,14 @@
             "reason"
           ],
           "additionalProperties": false
+        },
+        "registration": {
+          "default": "invite_only",
+          "type": "string",
+          "enum": [
+            "invite_only",
+            "institution_domains"
+          ]
         }
       },
       "required": [
