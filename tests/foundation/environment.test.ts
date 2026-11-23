@@ -72,6 +72,10 @@ test('reject unsafe production, proxy, mode and credential settings', () => {
     { NODE_ENV: 'test', AUTH_PORT: '3911' },
     { REGISTRATION_MODE: 'open' },
     { TRUSTED_PROXY: 'any' },
+    { TRUSTED_PROXY: 'cloudflare' },
+    { TRUSTED_PROXY: 'cloudflare', EDGE_SECRET: 'short' },
+    { NODE_ENV: 'test', APP_ORIGIN: 'https://noti.school' },
+    { NODE_ENV: 'test', DATABASE_URL: 'postgresql://noti_school_api:fixture@127.0.0.1/noti_school' },
   ])
     assert.throws(() => parseEnvironment(input));
 });
@@ -82,7 +86,8 @@ test('tests alone may move both services to other loopback ports; defaults stay 
   assert.equal(fixed.env.API_BIND_ADDRESS, '127.0.0.1:3810');
   assert.equal(fixed.env.REGISTRATION_MODE, 'invite_only');
   assert.equal(fixed.env.TRUSTED_PROXY, 'none');
-  assert.equal(parseEnvironment({ REGISTRATION_MODE: 'institution_domains', TRUSTED_PROXY: 'cloudflare' }).env.REGISTRATION_MODE, 'institution_domains');
+  assert.equal(parseEnvironment({ REGISTRATION_MODE: 'institution_domains', TRUSTED_PROXY: 'cloudflare', EDGE_SECRET: 'e'.repeat(32) }).env.REGISTRATION_MODE, 'institution_domains');
+  assert.equal(parseEnvironment({ NODE_ENV: 'test', DATABASE_URL: 'postgresql://noti_school_api:fixture@127.0.0.1/noti_school_test_x' }).env.NODE_ENV, 'test');
 });
 test('migration target guard rejects shared DBs, remote hosts, role confusion and override options', () => {
   const ok = 'postgresql://noti_school_migrator:fixture@127.0.0.1/noti_school_test_foundation';

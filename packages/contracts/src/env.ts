@@ -57,6 +57,10 @@ export const Environment = z.object({
   // 'cloudflare': the service sits behind the noti-school Cloudflare Tunnel (loopback peer), so the visitor
   // address is CF-Connecting-IP, trusted only when the TCP peer is loopback. 'none' uses the socket peer.
   TRUSTED_PROXY: z.enum(['none', 'cloudflare']).default('none'),
+  // With TRUSTED_PROXY=cloudflare, CF-Connecting-IP is trusted only on requests carrying
+  // X-Noti-Edge: EDGE_SECRET, which the HomeLab edge adds solely on its cloudflared-only listener
+  // (a loopback peer alone proves nothing: SSH tunnels and other local processes are loopback too).
+  EDGE_SECRET: optional,
   // Owner decision 2026-11-18: when true, a valid invitation handed to the invitee by the operator counts as
   // proof of that email, so invite-only password sign-up works without SMTP. Off by default.
   AUTH_INVITE_VERIFIES_EMAIL: z.enum(['true', 'false']).default('false'),
@@ -124,6 +128,14 @@ export function parseEnvironment(
       : env.API_BIND_ADDRESS === '127.0.0.1:3810' && env.AUTH_PORT === '3811' &&
         env.AUTH_INTERNAL_URL === 'http://127.0.0.1:3811' && env.API_INTERNAL_URL === 'http://127.0.0.1:3810';
   if (!ports) throw new Error('Service ports must be the fixed loopback ports outside tests');
+  if (env.TRUSTED_PROXY === 'cloudflare' && (!env.EDGE_SECRET || env.EDGE_SECRET.length < 32))
+    throw new Error('TRUSTED_PROXY=cloudflare requires EDGE_SECRET of at least 32 characters');
+  // Test mode may move ports and relax cookies, so it must never touch live data or a public origin.
+  if (env.NODE_ENV === 'test') {
+    if (!['localhost', '127.0.0.1'].includes(origin.hostname)) throw new Error('Test mode requires a loopback APP_ORIGIN');
+    if (env.DATABASE_URL) databaseTarget(env.DATABASE_URL, 'api', true);
+    if (env.AUTH_DATABASE_URL) databaseTarget(env.AUTH_DATABASE_URL, 'auth', true);
+  }
   if (env.NODE_ENV === 'production' && env.AI_MODE === 'mock')
     throw new Error('Mock mode is forbidden in production');
   if (env.AI_LIVE_CALLS_ENABLED !== (env.AI_MODE === 'live'))

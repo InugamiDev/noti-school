@@ -239,3 +239,17 @@ Internal, loopback only, `Authorization: Bearer INTERNAL_AUTH_SECRET`:
 Services reach each other through `API_INTERNAL_URL` and `AUTH_INTERNAL_URL` (fixed to 3810/3811 except
 under `NODE_ENV=test`). With `TRUSTED_PROXY=cloudflare`, rate limits key on `CF-Connecting-IP` only when the
 TCP peer is loopback.
+
+### Amendments after independent review (24 November 2026, before any implementation)
+
+1. **Schools only.** Members, invitations and email-domain endpoints exist only for `kind='school'` institutions (SQL-enforced); personal spaces answer 404 and can never invite or claim domains.
+2. **Domain ownership.** A domain admits self sign-up only when `verified_at` is set: by an operator (`POST /api/v1/operator/email-domains/{domain}/verify`, `GET /api/v1/operator/email-domains?verified=false`) or by approving a request whose contact address is at that domain (the emailed admin invitation proves mailbox control). Public webmail domains are always refused. `EmailDomain.verified` reports it.
+3. **Requests** must come from an address at the claimed domain (DB check); one pending request per domain and per contact; decisions record `decided_by` and an optional `reason`; approval claims the row first (`UPDATE … WHERE status='pending' RETURNING`).
+4. **Invitations:** check, redeem and preview require `revoked_at IS NULL`; revoke and redeem are mutually exclusive (DB check). Approval-issued invitations set `issued_by_operator=true` and are authorised through `platform_operators`; no phantom `operator:` memberships, and such ids never count as admins. Resend returns the new `link`. `email` is erased on redeem, revoke and account deletion. Preview reports `account_exists`.
+5. **Last-admin guard** locks the institution row (`FOR UPDATE`) before counting active admins.
+6. **Public eligibility:** `POST /api/v1/registration/eligibility` (`EligibilityRequest` → `Eligibility`), rate limited, answers only for verified school domains; sign-up refusals stay generic.
+7. **Audit:** role changes, removals, invitations, domain claims and verification, request decisions and operator grants append to `product.audit_events`; memberships record `via` and `created_at`.
+8. **Proxy IP:** `TRUSTED_PROXY=cloudflare` requires `EDGE_SECRET`; services trust `CF-Connecting-IP` only with `X-Noti-Edge: EDGE_SECRET`, added by the edge solely on its cloudflared-only listener, and strip that header otherwise.
+9. **Test isolation:** `NODE_ENV=test` refuses a non-loopback `APP_ORIGIN` and any database not named `noti_school_test_*`.
+10. **Deploy order:** Rust must accept `registration` and `operator`/`email` additions in the same release as auth and web; identity never fails closed on an added field.
+11. **Edge:** the Worker refuses `/internal` (404); the HomeLab edge also refuses `/internal`.

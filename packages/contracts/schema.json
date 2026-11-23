@@ -2,6 +2,47 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://noti.school/contracts/v1",
   "$defs": {
+    "EligibilityRequest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "format": "email",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+        }
+      },
+      "required": [
+        "email"
+      ],
+      "additionalProperties": false
+    },
+    "Eligibility": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "eligible": {
+          "type": "boolean"
+        },
+        "institution_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "eligible",
+        "institution_name"
+      ],
+      "additionalProperties": false
+    },
     "Role": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
@@ -57,13 +98,17 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "account_exists": {
+          "type": "boolean"
         }
       },
       "required": [
         "email",
         "institution_name",
         "role",
-        "expires_at"
+        "expires_at",
+        "account_exists"
       ],
       "additionalProperties": false
     },
@@ -289,10 +334,15 @@
       "properties": {
         "emailed": {
           "type": "boolean"
+        },
+        "link": {
+          "type": "string",
+          "format": "uri"
         }
       },
       "required": [
-        "emailed"
+        "emailed",
+        "link"
       ],
       "additionalProperties": false
     },
@@ -379,11 +429,15 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "verified": {
+          "type": "boolean"
         }
       },
       "required": [
         "domain",
-        "created_at"
+        "created_at",
+        "verified"
       ],
       "additionalProperties": false
     },
@@ -548,6 +602,12 @@
               "type": "null"
             }
           ]
+        },
+        "decision_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -562,7 +622,8 @@
         "status",
         "institution_id",
         "created_at",
-        "decided_at"
+        "decided_at",
+        "decision_reason"
       ],
       "additionalProperties": false
     },
@@ -580,6 +641,10 @@
         "slug": {
           "type": "string",
           "pattern": "^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -972,11 +1037,15 @@
                 "type": "string",
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "verified": {
+                "type": "boolean"
               }
             },
             "required": [
               "domain",
-              "created_at"
+              "created_at",
+              "verified"
             ],
             "additionalProperties": false
           }
@@ -1078,6 +1147,12 @@
                     "type": "null"
                   }
                 ]
+              },
+              "decision_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -1092,7 +1167,8 @@
               "status",
               "institution_id",
               "created_at",
-              "decided_at"
+              "decided_at",
+              "decision_reason"
             ],
             "additionalProperties": false
           }
@@ -2991,6 +3067,19 @@
         "operator": {
           "default": false,
           "type": "boolean"
+        },
+        "email": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "email",
+              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
