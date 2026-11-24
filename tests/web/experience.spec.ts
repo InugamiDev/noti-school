@@ -20,18 +20,18 @@ for(const size of [{name:'desktop',width:1440,height:900},{name:'wide',width:192
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const prompt=page.getByRole('textbox', { name: /^(Your question|Câu hỏi của bạn)$/ });await prompt.fill('Tôi có thể tìm quy chế học vụ và các biểu mẫu chính thức ở đâu? '.repeat(3));
  expect(await prompt.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})).toBe(true);
- await page.keyboard.press('Tab');await expect(page.getByLabel('Answer language')).toBeFocused();
+ await page.keyboard.press('Tab');await expect(page.getByLabel(/^(Answer language|Ngôn ngữ trả lời)$/)).toBeFocused();
  await page.getByRole('button', { name: /^(Ask|Hỏi)$/ }).click();await expect(page.getByRole('alert')).toContainText('Answers are temporarily unavailable');
- await expect(prompt).toHaveValue(/Tôi có thể/);await page.getByRole('link',{name:'Sign in',exact:true}).first().click();
- // The Vietnamese question set the app language, and the account page follows it.
+ await expect(prompt).toHaveValue(/Tôi có thể/);await page.getByRole('link',{name:/^(Sign in|Đăng nhập)$/}).first().click();
+ // The Vietnamese question set the app language, and the account page and site navigation follow it.
  await expect(page.getByRole('heading',{name:/^(Welcome to noti\.school|Chào mừng đến với noti\.school)$/})).toBeVisible();
  await expect(page.getByText(/Sign-in availability is not confirmed\.|Chưa xác nhận được tình trạng đăng nhập\./)).toBeVisible();await expect(page.locator('form').getByRole('button',{name:/^(Sign in|Đăng nhập)$/})).toHaveCount(0);await expect(page.getByRole('button',{name:/passkey/i})).toHaveCount(0);
- await page.getByRole('link',{name:'Sources',exact:true}).click();await expect(page.getByRole('alert')).toContainText('unavailable');
+ await page.getByRole('link',{name:/^(Sources|Nguồn)$/}).click();await expect(page.getByRole('alert')).toContainText('unavailable');
  await page.goto('/#/');await expect(page.getByRole('textbox', { name: /^(Your question|Câu hỏi của bạn)$/ })).toHaveValue(/Tôi có thể/);
 });
 test('available identity still reports a failed sign-in request without claiming success',async({page})=>{
  await fixture(page);await page.route('**/api/v1/capabilities',route=>route.fulfill({json:{mode:'disabled',answers:capability,indexing:capability,discovery:capability,google:capability,email:capability,password:{state:'available',reason:'ready'},passkey:capability,identity:{state:'available',reason:'ready'}}}));
- await page.goto('/#/auth');await page.getByLabel('Email',{exact:true}).fill('synthetic@example.test');await page.getByLabel('Password',{exact:true}).fill('synthetic-password');const submit=page.locator('form').getByRole('button',{name:'Sign in',exact:true});await expect(submit).toBeEnabled();await submit.click();await expect(page.getByRole('status')).toContainText('unavailable');
+ await page.goto('/#/auth');await page.getByLabel('Email',{exact:true}).fill('synthetic@example.test');await page.getByLabel('Password',{exact:true}).fill('synthetic-password');const submit=page.locator('form').getByRole('button',{name:'Sign in',exact:true});await expect(submit).toBeEnabled();await submit.click();await expect(page.getByRole('alert')).toContainText('unavailable');
 });
 for(const size of [{name:'desktop',width:1440,height:900},{name:'wide',width:1920,height:1080},{name:'mobile',width:390,height:844}])test(`actual canvas pixels move, pause, and reduced-motion remain stable: ${size.name}`,async({page})=>{
  // Stabilised, not weakened. The scene is drawn by software WebGL (SwiftShader) and each full-canvas

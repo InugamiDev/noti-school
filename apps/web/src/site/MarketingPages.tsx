@@ -1,4 +1,4 @@
-import { For, Match, Switch, type JSX } from 'solid-js';
+import { For, Match, Show, Switch, type JSX } from 'solid-js';
 import { ArrowUpRight, BookOpen, Languages, ArrowRight } from 'lucide-solid';
 import { Band } from './Band';
 import { Closing, DocumentRows, Workflow } from './Sections';
@@ -6,6 +6,9 @@ import ProductExample from './ProductExample';
 import { Contact, Help } from './HelpContact';
 import type { SiteRoute } from './SiteShell';
 import type { Lang } from '../ui/format';
+import { t } from '../ui/i18n';
+import { byRegistration, methodsLine, type Access } from './access';
+import RequestSpace from './RequestSpace';
 
 const introductions = {
   '/product': [
@@ -75,8 +78,10 @@ function TextSection(props: { title: string; children: JSX.Element }) {
 }
 
 // intent: distinct product pages without replacing the application route controller; status: implemented.
-export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; motion: boolean; lang: Lang }) {
+export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; motion: boolean; lang: Lang } & Access) {
   const intro = () => introductions[props.route];
+  // Access wording follows the registration mode the server reports (see access.ts).
+  const access = (invite: Parameters<typeof t>[1], domains: Parameters<typeof t>[1]) => t(props.lang, byRegistration(props, invite, domains));
   return (
     <article
       class={`site-content site-page site-page-${props.route.slice(1)}`}
@@ -85,7 +90,9 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
       <div class="site-page-heading">
         <span class="site-label">{intro()[0]}</span>
         <h1 tabIndex={-1}>{intro()[1]}</h1>
-        <p>{intro()[2]}</p>
+        <Show when={props.route === '/pricing'} fallback={<p>{intro()[2]}</p>}>
+          <p lang={props.lang}>{access('accessPricingIntroInvite', 'accessPricingIntroDomains')}</p>
+        </Show>
       </div>
       <Switch>
         <Match when={props.route === '/product'}>
@@ -251,6 +258,9 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
               Discuss a pilot <ArrowRight size={18} />
             </a>
           </Band>
+          <Band motion={props.motion} class="site-request-band">
+            <RequestSpace lang={props.lang} />
+          </Band>
         </Match>
         <Match when={props.route === '/pricing'}>
           <Band motion={props.motion} class="site-access">
@@ -261,22 +271,20 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
                 <br />
                 with a defined scope.
               </h2>
-              <p>
-                During the pilot, students join through an invitation and institutions work with us
-                directly on their collection.
-              </p>
+              <p lang={props.lang}>{access('accessModelInvite', 'accessModelDomains')}</p>
             </div>
             <dl>
               <div>
                 <dt>Student access</dt>
-                <dd>
-                  By invitation. Sign in with your pilot account or Google.
+                <dd lang={props.lang}>
+                  {[access('accessStudentInvite', 'accessStudentDomains'), methodsLine(props.lang, props.methods)].filter(Boolean).join(' ')}
                 </dd>
               </div>
               <div>
                 <dt>Institutional participation</dt>
                 <dd>
-                  Plan your document collection, reviewers and rollout with us.
+                  Plan your document collection, reviewers and rollout with us.{' '}
+                  <a href="#/universities" lang={props.lang}>{t(props.lang, 'requestTitle')}</a>
                 </dd>
               </div>
               <div>
@@ -287,7 +295,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
           </Band>
           <Band motion={props.motion} class="site-audiences">
             <div>
-              <h2>Already invited?</h2>
+              <h2 lang={props.lang}>{access('accessReturningInvite', 'accessReturningDomains')}</h2>
               <p>
                 Sign in to pick up your questions and saved conversations.
               </p>
@@ -347,7 +355,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
         </Match>
         <Match when={props.route === '/help'}>
           <Band motion={props.motion} class="site-help-band">
-            <Help lang={props.lang} />
+            <Help lang={props.lang} access={props} />
           </Band>
         </Match>
         <Match when={props.route === '/contact'}>
@@ -453,9 +461,9 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
             <p class="site-draft-notice">Draft pilot material · pending public-release review</p>
             <TextSection title="Purpose and status">
               <p>
-                noti.school is an independent university information assistant in development. Pilot
-                access is limited and invitation-bound. These notes describe intended use; they are
-                not presented as a finalized legal agreement.
+                noti.school is an independent university information assistant in development.{' '}
+                <span lang={props.lang}>{access('accessTermsInvite', 'accessTermsDomains')}</span> These notes describe
+                intended use; they are not presented as a finalized legal agreement.
               </p>
             </TextSection>
             <TextSection title="Confirm important decisions">
@@ -506,7 +514,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
                 ],
                 [
                   'Accounts and collections',
-                  'Invitation-based accounts with Google sign-in, saved conversations, document review and collection administration.',
+                  access('accessChangelogInvite', 'accessChangelogDomains'),
                 ],
                 [
                   'Product website and example',

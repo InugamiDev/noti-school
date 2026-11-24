@@ -117,3 +117,16 @@
 .danger {
   color: var(--vermilion);
 }
+
+/* Signed out: the page says so, with the way in, instead of an empty list. */
+.history-signed-out {
+  margin-top: 18px;
+}
+.history-signed-out h2 {
+  margin: 0;
+  font-size: 22px;
+  color: var(--ink);
+}
+.history-signed-out p {
+  max-width: 44ch;
+}

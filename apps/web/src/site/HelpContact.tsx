@@ -3,13 +3,14 @@ import { Select } from '../ui/Select';
 import { ArrowUpRight, Search, ArrowRight } from 'lucide-solid';
 import { questions } from './Sections';
 import type { Lang } from '../ui/format';
+import type { Access } from './access';
 
-export function Help(props: { lang: Lang }) {
+export function Help(props: { lang: Lang; access: Access }) {
   const [query, setQuery] = createSignal('');
   const [category, setCategory] = createSignal('All');
   const results = createMemo(() => {
     const term = query().trim().toLocaleLowerCase();
-    return questions(props.lang).filter(
+    return questions(props.lang, props.access).filter(
       (item) =>
         (category() === 'All' || item.category === category()) &&
         `${item.question} ${item.answer}`.toLocaleLowerCase().includes(term),

@@ -1,5 +1,7 @@
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import { ArrowUpRight, ChevronDown, Menu, X } from 'lucide-solid';
+import { fill, t, type StringKey } from '../ui/i18n';
+import type { Lang } from '../ui/format';
 
 export const sitePages = {
   '/': [
@@ -57,22 +59,26 @@ export function isSiteRoute(route: string): route is SiteRoute {
   return Object.hasOwn(sitePages, route);
 }
 
-const productLinks = [
-  ['Product', '/product'],
-  ['Students', '/students'],
-  ['Universities', '/universities'],
-  ['Pricing', '/pricing'],
-] as const;
-const resourceLinks = [
-  ['Help', '/help'],
-  ['About', '/about'],
-  ['Changelog', '/changelog'],
-  ['Security', '/security'],
-  ['Contact', '/contact'],
-] as const;
+// Labels are i18n keys: the header and footer follow the language the visitor chose.
+type NavLink = readonly [label: StringKey | 'GitHub', path: string];
+const productLinks: readonly NavLink[] = [
+  ['navProduct', '/product'],
+  ['navStudents', '/students'],
+  ['navUniversities', '/universities'],
+  ['navPricing', '/pricing'],
+];
+const resourceLinks: readonly NavLink[] = [
+  ['navHelp', '/help'],
+  ['navAbout', '/about'],
+  ['navChangelog', '/changelog'],
+  ['navSecurity', '/security'],
+  ['navContact', '/contact'],
+];
+const linkText = (lang: Lang, label: NavLink[0]) => (label === 'GitHub' ? label : t(lang, label));
 
 // intent: preserve direct workspace entry while expanding product navigation; status: implemented.
-export function SiteHeader(props: { route: string; signedIn: boolean; app?: boolean }) {
+export function SiteHeader(props: { route: string; signedIn: boolean; app?: boolean; lang: Lang }) {
+  const label = (key: StringKey) => t(props.lang, key);
   const [open, setOpen] = createSignal(false);
   const [resources, setResources] = createSignal(false);
   let header!: HTMLElement;
@@ -111,6 +117,7 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
   return (
     <header
       class="site-header"
+      lang={props.lang}
       classList={{ 'site-header-app': !!props.app }}
       ref={(node) => {
         header = node;
@@ -119,18 +126,18 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
         if (event.relatedTarget instanceof Node && !header.contains(event.relatedTarget)) close();
       }}
     >
-      <a class="wordmark" href="#/" aria-label="noti.school home">
+      <a class="wordmark" href="#/" aria-label={label('navHome')}>
         <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
           <rect width="64" height="64" rx="16" />
           <path d="M17 49V21M17 33q0-12 11-12t11 12v16" />
           <circle cx="51" cy="44.5" r="5.5" />
         </svg>
       </a>
-      <nav class="site-desktop" aria-label="Product navigation">
+      <nav class="site-desktop" aria-label={label('navProductLabel')}>
         <For each={productLinks}>
-          {([label, path]) => (
+          {([name, path]) => (
             <a href={`#${path}`} aria-current={props.route === path ? 'page' : undefined}>
-              {label}
+              {linkText(props.lang, name)}
             </a>
           )}
         </For>
@@ -143,14 +150,14 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
             aria-controls="site-resources"
             onClick={() => setResources((v) => !v)}
           >
-            Resources <ChevronDown size={14} />
+            {label('navResources')} <ChevronDown size={14} />
           </button>
           <Show when={resources()}>
             <div class="site-resource-menu" id="site-resources">
               <For each={resourceLinks}>
-                {([label, path]) => (
+                {([name, path]) => (
                   <a href={`#${path}`} onClick={close}>
-                    {label}
+                    {linkText(props.lang, name)}
                   </a>
                 )}
               </For>
@@ -158,12 +165,12 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
           </Show>
         </div>
       </nav>
-      <nav class="site-workspace" aria-label="Main navigation">
+      <nav class="site-workspace" aria-label={label('navMainLabel')}>
         <a href="#/sources" aria-current={props.route.startsWith('/sources') ? 'page' : undefined}>
-          Sources
+          {label('navSources')}
         </a>
         <a href="#/history" aria-current={props.route.startsWith('/history') ? 'page' : undefined}>
-          History
+          {label('navHistory')}
         </a>
         {/* A signed-out visitor on the account page is already at sign-in, so the pill would point at itself. */}
         <Show when={props.signedIn || !props.route.startsWith('/auth')}>
@@ -172,7 +179,7 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
             href="#/auth"
             aria-current={props.route.startsWith('/auth') ? 'page' : undefined}
           >
-            {props.signedIn ? 'Account' : 'Sign in'}
+            {label(props.signedIn ? 'navAccount' : 'signIn')}
           </a>
         </Show>
         <button
@@ -180,7 +187,7 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
           ref={(node) => {
             toggle = node;
           }}
-          aria-label={open() ? 'Close navigation' : 'Open navigation'}
+          aria-label={label(open() ? 'navClose' : 'navOpen')}
           aria-expanded={open()}
           aria-controls="site-mobile-navigation"
           onClick={() => setOpen((v) => !v)}
@@ -189,31 +196,31 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
         </button>
       </nav>
       <Show when={open()}>
-        <nav id="site-mobile-navigation" class="site-mobile" aria-label="Site navigation">
+        <nav id="site-mobile-navigation" class="site-mobile" aria-label={label('navSiteLabel')}>
           <div>
-            <span>Explore</span>
+            <span>{label('navExplore')}</span>
             <For each={productLinks}>
-              {([label, path]) => (
+              {([name, path]) => (
                 <a
                   href={`#${path}`}
                   onClick={close}
                   aria-current={props.route === path ? 'page' : undefined}
                 >
-                  {label}
+                  {linkText(props.lang, name)}
                 </a>
               )}
             </For>
           </div>
           <div>
-            <span>Resources</span>
+            <span>{label('navResources')}</span>
             <For each={resourceLinks}>
-              {([label, path]) => (
+              {([name, path]) => (
                 <a
                   href={`#${path}`}
                   onClick={close}
                   aria-current={props.route === path ? 'page' : undefined}
                 >
-                  {label}
+                  {linkText(props.lang, name)}
                 </a>
               )}
             </For>
@@ -224,39 +231,40 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
   );
 }
 
-const footerGroups = [
-  { title: 'Product', links: productLinks },
+const footerGroups: readonly { title: StringKey; links: readonly NavLink[] }[] = [
+  { title: 'navProduct', links: productLinks },
   {
-    title: 'Resources',
+    title: 'navResources',
     links: [
-      ['Browse sources', '/sources'],
-      ['Help', '/help'],
-      ['Changelog', '/changelog'],
+      ['browseSources', '/sources'],
+      ['navHelp', '/help'],
+      ['navChangelog', '/changelog'],
     ],
   },
   {
-    title: 'Project',
+    title: 'footerProject',
     links: [
-      ['About', '/about'],
-      ['Contact', '/contact'],
+      ['navAbout', '/about'],
+      ['navContact', '/contact'],
       ['GitHub', 'https://github.com/InugamiDev'],
     ],
   },
   {
-    title: 'Trust',
+    title: 'footerTrust',
     links: [
-      ['Security', '/security'],
-      ['Privacy', '/privacy'],
-      ['Terms', '/terms'],
+      ['navSecurity', '/security'],
+      ['footerPrivacy', '/privacy'],
+      ['footerTerms', '/terms'],
     ],
   },
-] as const;
+];
 
 // Owner decision 2026-11-24: no footer motion or style switches. The hero's own pause control and
 // the system reduced-motion setting still stop site motion.
-export function SiteFooter(props: { slim?: boolean }) {
+export function SiteFooter(props: { slim?: boolean; lang: Lang }) {
+  const label = (key: StringKey) => t(props.lang, key);
   return (
-    <footer class="site-footer" classList={{ 'site-footer-slim': !!props.slim }}>
+    <footer class="site-footer" lang={props.lang} classList={{ 'site-footer-slim': !!props.slim }}>
       <Show when={!props.slim}>
       <div class="site-footer-top">
         <div class="site-footer-intro">
@@ -264,23 +272,24 @@ export function SiteFooter(props: { slim?: boolean }) {
             noti.school
           </a>
           <p>
-            University questions.
-            <br />A source you can return to.
+            {label('footerTagline1')}
+            <br />
+            {label('footerTagline2')}
           </p>
           <p class="site-fine">
-            An independent project.
+            {label('footerIndependent1')}
             <br />
-            Not affiliated with any university.
+            {label('footerIndependent2')}
           </p>
         </div>
         <For each={footerGroups}>
           {(group) => (
-            <nav aria-label={`${group.title} footer`}>
-              <h2>{group.title}</h2>
+            <nav aria-label={fill(label('footerGroup'), { group: label(group.title) })}>
+              <h2>{label(group.title)}</h2>
               <For each={group.links}>
-                {([label, path]) => (
+                {([name, path]) => (
                   <a href={path.startsWith('https:') ? path : `#${path}`}>
-                    {label}
+                    {linkText(props.lang, name)}
                     {path.startsWith('https:') && <ArrowUpRight size={14} />}
                   </a>
                 )}
@@ -296,14 +305,15 @@ export function SiteFooter(props: { slim?: boolean }) {
           fallback={
             <>
               <a class="site-footer-mini-brand" href="#/">noti.school</a>
-              <a href="#/help">Help</a>
-              <a href="#/privacy">Privacy</a>
-              <a href="#/terms">Terms</a>
+              <a href="#/help">{label('navHelp')}</a>
+              <a href="#/privacy">{label('footerPrivacy')}</a>
+              <a href="#/terms">{label('footerTerms')}</a>
             </>
           }
         >
-          <a href="#/admin">For institutions</a>
-          <a href="#/contact">Pilot enquiries</a>
+          <a href="#/admin">{label('footerInstitutions')}</a>
+          <a href="#/universities">{label('footerRequestSpace')}</a>
+          <a href="#/contact">{label('footerEnquiries')}</a>
         </Show>
       </div>
     </footer>

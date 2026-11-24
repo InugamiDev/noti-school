@@ -357,7 +357,10 @@ nav a {
   box-shadow: var(--clay);
   transition: box-shadow var(--dur-sm) var(--ease-out);
 }
+/* The peach glow alone is under 3:1 against the page, so the ring that marks focus is solid cyan. */
 .composer:focus-within {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
   box-shadow:
     var(--clay),
     0 0 0 4px rgb(239 154 118 / 0.28);

@@ -1,25 +1,31 @@
-import { createEffect, createMemo, createSignal, createUniqueId, on, Show, For, onCleanup, type JSX } from 'solid-js';
-import { ArrowLeft, Building2, ChevronDown, Circle, CircleCheck, Eye, EyeOff, Fingerprint, KeyRound, LogOut, MailCheck, ShieldCheck, Ticket, Trash2, UserPlus, UserRound } from 'lucide-solid';
+import { createEffect, createMemo, createSignal, createUniqueId, on, Show, For, Match, Switch, onCleanup, type JSX } from 'solid-js';
+import { ArrowLeft, Building2, ChevronDown, Circle, CircleAlert, CircleCheck, Eye, EyeOff, Fingerprint, KeyRound, Lock, LogOut, MailCheck, Settings2, ShieldCheck, Trash2, UserRound } from 'lucide-solid';
 import { z } from 'zod';
 import type { Schemas } from '@noti/contracts';
 import { request, get, post, RequestError, takeAuthCallback } from './api';
+import { invitationToken, saasEndpoint } from './saas';
 import { passkeyAutofillSupported, passkeySupported, PasskeyError, signInWithPasskey, stopPasskeyAutofill } from './passkey';
 import Passkeys, { serviceProblem, type Notice } from './Passkeys';
 import { enter } from './ui/motion';
 import { Loader } from './ui/Loader';
 import type { Lang } from './ui/format';
-import { t, type StringKey } from './ui/i18n';
+import { fill, t, type StringKey } from './ui/i18n';
 import './ui/account.css';
 
-// intent: the account page. Signed out it is one card: email, password and the action, plus only
-// the other sign-in methods the server reports as available (passkey, Google) and invited sign-up
-// with a password. The pilot is password-only (owner decision, 19 Nov 2026): with the passkey
-// capability off, no passkey button, divider, autofill request, account section or offer exists.
-// Signed in it shows the account, invitation redemption and, when available, its passkeys.
-// Registration stays invite-only: sign-up always carries the invitation, and a passkey only signs
-// in an account that already exists.
-// status: done | next: rehearse against the real auth worker (mail off with invitation-verified
-// email, and mail on) and with real authenticators
+// intent: the account page. Signed out it is one card whose content follows what the server
+// reports: the sign-in methods that are available, and how accounts are made (capabilities.registration).
+//  - An invitation link is previewed first (POST /api/v1/invitations/preview). The invitee sees who
+//    invited them and their own address, locked; they only choose a password. When an account
+//    already exists for that address the same screen asks them to sign in, and the invitation is
+//    added after sign-in. An unknown, expired, revoked or used link says so and how to get another.
+//  - With registration "institution_domains" a "Create account" tab lets a student sign up with a
+//    university address: eligibility is checked first, then the page waits on "Check your inbox".
+//  - Signed in, an invitation is one confirm card. No raw token field exists anywhere; a pasted
+//    invitation link goes through the same preview.
+// The pilot is password-only (owner decision, 19 Nov 2026): with the passkey capability off, no
+// passkey button, divider, autofill request, account section or offer exists.
+// status: done | next: rehearse against the real auth worker and Rust preview/eligibility routes
+// (mail on and off), and with real authenticators
 // confidence: medium (flows verified against route mocks and the synthetic demo server only)
 const nativeSuccess = z.union([
   z.object({ status: z.literal(true) }),
@@ -27,24 +33,11 @@ const nativeSuccess = z.union([
   z.object({ user: z.object({ id: z.string() }) }),
   z.object({ url: z.url(), redirect: z.boolean().optional() }),
 ]);
-type Mode = 'signIn' | 'create' | 'redeem' | 'verify' | 'reset';
+type Mode = 'signIn' | 'create' | 'invite' | 'inbox' | 'verify' | 'reset' | 'account';
+type Preview = z.infer<typeof Schemas.InvitationPreview>;
 // The identity service's password length bounds, as the field's native limits.
 const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 128;
-const title: Record<Mode, StringKey> = {
-  signIn: 'authModeSignIn',
-  create: 'authModeCreate',
-  redeem: 'authModeRedeem',
-  verify: 'authModeVerify',
-  reset: 'authModeReset',
-};
-const icon: Record<Mode, () => JSX.Element> = {
-  signIn: () => <KeyRound size={18} />,
-  create: () => <UserPlus size={18} />,
-  redeem: () => <Ticket size={18} />,
-  verify: () => <MailCheck size={18} />,
-  reset: () => <ShieldCheck size={18} />,
-};
 const languages: { code: Lang; name: string }[] = [
   { code: 'en', name: 'English' },
   { code: 'vi', name: 'Tiếng Việt' },
@@ -53,11 +46,34 @@ const languages: { code: Lang; name: string }[] = [
 // Every session change remounts this view (App keys it on the access scope), so what has to
 // outlive a sign-in is kept here: in memory only, never in storage. The outcome line, the email
 // prefill and the passkey offer are dropped when the visitor leaves the account page; an invitation
-// stays for the tab until it is redeemed or replaced.
+// and what the server said about it stay for the tab until it is accepted, set aside or replaced.
 const [notice, setNotice] = createSignal<Notice>();
 const [passkeyOffer, setPasskeyOffer] = createSignal(false);
 const [invitation, setInvitation] = createSignal('');
 const [knownEmail, setKnownEmail] = createSignal('');
+type Held = { token: string; status: 'loading' | 'ready' | 'invalid' | 'unknown'; preview?: Preview };
+const [held, setHeld] = createSignal<Held>();
+// The address a self sign-up is waiting on, for "Check your inbox".
+const [awaiting, setAwaiting] = createSignal<{ email: string; institution: string | null }>();
+
+/** Keeps the invitation for this tab and asks the server what its holder may see. One read per token. */
+function holdInvitation(token: string) {
+  setInvitation(token);
+  if (!token) return void setHeld(undefined);
+  if (held()?.token === token) return;
+  setHeld({ token, status: 'loading' });
+  const current = () => held()?.token === token;
+  post(saasEndpoint('/api/v1/invitations/preview'), 'InvitationPreview', { token }).then(
+    (preview) => { if (current()) setHeld({ token, status: 'ready', preview }); },
+    (error: unknown) => {
+      if (!current()) return;
+      // 404 is the server's one answer for unknown, expired, revoked and redeemed. Any other failure
+      // says nothing about the invitation, so the typed-email form stays available.
+      const gone = error instanceof RequestError && (error.status === 404 || error.code === 'not_found');
+      setHeld({ token, status: gone ? 'invalid' : 'unknown' });
+    },
+  );
+}
 
 const problem = (key: StringKey): Notice => ({ key, tone: 'problem' });
 const done = (key: StringKey): Notice => ({ key, tone: 'done' });
@@ -74,6 +90,8 @@ function signUpProblem(error: unknown) {
   if (service) return problem(service);
   return problem(error instanceof RequestError && error.status === 403 ? 'authErrInvitation' : 'authErrSignUp');
 }
+// A refused self sign-up stays generic: it never says whether the address or its domain is known.
+const studentProblem = (error: unknown) => problem(serviceProblem(error) ?? 'authErrSignUp');
 function redeemProblem(error: unknown) {
   const service = serviceProblem(error);
   if (service || !(error instanceof RequestError)) return problem(service ?? 'authErrGeneric');
@@ -87,6 +105,14 @@ function passkeyProblem(error: unknown): Notice {
   if (service || !(error instanceof RequestError)) return problem(service ?? 'authErrGeneric');
   return problem([400, 401, 404].includes(error.status) ? 'authPasskeyUnknown' : 'authErrGeneric');
 }
+// Problems that are about what was typed into a field; the field is marked invalid while one shows.
+const fieldProblems: Partial<Record<StringKey, 'credentials' | 'email' | 'link'>> = {
+  authErrSignIn: 'credentials',
+  authErrForm: 'credentials',
+  authErrInvitation: 'email',
+  authErrSignUp: 'email',
+  authInvitationLinkInvalid: 'link',
+};
 
 export default function Auth(props: {
   callback?: ReturnType<typeof takeAuthCallback> | undefined;
@@ -103,9 +129,16 @@ export default function Auth(props: {
   /** The invitation from the link now lives in this module's memory; the callback copy can go. */
   invitationTaken?: () => void;
   // Supplied by App once the session is known; the identity card degrades when it is absent.
-  account?: { userId: string; memberships: { institution: string; role: 'student' | 'admin' }[] } | undefined;
+  account?: {
+    /** The signed-in address. Never the internal user id. */
+    email: string | null;
+    operator: boolean;
+    memberships: { id: string; institution: string; role: 'student' | 'admin'; school: boolean }[];
+  } | undefined;
   /** A redeemed invitation selects the new institution so the next question goes to it. */
   joined?: (institutionId: string) => void;
+  /** Selects the institution an administrator is about to manage. */
+  manage?: (institutionId: string) => void;
   /** A question draft is waiting in this tab; only then does the page say it is kept. */
   draftWaiting?: boolean;
 }) {
@@ -117,6 +150,7 @@ export default function Auth(props: {
     setNotice(undefined);
     setPasskeyOffer(false);
     setKnownEmail('');
+    setAwaiting(undefined);
   });
   const label = (key: StringKey) => t(props.lang, key);
   const callback = props.callback ?? takeAuthCallback(location.href);
@@ -126,14 +160,14 @@ export default function Auth(props: {
   // A consumed or attempted token must not reappear when this view remounts.
   const spendDeletion = () => { setDeleteToken(''); props.deletionSpent(); };
   if (callback.invitation) {
-    setInvitation(callback.invitation);
+    holdInvitation(callback.invitation);
     props.invitationTaken?.();
   }
   if (callback.error) setNotice(problem('authMsgCallbackError'));
   const [googleInvitation, setGoogleInvitation] = createSignal(invitation());
-  // Signed-in visitors land on the invitation form; an invitation link opens sign-up; everyone else signs in.
+  // Signed-in visitors see their account; an invitation link opens its own screen; everyone else signs in.
   const [mode, setMode] = createSignal<Mode>(
-    resetToken() ? 'reset' : props.authenticated ? 'redeem' : invitation() ? 'create' : 'signIn',
+    resetToken() ? 'reset' : props.authenticated ? 'account' : invitation() ? 'create' : awaiting() ? 'inbox' : 'signIn',
   );
   const [busy, setBusy] = createSignal(false);
   const go = (next: Mode) => {
@@ -142,8 +176,8 @@ export default function Auth(props: {
   };
   // Follow account changes without clearing the result message.
   createEffect(on(() => props.authenticated, (signedIn) => {
-    if (signedIn && (mode() === 'signIn' || mode() === 'create' || mode() === 'verify')) setMode('redeem');
-    if (!signedIn && mode() === 'redeem') setMode('signIn');
+    if (signedIn && mode() !== 'reset') setMode('account');
+    if (!signedIn && mode() === 'account') setMode(invitation() ? 'create' : 'signIn');
   }, { defer: true }));
 
   // Each option follows the capability the server reports for it; an option that is not available is not shown.
@@ -156,67 +190,129 @@ export default function Auth(props: {
   // Without WebAuthn or its JSON helpers the passkey button simply is not there.
   const browserPasskeys = passkeySupported();
   const canPasskey = () => identityReady() && ready('passkey') && browserPasskeys;
+  // Students can make their own account only when the server says so and can send the confirmation link.
+  const selfSignUp = () => props.capabilities?.registration === 'institution_domains' && canPassword() && emailReady();
+  const preview = () => (invitation() && held()?.status === 'ready' ? held()!.preview : undefined);
+  const inviteStatus = () => (invitation() ? held()?.status ?? 'loading' : undefined);
+  // The invited address already has an account: the invitation is accepted by signing in to it.
+  const acceptBySignIn = () => !!preview()?.account_exists;
   // The form on screen. A mode whose capability is gone falls back to sign-in.
   const shown = (): Mode => {
     const wanted = mode();
-    if (props.authenticated) return wanted === 'reset' ? 'reset' : 'redeem';
+    if (props.authenticated) return wanted === 'reset' ? 'reset' : 'account';
     if (wanted === 'reset') return resetToken() || emailReady() ? 'reset' : 'signIn';
-    if (wanted === 'create') return canPassword() ? 'create' : 'signIn';
     if (wanted === 'verify') return canPassword() && emailReady() ? 'verify' : 'signIn';
+    if (wanted === 'inbox') return awaiting() && canPassword() ? 'inbox' : 'signIn';
+    if (wanted === 'invite') return canPassword() ? 'invite' : 'signIn';
+    if (wanted === 'create') {
+      if (!canPassword()) return 'signIn';
+      if (invitation()) return acceptBySignIn() ? 'signIn' : 'create';
+      return selfSignUp() ? 'create' : 'invite';
+    }
     return 'signIn';
   };
-  const signInScreen = () => !props.authenticated && shown() === 'signIn';
-  const formShown = () => !signInScreen() || canPassword();
-  // An attached invitation is accepted; the action it leads to is still "Create account".
-  const invited = () => shown() === 'create' && !!invitation();
-  const heading = (): StringKey => (invited() ? 'authModeAccept' : title[shown()]);
+  // What "create" means right now: an invitation being read, refused, with its address locked or
+  // typed (older invitations store no address), or a student signing up with a university address.
+  const creating = (): 'checking' | 'invalid' | 'locked' | 'typed' | 'student' | undefined => {
+    if (shown() !== 'create') return undefined;
+    const status = inviteStatus();
+    if (!status) return 'student';
+    if (status === 'loading') return 'checking';
+    if (status === 'invalid') return 'invalid';
+    return preview()?.email ? 'locked' : 'typed';
+  };
+  const signInScreen = () => shown() === 'signIn';
+  const formShown = () => {
+    const current = shown();
+    if (current === 'account' || current === 'inbox') return false;
+    if (current === 'signIn') return canPassword();
+    return current !== 'create' || !['checking', 'invalid'].includes(creating()!);
+  };
+  // Sign in and Create account are two tabs when students can sign up themselves and no invitation is in hand.
+  const tabs = () => selfSignUp() && !invitation() && (shown() === 'signIn' || creating() === 'student');
+  // The invitation stays visible while it is being accepted, on the create form and on sign-in alike.
+  const chip = () => !!invitation() && formShown() && (shown() === 'create' || shown() === 'signIn') && inviteStatus() !== 'invalid';
+  const lockedEmail = createMemo(() => (chip() ? preview()?.email ?? '' : ''));
+  const roleWords = (role: Preview['role']) => label(role === 'admin' ? 'authAsAdmin' : 'authAsStudent');
+  const heading = (): StringKey => {
+    const current = shown();
+    if (current === 'signIn') return invitation() && acceptBySignIn() ? 'authModeSignInAccept' : 'authModeSignIn';
+    if (current === 'create') return creating() === 'student' ? 'authModeCreate' : 'authModeAccept';
+    if (current === 'invite') return 'authModeCreate';
+    if (current === 'verify') return 'authModeVerify';
+    return 'authModeReset';
+  };
+  const introLine = (): StringKey => {
+    const current = shown();
+    if (current === 'signIn') return invitation() && acceptBySignIn() ? 'authIntroSignInAccept' : 'authIntroSignIn';
+    if (current === 'create') return creating() === 'student' ? 'authIntroStudent' : creating() === 'locked' ? 'authIntroCreateLocked' : 'authIntroCreateInvited';
+    if (current === 'invite') return 'authIntroCreate';
+    return current === 'verify' ? 'authIntroVerify' : 'authIntroReset';
+  };
+  const icon = (): JSX.Element => (shown() === 'verify' ? <MailCheck size={18} /> : shown() === 'reset' ? <ShieldCheck size={18} /> : <KeyRound size={18} />);
   const headingId = createUniqueId();
   const emailHintId = createUniqueId();
+  const alertId = createUniqueId();
+  const tabsId = createUniqueId();
   // What the fields start with. Memos, because a field's value is written again every time its
   // expression re-runs: without them a re-read of the session or capabilities (the tab regaining
   // focus) would write the same prefill over whatever the visitor has typed.
-  const emailPrefill = createMemo(() => (shown() === 'signIn' ? knownEmail() : ''));
-  const tokenPrefill = createMemo(() => (shown() === 'reset' ? resetToken() : shown() === 'redeem' ? invitation() : ''));
+  const emailPrefill = createMemo(() => lockedEmail() || (shown() === 'signIn' ? knownEmail() : ''));
+  const tokenPrefill = createMemo(() => (shown() === 'reset' ? resetToken() : ''));
   let emailField: HTMLInputElement | undefined;
-  let tokenField: HTMLInputElement | undefined;
+  let linkField: HTMLInputElement | undefined;
+  let secretField: HTMLInputElement | undefined;
   /** Focus moves after the frame, once the route's own heading focus and any re-render have settled. */
   const focusSoon = (field: () => HTMLInputElement | undefined) => {
     const frame = requestAnimationFrame(() => { if (!disposed) field()?.focus({ preventScroll: true }); });
     onCleanup(() => cancelAnimationFrame(frame));
   };
-  // Create mode starts in the email field, from an invitation link or from the sign-in form. The
-  // memo makes this fire on entering the mode only, never when capabilities are merely re-read.
-  const creating = createMemo(() => formShown() && shown() === 'create');
-  createEffect(on(creating, (entered) => {
-    if (entered) focusSoon(() => emailField);
+  // Each screen starts in its first empty field. The memo makes this fire on entering the screen
+  // only, never when capabilities are merely re-read.
+  const firstField = createMemo(() => {
+    if (!formShown()) return undefined;
+    if (shown() === 'invite') return 'link';
+    if (shown() === 'signIn') return invitation() && lockedEmail() ? 'secret' : undefined;
+    if (shown() !== 'create') return undefined;
+    // A student arrives here through the tabs, where focus belongs to the tab that was chosen.
+    return creating() === 'locked' ? 'secret' : creating() === 'typed' ? 'email' : undefined;
+  });
+  createEffect(on(firstField, (field) => {
+    if (field) focusSoon(() => (field === 'link' ? linkField : field === 'secret' ? secretField : emailField));
   }));
   const otherInvitation = () => {
-    setInvitation('');
-    // The link that was pressed is gone; continue in the field that replaces it.
-    requestAnimationFrame(() => { if (!disposed) tokenField?.focus(); });
+    holdInvitation('');
+    go('invite');
   };
   let panel: HTMLDivElement | undefined;
   createEffect(on(shown, () => enter(panel, { opacity: [0, 1], y: [10, 0] }, { duration: 0.34 }), { defer: true }));
 
-  let line: HTMLParagraphElement | undefined;
-  const message = () => {
-    const current = notice();
-    return current ? label(current.key) : '';
+  let alertLine: HTMLParagraphElement | undefined;
+  let statusLine: HTMLParagraphElement | undefined;
+  const failed = () => (notice()?.tone === 'problem' ? notice() : undefined);
+  const invalidField = () => {
+    const current = failed();
+    return current ? fieldProblems[current.key] : undefined;
+  };
+  /** Typing into a field that was marked invalid clears the mark and its message. */
+  const amend = (field: 'credentials' | 'email' | 'link') => {
+    const marked = invalidField();
+    if (marked === field || (marked === 'credentials' && field === 'email')) setNotice(undefined);
   };
   /** A re-rendered list drops focus to the page; land it on the outcome instead. */
   const report = (next: Notice | undefined) => {
     setNotice(next);
-    if (next) queueMicrotask(() => { if (!disposed && document.activeElement === document.body) line?.focus(); });
+    if (next) queueMicrotask(() => { if (!disposed && document.activeElement === document.body) (alertLine ?? statusLine)?.focus(); });
   };
   /** One account action at a time. The work announces its own success; a failure is announced here. */
-  async function run(work: () => Promise<void>, failed: (error: unknown) => Notice) {
+  async function run(work: () => Promise<void>, failure: (error: unknown) => Notice) {
     if (busy()) return;
     setBusy(true);
     setNotice(undefined);
     try {
       await work();
     } catch (error) {
-      if (!disposed) setNotice(failed(error));
+      if (!disposed) setNotice(failure(error));
     } finally {
       if (!disposed) setBusy(false);
     }
@@ -232,11 +328,11 @@ export default function Auth(props: {
     try { await props.refresh(); } catch { /* The session read reports its own failure. */ }
   };
   /**
-   * A session now exists. Redeem an invitation that is waiting, as the invitation form would, then
-   * let the app read the session. The outcome is stored first: the session change remounts this view.
+   * A session now exists. Add an invitation that is waiting, as the confirm card would, then let the
+   * app read the session. The outcome is stored first: the session change remounts this view.
    */
   async function entered(outcome: { plain: StringKey; redeemed: StringKey; unredeemed: StringKey }) {
-    const token = invitation();
+    const token = inviteStatus() === 'invalid' ? '' : invitation();
     let next = done(outcome.plain);
     let institution = '';
     if (token) {
@@ -244,13 +340,14 @@ export default function Auth(props: {
         institution = (await post('/api/auth/invitations/redeem', 'Membership', { token })).institution_id;
         next = done(outcome.redeemed);
       } catch {
-        // The token stays in memory, so the invitation form on the account page can retry it.
+        // The invitation stays in memory, so the confirm card on the account page can retry it.
         next = problem(outcome.unredeemed);
       }
     }
     if (disposed) return;
-    if (institution) setInvitation('');
+    if (institution) holdInvitation('');
     setKnownEmail('');
+    setAwaiting(undefined);
     setNotice(next);
     await refreshed();
     if (institution) props.joined?.(institution);
@@ -265,7 +362,6 @@ export default function Auth(props: {
     // Better Auth requires a display name; the form asks only for what sign-in needs.
     await call('sign-up/email', { email, password, name: email.split('@')[0] || email, callbackURL: callbackURL() }, nativeSuccess, token);
     if (disposed) return;
-    setInvitation(token);
     // The offer belongs to the passkey section, which exists only while passkeys are available.
     setPasskeyOffer(identityReady() && ready('passkey'));
     // The server either signs the new member in (the invitation verified the email) or wants the
@@ -277,6 +373,62 @@ export default function Auth(props: {
     setMode('signIn');
     setNotice(done(emailReady() ? 'authMsgCreatedCheckEmail' : 'authMsgCreatedSignIn'));
   }, signUpProblem);
+
+  // ---- University-email sign-up. The public eligibility endpoint answers only for verified school
+  // domains; it is asked before the account request, once per address.
+  type Verdict = { email: string; state: 'checking' | 'eligible' | 'not'; institution: string | null };
+  const [verdict, setVerdict] = createSignal<Verdict>();
+  // One request per address: leaving the field and pressing the button share the same check.
+  let checking: { email: string; answer: Promise<Verdict> } | undefined;
+  function eligibility(email: string): Promise<Verdict> {
+    const known = verdict();
+    if (known?.email === email && known.state !== 'checking') return Promise.resolve(known);
+    if (checking?.email === email) return checking.answer;
+    setVerdict({ email, state: 'checking', institution: null });
+    const answer = post(saasEndpoint('/api/v1/registration/eligibility'), 'Eligibility', { email }).then(
+      (reply) => {
+        const next: Verdict = { email, state: reply.eligible ? 'eligible' : 'not', institution: reply.institution_name };
+        if (!disposed && verdict()?.email === email) setVerdict(next);
+        return next;
+      },
+      (error: unknown) => {
+        if (!disposed && verdict()?.email === email) setVerdict(undefined);
+        throw error;
+      },
+    ).finally(() => { if (checking?.email === email) checking = undefined; });
+    checking = { email, answer };
+    return answer;
+  }
+  const plausibleEmail = (value: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
+  /** Leaving the address field checks it quietly, so the form can say which university it belongs to. */
+  const checkTyped = (value: string) => {
+    const email = value.trim().toLowerCase();
+    if (creating() !== 'student' || !plausibleEmail(email)) return void setVerdict(undefined);
+    void eligibility(email).catch(() => { /* Submitting reports a failed check. */ });
+  };
+  const signUpStudent = (typed: string, password: string) => run(async () => {
+    const email = typed.toLowerCase();
+    const answer = await eligibility(email);
+    if (disposed) return;
+    if (answer.state !== 'eligible') return void emailField?.focus();
+    await call('sign-up/email', { email, password, name: email.split('@')[0] || email, callbackURL: callbackURL() });
+    if (disposed) return;
+    setPasskeyOffer(identityReady() && ready('passkey'));
+    const session = await get('/api/v1/me', 'Me').then(() => true, () => false);
+    if (disposed) return;
+    if (session) return entered({ plain: 'authMsgCreatedJoined', redeemed: 'authMsgCreatedJoined', unredeemed: 'authMsgCreatedJoined' });
+    setAwaiting({ email, institution: answer.institution });
+    setVerdict(undefined);
+    setMode('inbox');
+  }, studentProblem);
+  const useLink = (typed: string) => {
+    const token = invitationToken(typed);
+    if (!token) return void setNotice(problem('authInvitationLinkInvalid'));
+    setNotice(undefined);
+    holdInvitation(token);
+    setMode('create');
+  };
+
   const passkeySignIn = () => run(async () => {
     await signInWithPasskey();
     if (!disposed) await entered(signedIn);
@@ -284,13 +436,15 @@ export default function Auth(props: {
   const redeem = (token: string) => run(async () => {
     const membership = await post('/api/auth/invitations/redeem', 'Membership', { token });
     if (disposed) return;
-    setInvitation('');
-    // A spent token does not stay in the field, typed or prefilled.
-    if (tokenField) tokenField.value = '';
+    holdInvitation('');
     setNotice(done('authMsgRedeemed'));
     await refreshed();
     props.joined?.(membership.institution_id);
   }, redeemProblem);
+  const setAside = () => {
+    holdInvitation('');
+    report({ key: 'authMsgInviteDismissed', tone: 'calm' });
+  };
   const signOut = () => run(async () => {
     await call('sign-out', {});
     if (disposed) return;
@@ -381,6 +535,11 @@ export default function Auth(props: {
   const [dangerOpen, setDangerOpen] = createSignal(!!deleteToken());
   createEffect(() => { if (deleteToken()) setDangerOpen(true); });
   const memberships = () => props.account?.memberships ?? [];
+  // The invitation names another address than the one signed in: it cannot be accepted from here.
+  const mismatch = () => {
+    const invited = preview()?.email, mine = props.account?.email;
+    return invited && mine && invited.toLowerCase() !== mine.toLowerCase() ? { invited, mine } : undefined;
+  };
   function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
     event.preventDefault();
     if (busy()) return;
@@ -389,19 +548,32 @@ export default function Auth(props: {
     const password = String(data.get('password') || '');
     const token = String(data.get('token') || '').trim();
     const current = shown();
-    if (current === 'redeem') return void redeem(token);
     if (current === 'signIn') return void signIn(email, password);
-    if (current === 'create') return void signUp(email, password, invitation() || token);
+    if (current === 'invite') return void useLink(String(data.get('link') || ''));
+    if (current === 'create')
+      return void (invitation() ? signUp(lockedEmail() || email, password, invitation()) : signUpStudent(email, password));
     if (current === 'verify')
       return void requested('send-verification-email', { email, callbackURL: callbackURL() }, 'authMsgAccepted');
     return void (token
       ? requested('reset-password', { token, newPassword: password }, 'authMsgPasswordUpdated')
       : requested('request-password-reset', { email, redirectTo: callbackURL() }, 'authMsgResetRequested'));
   }
+  /** Arrow keys move between the two tabs, as a tablist does. */
+  const tabKeys = (event: KeyboardEvent) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next: Mode = event.key === 'Home' ? 'signIn' : event.key === 'End' ? 'create' : shown() === 'signIn' ? 'create' : 'signIn';
+    go(next);
+    queueMicrotask(() => document.getElementById(`${tabsId}-${next}`)?.focus());
+  };
+  const invitedLine = () => {
+    const current = preview();
+    return current ? fill(label('authInvitedTo'), { institution: current.institution_name, role: roleWords(current.role) }) : '';
+  };
   return (
     <section class="auth" classList={{ 'account-view': props.authenticated }} lang={props.lang}>
       <div class="auth-intro">
-        <span class="auth-badge">{label(props.authenticated ? 'authBadgeAccount' : 'authBadgeInvite')}</span>
+        <span class="auth-badge">{label(props.authenticated ? 'authBadgeAccount' : selfSignUp() ? 'authBadgeOpen' : 'authBadgeInvite')}</span>
         <h1 tabIndex={-1}>{label(props.authenticated ? 'authTitleAccount' : 'authTitleWelcome')}</h1>
         <Show
           when={props.authenticated}
@@ -409,7 +581,7 @@ export default function Auth(props: {
             <>
               <p class="muted">{label('authIntroGuest')}</p>
               <ul class="auth-points">
-                <li>{label('authPointPilot')}</li>
+                <li>{label(selfSignUp() ? 'authPointDomains' : 'authPointPilot')}</li>
                 <li>{label('authPointCitations')}</li>
                 <Show when={props.draftWaiting}><li>{label('authPointDraft')}</li></Show>
               </ul>
@@ -452,7 +624,9 @@ export default function Auth(props: {
                   when={props.account}
                   fallback={<p class="muted account-id">{label('authNoDetails')}</p>}
                 >
-                  {(account) => <p class="account-id">{account().userId}</p>}
+                  {(account) => (
+                    <p class="account-id" classList={{ muted: !account().email }}>{account().email ?? label('authAccountNoEmail')}</p>
+                  )}
                 </Show>
               </div>
             </div>
@@ -470,6 +644,17 @@ export default function Auth(props: {
                         <span class="account-role" classList={{ 'account-role-admin': m.role === 'admin' }}>
                           {label(m.role === 'admin' ? 'authRoleAdmin' : 'authRoleStudent')}
                         </span>
+                        {/* Administrators of a school reach its members, invitations and domains from here. */}
+                        <Show when={m.role === 'admin' && m.school}>
+                          <a
+                            class="account-manage"
+                            href="#/admin"
+                            aria-label={fill(label('authManageNamed'), { institution: m.institution })}
+                            onClick={() => props.manage?.(m.id)}
+                          >
+                            <Settings2 size={15} aria-hidden="true" /> {label('authManage')}
+                          </a>
+                        </Show>
                       </li>
                     )}
                   </For>
@@ -484,6 +669,12 @@ export default function Auth(props: {
                 <ArrowLeft size={16} aria-hidden="true" />
                 {label('authReturn')}
               </a>
+              <Show when={props.account?.operator}>
+                <a class="account-pill" href="#/operator">
+                  <ShieldCheck size={16} aria-hidden="true" />
+                  {label('authOperator')}
+                </a>
+              </Show>
             </div>
           </section>
         </Show>
@@ -504,11 +695,30 @@ export default function Auth(props: {
           </Show>
         </Show>
         <div class="auth-panel" classList={{ 'account-section': props.authenticated }} ref={panel}>
-          {/* Create mode has its way back under the form ("Already have an account? Sign in"). */}
-          <Show when={shown() !== 'signIn' && shown() !== 'create' && !(props.authenticated && shown() === 'redeem')}>
-            <button type="button" class="link-button auth-back" onClick={() => go(props.authenticated ? 'redeem' : 'signIn')}>
+          {/* The other screens have their way back under the form ("Already have an account? Sign in"). */}
+          <Show when={shown() === 'verify' || shown() === 'reset'}>
+            <button type="button" class="link-button auth-back" onClick={() => go(props.authenticated ? 'account' : 'signIn')}>
               <ArrowLeft size={16} /> {label(props.authenticated ? 'authBackAccount' : 'authBackSignIn')}
             </button>
+          </Show>
+          <Show when={tabs()}>
+            <div class="auth-tabs" role="tablist" aria-label={label('authTabs')} onKeyDown={tabKeys}>
+              <For each={['signIn', 'create'] as const}>
+                {(tab) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    id={`${tabsId}-${tab}`}
+                    aria-selected={shown() === tab}
+                    aria-controls={`${tabsId}-panel`}
+                    tabIndex={shown() === tab ? 0 : -1}
+                    onClick={() => go(tab)}
+                  >
+                    {label(tab === 'signIn' ? 'authModeSignIn' : 'authModeCreate')}
+                  </button>
+                )}
+              </For>
+            </div>
           </Show>
           <Show when={signInScreen() && (canGoogle() || canPasskey())}>
             <div class="auth-google">
@@ -543,52 +753,124 @@ export default function Auth(props: {
             </Show>
           </Show>
           <Show when={formShown()}>
-          <form class="auth-form" aria-labelledby={headingId} onSubmit={submit}>
+          <form
+            class="auth-form"
+            aria-labelledby={headingId}
+            onSubmit={submit}
+            id={tabs() ? `${tabsId}-panel` : undefined}
+            role={tabs() ? 'tabpanel' : undefined}
+          >
             <div class="auth-heading">
               {/* Signed out, the title leads on its own; the account sections keep their icons. */}
               <Show when={props.authenticated}>
-                <span class="auth-icon" aria-hidden="true">{icon[shown()]()}</span>
+                <span class="auth-icon" aria-hidden="true">{icon()}</span>
               </Show>
               <div>
                 <h2 id={headingId}>{label(heading())}</h2>
-                <p class="muted">
-                  {label(
-                    shown() === 'signIn' ? 'authIntroSignIn'
-                      : shown() === 'create' ? (invitation() ? 'authIntroCreateInvited' : 'authIntroCreate')
-                        : shown() === 'redeem' ? 'authIntroRedeem'
-                          : shown() === 'verify' ? 'authIntroVerify'
-                            : 'authIntroReset',
-                  )}
-                </p>
+                {/* Who is inviting, in plain words, before anything is asked of the invitee. */}
+                <Show when={chip() && invitedLine()}><p class="auth-invited">{invitedLine()}</p></Show>
+                <p class="muted">{label(introLine())}</p>
               </div>
             </div>
-            <Show when={invited()}>
-              {/* Says only that a link's invitation is attached: the token does not reveal its email. */}
+            <Show when={chip()}>
+              {/* The invitation stays in view while it is accepted. The older typed form offers the
+                  way out here; with a locked address the way out sits under that address. */}
               <div class="auth-invitation">
-                <span class="auth-chip"><CircleCheck size={16} aria-hidden="true" /> {label('authInvitationAttached')}</span>
-                <button type="button" class="link-button auth-quiet" onClick={otherInvitation}>
-                  {label('authInvitationOther')}
-                </button>
+                <span class="auth-chip">
+                  <CircleCheck size={16} aria-hidden="true" />{' '}
+                  {preview() ? fill(label('authInviteChip'), { institution: preview()!.institution_name }) : label('authInvitationAttached')}
+                </span>
+                <Show when={!lockedEmail()}>
+                  <button type="button" class="link-button auth-quiet" onClick={otherInvitation}>
+                    {label('authInvitationOther')}
+                  </button>
+                </Show>
               </div>
             </Show>
-            <Show when={shown() !== 'redeem'}>
+            <Show when={shown() === 'invite'}>
               <div class="auth-field">
                 <label>
-                  {label('authEmail')}
+                  {label('authInvitationLink')}
                   <input
-                    ref={emailField}
-                    name="email"
-                    type="email"
-                    // "webauthn" lets the browser offer saved passkeys from this field.
-                    autocomplete={shown() === 'signIn' && canPasskey() ? 'username webauthn' : 'email'}
-                    autofocus={shown() === 'create'}
-                    value={emailPrefill()}
-                    required={shown() !== 'reset' || !resetToken()}
-                    aria-describedby={shown() === 'create' ? emailHintId : undefined}
+                    ref={linkField}
+                    name="link"
+                    type="text"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck={false}
+                    maxLength={2048}
+                    required
+                    aria-invalid={invalidField() === 'link' ? 'true' : undefined}
+                    aria-describedby={invalidField() === 'link' ? `${emailHintId} ${alertId}` : emailHintId}
+                    onInput={() => amend('link')}
                   />
                 </label>
-                <Show when={shown() === 'create'}>
-                  <p id={emailHintId} class="muted auth-fine auth-hint">{label('authEmailHint')}</p>
+                <p id={emailHintId} class="muted auth-fine auth-hint">{label('authInvitationLinkHint')}</p>
+              </div>
+            </Show>
+            <Show when={shown() !== 'invite'}>
+              <div class="auth-field" classList={{ 'auth-locked': !!lockedEmail() }}>
+                <label>
+                  {label(creating() === 'student' ? 'authUniversityEmail' : 'authEmail')}
+                  <span class="auth-input">
+                    <input
+                      ref={emailField}
+                      name="email"
+                      type="email"
+                      // "webauthn" lets the browser offer saved passkeys from this field.
+                      autocomplete={lockedEmail() ? 'username' : shown() === 'signIn' && canPasskey() ? 'username webauthn' : 'email'}
+                      autofocus={creating() === 'typed'}
+                      value={emailPrefill()}
+                      readOnly={!!lockedEmail()}
+                      required={shown() !== 'reset' || !resetToken()}
+                      aria-invalid={invalidField() === 'email' || invalidField() === 'credentials' || verdict()?.state === 'not' ? 'true' : undefined}
+                      aria-describedby={
+                        [
+                          lockedEmail() || shown() === 'create' ? emailHintId : '',
+                          verdict() && verdict()!.state !== 'checking' ? `${emailHintId}-verdict` : '',
+                          invalidField() === 'email' || invalidField() === 'credentials' ? alertId : '',
+                        ].filter(Boolean).join(' ') || undefined
+                      }
+                      onInput={() => { amend('email'); if (verdict()) setVerdict(undefined); }}
+                      onChange={(e) => checkTyped(e.currentTarget.value)}
+                    />
+                    <Show when={lockedEmail()}><Lock class="auth-lock" size={16} aria-hidden="true" /></Show>
+                  </span>
+                </label>
+                <Show when={lockedEmail()}>
+                  <p id={emailHintId} class="muted auth-fine auth-hint">{label('authEmailLocked')}</p>
+                  <p class="auth-fine auth-notyou">
+                    {label('authNotYou')}{' '}
+                    <button type="button" class="link-button auth-quiet" onClick={otherInvitation}>{label('authInvitationOther')}</button>
+                  </p>
+                </Show>
+                <Show when={!lockedEmail() && shown() === 'create'}>
+                  <p id={emailHintId} class="muted auth-fine auth-hint">{label(creating() === 'student' ? 'authUniversityEmailHint' : 'authEmailHint')}</p>
+                </Show>
+                {/* What the public eligibility check said about this address's domain. */}
+                <Show when={creating() === 'student' ? verdict() : undefined} keyed>
+                  {(current) => (
+                    // Nothing is drawn while the check runs: a line appearing as the field loses focus
+                    // would move the button out from under the pointer that is pressing it.
+                    <Switch>
+                      <Match when={current.state === 'eligible'}>
+                        <p id={`${emailHintId}-verdict`} class="auth-fine auth-verdict" data-state="eligible" role="status">
+                          <CircleCheck size={16} aria-hidden="true" />
+                          <span>{fill(label('authEligible'), { institution: current.institution ?? '' })}</span>
+                        </p>
+                      </Match>
+                      <Match when={current.state === 'not'}>
+                        <div id={`${emailHintId}-verdict`} class="auth-verdict" data-state="not" role="alert">
+                          <p><CircleAlert size={16} aria-hidden="true" /> <span>{label('authNotEligible')}</span></p>
+                          <p class="auth-fine">{label('authNotEligibleNext')}</p>
+                          <p class="auth-verdict-links">
+                            <a href="#/universities">{label('authRequestSpaceLink')}</a>
+                            <button type="button" class="link-button" onClick={() => go('invite')}>{label('authHaveInvitation')}</button>
+                          </p>
+                        </div>
+                      </Match>
+                    </Switch>
+                  )}
                 </Show>
               </div>
             </Show>
@@ -599,6 +881,10 @@ export default function Auth(props: {
                 autocomplete={shown() === 'signIn' ? 'current-password' : 'new-password'}
                 required={shown() !== 'reset' || !!resetToken()}
                 rule={shown() !== 'signIn'}
+                invalid={invalidField() === 'credentials'}
+                describedBy={invalidField() === 'credentials' ? alertId : undefined}
+                amend={() => amend('credentials')}
+                field={(element) => { secretField = element; }}
               >
                 <Show when={shown() === 'signIn'}>
                   <Show
@@ -612,20 +898,16 @@ export default function Auth(props: {
                 </Show>
               </PasswordField>
             </Show>
-            <Show when={(shown() === 'create' && !invitation()) || shown() === 'redeem' || shown() === 'reset'}>
+            <Show when={shown() === 'reset'}>
               <label>
-                {label(shown() === 'reset' ? 'authResetToken' : 'authInvitationToken')}
+                {label('authResetToken')}
                 <input
-                  ref={tokenField}
                   name="token"
                   type="password"
                   autocomplete="off"
                   maxLength={256}
                   value={tokenPrefill()}
-                  onInput={(e) => {
-                    if (shown() === 'reset') setResetToken(e.currentTarget.value);
-                  }}
-                  required={shown() !== 'reset'}
+                  onInput={(e) => setResetToken(e.currentTarget.value)}
                 />
               </label>
             </Show>
@@ -638,31 +920,129 @@ export default function Auth(props: {
               {label(
                 busy() ? 'authWait'
                   : shown() === 'verify' ? 'authSendVerification'
-                    : shown() === 'reset' ? 'authContinue'
-                      : title[shown()],
+                    : shown() === 'reset' || shown() === 'invite' ? 'authContinue'
+                      : shown() === 'create' ? 'authModeCreate'
+                        : 'authModeSignIn',
               )}
             </button>
           </form>
           </Show>
+          {/* An invitation that is still being read, or that the server no longer accepts. */}
+          <Show when={!props.authenticated && creating() === 'checking'}>
+            <p class="loading-status auth-invite-wait" aria-busy="true"><Loader size="sm" /> <span>{label('authInviteChecking')}</span></p>
+          </Show>
+          <Show when={!props.authenticated && creating() === 'invalid'}>
+            <section class="auth-outcome" data-tone="problem" aria-labelledby={headingId}>
+              <h2 id={headingId}>{label('authInviteInvalidTitle')}</h2>
+              <p role="alert">{label('authInviteInvalidBody')}</p>
+              <p class="muted">{label('authInviteInvalidNext')}</p>
+              <div class="auth-outcome-actions">
+                <button type="button" onClick={otherInvitation}>{label('authInvitationOther')}</button>
+              </div>
+            </section>
+          </Show>
+          <Show when={shown() === 'inbox' ? awaiting() : undefined} keyed>
+            {(sent) => (
+              <section class="auth-outcome" aria-labelledby={headingId}>
+                <span class="auth-icon" aria-hidden="true"><MailCheck size={18} /></span>
+                <h2 id={headingId}>{label('authInboxTitle')}</h2>
+                <p>{fill(label('authInboxBody'), { email: sent.email })}</p>
+                <Show when={sent.institution}>
+                  <p class="muted">{fill(label('authInboxJoin'), { institution: sent.institution ?? '' })}</p>
+                </Show>
+                <p class="muted auth-fine">{label('authInboxSpam')}</p>
+                <div class="auth-outcome-actions">
+                  <button
+                    type="button"
+                    disabled={busy()}
+                    onClick={() => void requested('send-verification-email', { email: sent.email, callbackURL: callbackURL() }, 'authInboxResent')}
+                  >
+                    {label('authInboxResend')}
+                  </button>
+                  <button type="button" class="link-button auth-quiet" onClick={() => { setAwaiting(undefined); go('create'); }}>
+                    {label('authInboxOther')}
+                  </button>
+                </div>
+              </section>
+            )}
+          </Show>
+          {/* Signed in with an invitation in hand: one card to confirm, never a token to type. */}
+          <Show when={shown() === 'account' && invitation()}>
+            <section class="auth-outcome auth-confirm" aria-labelledby={headingId}>
+              <Switch>
+                <Match when={inviteStatus() === 'loading'}>
+                  <p class="loading-status" aria-busy="true"><Loader size="sm" /> <span>{label('authInviteChecking')}</span></p>
+                </Match>
+                <Match when={inviteStatus() === 'invalid'}>
+                  <h2 id={headingId}>{label('authInviteInvalidTitle')}</h2>
+                  <p role="alert">{label('authInviteInvalidBody')}</p>
+                  <p class="muted">{label('authInviteInvalidNext')}</p>
+                  <div class="auth-outcome-actions">
+                    <button type="button" onClick={setAside}>{label('authNotNow')}</button>
+                  </div>
+                </Match>
+                <Match when={mismatch()} keyed>
+                  {(addresses) => (
+                    <>
+                      <h2 id={headingId}>{label('authMismatchTitle')}</h2>
+                      <p role="alert">{fill(label('authMismatchBody'), { invited: addresses.invited, email: addresses.mine })}</p>
+                      <div class="auth-outcome-actions">
+                        <button type="button" class="primary" disabled={busy()} onClick={() => void signOut()}>{label('authMismatchSignOut')}</button>
+                        <button type="button" onClick={setAside}>{label('authNotNow')}</button>
+                      </div>
+                    </>
+                  )}
+                </Match>
+                <Match when={true}>
+                  <h2 id={headingId}>
+                    {preview()
+                      ? fill(label('authConfirmTitle'), { institution: preview()!.institution_name, role: label(preview()!.role === 'admin' ? 'authRoleAdmin' : 'authRoleStudent') })
+                      : label('authConfirmGeneric')}
+                  </h2>
+                  <p class="muted">
+                    {props.account?.email ? fill(label('authConfirmBody'), { email: props.account.email }) : label('authConfirmBodyNoEmail')}
+                  </p>
+                  <div class="auth-outcome-actions">
+                    <button type="button" class="primary" disabled={busy() || !identityReady()} onClick={() => void redeem(invitation())}>
+                      <Show when={busy()}><Loader size="sm" /></Show>
+                      {label(busy() ? 'authWait' : 'authConfirmAccept')}
+                    </button>
+                    <button type="button" disabled={busy()} onClick={setAside}>{label('authNotNow')}</button>
+                  </div>
+                </Match>
+              </Switch>
+            </section>
+          </Show>
           <Show when={!props.authenticated && identityReady()}>
             <div class="auth-switch">
-              <Show when={shown() === 'create'}>
-                <p>
-                  {label('authHaveAccount')}{' '}
-                  <button type="button" class="link-button" onClick={() => go('signIn')}>{label('authModeSignIn')}</button>
-                </p>
-              </Show>
-              <Show when={shown() !== 'create'}>
-                <Show
-                  when={canPassword()}
-                  fallback={
-                    // One calm line instead of a sign-up path that cannot work.
-                    <p>
-                      {label('authSignUpUnavailable')}
-                      <Show when={invitation()}> {label('authInvitationKept')}</Show>
+              <Switch>
+                <Match when={tabs()}>
+                  {/* The tabs already say "Sign in" and "Create account": only what they do not cover is listed. */}
+                  <Show when={creating() === 'student'}>
+                    <p><button type="button" class="link-button" onClick={() => go('invite')}>{label('authHaveInvitation')}</button></p>
+                  </Show>
+                  <Show when={shown() === 'signIn' && emailReady()}>
+                    <p class="auth-more">
+                      <button type="button" class="link-button" onClick={() => go('verify')}>{label('authResend')}</button>
                     </p>
-                  }
-                >
+                  </Show>
+                </Match>
+                <Match when={shown() === 'create' || shown() === 'invite' || shown() === 'inbox'}>
+                  <p>
+                    {label(shown() === 'inbox' ? 'authInboxConfirmed' : 'authHaveAccount')}{' '}
+                    <button
+                      type="button"
+                      class="link-button"
+                      onClick={() => { if (shown() === 'inbox') setKnownEmail(awaiting()?.email ?? ''); go('signIn'); }}
+                    >
+                      {label('authModeSignIn')}
+                    </button>
+                  </p>
+                  <Show when={shown() === 'invite'}>
+                    <p class="auth-more">{label('authNoInvitation')} <a href="#/universities">{label('authRequestSpaceLink')}</a></p>
+                  </Show>
+                </Match>
+                <Match when={canPassword()}>
                   <p>
                     {label('authNewHere')}{' '}
                     <button type="button" class="link-button" onClick={() => go('create')}>{label('authModeCreate')}</button>
@@ -672,13 +1052,28 @@ export default function Auth(props: {
                       <button type="button" class="link-button" onClick={() => go('verify')}>{label('authResend')}</button>
                     </p>
                   </Show>
-                </Show>
-              </Show>
+                </Match>
+                <Match when={true}>
+                  {/* One calm line instead of a sign-up path that cannot work. */}
+                  <p>
+                    {label('authSignUpUnavailable')}
+                    <Show when={invitation()}> {label('authInvitationKept')}</Show>
+                  </p>
+                </Match>
+              </Switch>
             </div>
           </Show>
         </div>
-        <p role="status" class="auth-message" data-tone={notice()?.tone} tabIndex={-1} ref={line}>
-          {message()}
+        {/* Failures are an alert, inserted when they happen; everything else is a polite status line. */}
+        <Show when={failed()} keyed>
+          {(current) => (
+            <p role="alert" id={alertId} class="auth-message" data-tone="problem" tabIndex={-1} ref={alertLine}>
+              {label(current.key)}
+            </p>
+          )}
+        </Show>
+        <p role="status" class="auth-message" data-tone={failed() ? undefined : notice()?.tone} tabIndex={-1} ref={statusLine}>
+          {failed() || !notice() ? '' : label(notice()!.key)}
         </p>
         {/* No passkey capability, no passkey section: nothing is listed, offered or requested. */}
         <Show when={props.authenticated && identityReady() && ready('passkey')}>
@@ -733,6 +1128,11 @@ function PasswordField(props: {
   autocomplete: 'current-password' | 'new-password';
   required: boolean;
   rule: boolean;
+  /** The last attempt refused what was typed here; cleared by `amend` on the next keystroke. */
+  invalid?: boolean;
+  describedBy?: string | undefined;
+  amend?: () => void;
+  field?: (element: HTMLInputElement) => void;
   children?: JSX.Element;
 }) {
   const id = createUniqueId();
@@ -751,8 +1151,10 @@ function PasswordField(props: {
           minlength={PASSWORD_MIN}
           maxlength={PASSWORD_MAX}
           required={props.required}
-          aria-describedby={props.rule ? `${id}-rule` : undefined}
-          onInput={(event) => setLength(event.currentTarget.value.length)}
+          ref={(element) => props.field?.(element)}
+          aria-invalid={props.invalid ? 'true' : undefined}
+          aria-describedby={[props.rule ? `${id}-rule` : '', props.describedBy ?? ''].filter(Boolean).join(' ') || undefined}
+          onInput={(event) => { setLength(event.currentTarget.value.length); props.amend?.(); }}
         />
         <button
           type="button"

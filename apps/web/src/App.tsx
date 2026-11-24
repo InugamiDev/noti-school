@@ -36,6 +36,7 @@ import {
   loadDraftConversation,
   endpoint,
   takeAuthCallback,
+  legacyInvitationHash,
   operationKey,
   clearOperations,
   retainOperations,
@@ -48,9 +49,11 @@ import Archive from './Archive';
 import Sources from './Sources';
 import Auth from './Auth';
 import Admin from './Admin';
+import Operator from './Operator';
 import { isSiteRoute, sitePages, SiteHeader, SiteFooter } from './site/SiteShell';
 import { ScrollFx, Words, heroIntro } from './site/Flash';
-import { t } from './ui/i18n';
+import { t, type StringKey } from './ui/i18n';
+import type { Lang } from './ui/format';
 import { style, scrollTimeline } from './ui/style-flag';
 import './ui/glass.css';
 import MarketingPages from './site/MarketingPages';
@@ -91,7 +94,8 @@ type NavigateEvent = Event & { navigationType?: string };
 // intent: stable prompt-first HTML with truthful service state; status: implemented.
 export default function App() {
   const readCallback = () => {
-    if (!location.hash.startsWith('#/auth')) return undefined;
+    // An older invitation link (#invitation=<token>) is rewritten to the account route as it is read.
+    if (!location.hash.startsWith('#/auth') && !legacyInvitationHash(location.hash)) return undefined;
     const callback = takeAuthCallback(location.href);
     window.history.replaceState(null, '', callback.clean);
     return callback;
@@ -166,6 +170,13 @@ export default function App() {
     window.removeEventListener('focus', revalidate);
     document.removeEventListener('visibilitychange', revalidate);
   });
+  // Whether a session exists, as last settled. A background re-read keeps the previous answer, so
+  // pages that depend on it do not flicker each time the tab regains focus.
+  const [session, setSession] = createSignal<'unknown' | 'signedOut' | 'signedIn'>('unknown');
+  createEffect(() => {
+    if (me()) setSession('signedIn');
+    else if (!me.loading) setSession('signedOut');
+  });
   const [institution, setInstitution] = createSignal('');
   // intent: every signed-in reader has one private space (institution kind "personal") beside the
   // schools. It is offered as "My space", created on first use, and never shown to another account.
@@ -225,20 +236,20 @@ export default function App() {
   // Server-reported answer availability. Unavailable blocks Ask; a failed read is shown but the
   // server remains the authority, so asking stays possible.
   const answerState = () => {
-    if (capabilities.error)
-      return { text: 'Answer availability could not be checked.', blocking: false };
+    if (capabilities.error) return { key: 'answersUnchecked' as StringKey, blocking: false };
     const answers = capabilities()?.answers;
     if (!answers || answers.state === 'available') return undefined;
-    const reasons: Partial<Record<typeof answers.reason, string>> = {
-      budget_exhausted: 'Answers are paused for this month.',
-      not_configured: 'Answers are not enabled yet.',
-      paid_calls_disabled: 'Answers are not enabled yet.',
-      pricing_missing: 'Answers are paused until pricing is confirmed.',
-      provider_failed: 'Answers are temporarily unavailable.',
-      core_failed: 'Answers are temporarily unavailable.',
-      no_approved_evidence: 'Answers are waiting for approved sources.',
+    const reasons: Partial<Record<typeof answers.reason, StringKey>> = {
+      budget_exhausted: 'answersPaused',
+      not_configured: 'answersNotEnabled',
+      paid_calls_disabled: 'answersNotEnabled',
+      pricing_missing: 'answersPricing',
+      provider_failed: 'answersTemporary',
+      core_failed: 'answersTemporary',
+      quota_exhausted: 'answersTemporary',
+      no_approved_evidence: 'answersWaitingSources',
     };
-    return { text: reasons[answers.reason] || 'Answers are unavailable.', blocking: true };
+    return { key: reasons[answers.reason] ?? ('answersUnavailable' as StringKey), blocking: true };
   };
   const answersUnavailable = () => !!answerState()?.blocking;
   // Questions also search the web by default (owner decision, 18 Nov 2026): there is no opt-in
@@ -251,8 +262,8 @@ export default function App() {
   const answerNotice = (extra = '') => (
     <Show when={answerState()}>
       {(state) => (
-        <p class={`answer-state ${extra}`} role="status">
-          <span class="unavailable">{state().text}</span> <a href="#/sources">Browse sources</a>
+        <p class={`answer-state ${extra}`} role="status" lang={language()}>
+          <span class="unavailable">{t(language(), state().key)}</span> <a href="#/sources">{t(language(), 'browseSources')}</a>
         </p>
       )}
     </Show>
@@ -317,7 +328,9 @@ export default function App() {
           ? 'Account'
           : current.startsWith('/admin')
             ? 'Collection administration'
-            : isAnswer()
+            : current === '/operator'
+              ? 'Platform operator'
+              : isAnswer()
               ? 'Your answer'
               : 'Page not found';
     document.title = `${marketing?.[0] || appTitle} — noti.school`;
@@ -694,10 +707,32 @@ export default function App() {
       }
     }
   }
-  const [language, setLanguage] = createSignal<'en' | 'vi'>(
-    readPreference('language') === 'vi' ? 'vi' : 'en',
-  );
+  // intent: one language for the whole interface. A choice made by hand is the visitor's preference
+  // and is kept in localStorage; a language only guessed from what is being typed lasts for the tab.
+  // With neither, a browser set to Vietnamese starts in Vietnamese. The document's lang follows it,
+  // so assistive technology reads the page with the right voice.
+  // status: done | confidence: high
+  const [language, setLanguage] = createSignal<Lang>(initialLanguage());
+  const chooseLanguage = (value: Lang) => {
+    languageChosen = true;
+    setLanguage(value);
+    try {
+      localStorage.setItem('noti.language', value);
+    } catch {
+      /* Storage is optional. */
+    }
+  };
   createEffect(() => writePreference('language', language()));
+  createEffect(() => {
+    document.documentElement.lang = language();
+  });
+  // Sign-in methods the server reports as available; public copy names only these.
+  const methods = () => {
+    const current = capabilities();
+    if (!current || current.identity.state !== 'available') return [];
+    return (['password', 'passkey', 'google'] as const).filter((name) => current[name].state === 'available');
+  };
+  const registration = () => capabilities()?.registration ?? 'invite_only';
   const form = () => (
     <form class="composer" onSubmit={ask} lang={language()}>
       <label for="question">{t(language(), 'yourQuestion')}</label>
@@ -728,14 +763,11 @@ export default function App() {
           {t(language(), 'answerIn')}
         </span>
         <Select
-          label="Answer language"
+          label={t(language(), 'answerLanguage')}
           hideLabel
           class="language-select"
           value={language()}
-          onChange={(value) => {
-            languageChosen = true;
-            setLanguage(value as 'en' | 'vi');
-          }}
+          onChange={(value) => chooseLanguage(value as Lang)}
           options={[
             { value: 'en', label: 'English' },
             { value: 'vi', label: 'Tiếng Việt' },
@@ -747,7 +779,7 @@ export default function App() {
             <button
               class="primary"
               type="submit"
-              title="Ask noti.school"
+              title={t(language(), 'askTitle')}
               disabled={accessScope() === 'initial' || answersUnavailable()}
             >
               {t(language(), 'ask')} <ArrowUp size={18} />
@@ -789,7 +821,7 @@ export default function App() {
           document.getElementById('main')?.focus();
         }}
       >
-        Skip to content
+        {t(language(), 'skipToContent')}
       </a>
       <ScrollFx motion={siteMotion() && !appRoute()} home={route() === '/'} />
       <Show when={style() === 'glass'}>
@@ -801,7 +833,7 @@ export default function App() {
           </filter>
         </svg>
       </Show>
-      <SiteHeader route={route()} signedIn={!!me()} app={!siteChrome()} />
+      <SiteHeader route={route()} signedIn={!!me()} app={!siteChrome()} lang={language()} />
       <main id="main" tabIndex={-1}>
         <div class="scroll-sentinel" ref={sentinel} aria-hidden="true" />
         <Show when={route() === '/' || transitioning()}>
@@ -820,17 +852,17 @@ export default function App() {
                     when={!(institutions.error && !institutions.loading)}
                     fallback={
                       <button type="button" class="institution-retry" onClick={() => void reloadInstitutions()}>
-                        <School size={17} aria-hidden="true" /> Couldn’t load institutions · Retry
+                        <School size={17} aria-hidden="true" /> {t(language(), 'institutionRetry')}
                       </button>
                     }
                   >
                     <Select
                       id="institution"
-                      label="Institution"
+                      label={t(language(), 'institution')}
                       hideLabel
                       icon={<School size={17} aria-hidden="true" />}
                       value={institution()}
-                      placeholder={institutions.loading ? 'Loading institutions…' : 'Choose your institution'}
+                      placeholder={t(language(), institutions.loading ? 'institutionsLoading' : 'institutionChoose')}
                       onChange={(value) => {
                         if (value === newSpace) return void openSpace();
                         setSpaceNote(undefined);
@@ -867,14 +899,14 @@ export default function App() {
                     )}
                   </For>
                 </h1>
-                <p class="promise">
-                  <Words text="Your university questions," />
-                  <br class="mobile-break" /> <Words class="shine" text="answered with sources." />
+                <p class="promise" lang={language()}>
+                  <Words text={t(language(), 'heroPromise1')} />
+                  <br class="mobile-break" /> <Words class="shine" text={t(language(), 'heroPromise2')} />
                 </p>
                 <Show when={route() === '/'}>{form()}</Show>
                 {answerNotice('suggestions')}
                 <div class="suggestions" hidden={!!answerState()}>
-                  <span>Start with a question</span>
+                  <span lang={language()}>{t(language(), 'heroSuggestions')}</span>
                   <For
                     each={[
                       'Where can I find the student handbook?',
@@ -896,7 +928,7 @@ export default function App() {
                   </For>
                 </div>
                 <Show when={selected()?.coverage === 'synthetic_demo'}>
-                  <p class="coverage">Demo collection</p>
+                  <p class="coverage" lang={language()}>{t(language(), 'heroDemo')}</p>
                 </Show>
                 <Show when={selected()?.kind === 'personal'}>
                   <p class="coverage space-note" lang={language()}>{t(language(), 'mySpaceAbout')}</p>
@@ -922,8 +954,8 @@ export default function App() {
               </div>
               <button
                 class="motion-control"
-                title={paused() ? 'Resume animation' : 'Pause animation'}
-                aria-label={paused() ? 'Resume animation' : 'Pause animation'}
+                title={t(language(), paused() ? 'motionResume' : 'motionPause')}
+                aria-label={t(language(), paused() ? 'motionResume' : 'motionPause')}
                 aria-pressed={paused()}
                 disabled={reduced()}
                 aria-describedby={reduced() ? 'system-motion' : undefined}
@@ -933,12 +965,12 @@ export default function App() {
               </button>
               <Show when={reduced()}>
                 <span id="system-motion" class="sr-only">
-                  Animation is disabled by your system’s reduced-motion preference.
+                  {t(language(), 'motionSystem')}
                 </span>
               </Show>
             </section>
             <Show when={route() === '/'}>
-              <HomeSections motion={siteMotion()} institution={institution()} lang={language()} />
+              <HomeSections motion={siteMotion()} institution={institution()} lang={language()} registration={registration()} methods={methods()} />
             </Show>
           </div>
         </Show>
@@ -950,7 +982,7 @@ export default function App() {
           }
           keyed
         >
-          {(page) => <MarketingPages route={page} motion={siteMotion()} lang={language()} />}
+          {(page) => <MarketingPages route={page} motion={siteMotion()} lang={language()} registration={registration()} methods={methods()} />}
         </Show>
         <Show when={isAnswer()}>
           <AnswerView
@@ -1022,19 +1054,24 @@ export default function App() {
                   checking={capabilities.loading && !capabilities()}
                   authenticated={!!me()}
                   lang={language()}
-                  setLang={setLanguage}
+                  setLang={chooseLanguage}
                   draftWaiting={!!draft().trim()}
                   account={
                     me()
                       ? {
-                          userId: me()!.identity.user_id,
+                          email: me()!.email,
+                          operator: me()!.operator,
                           memberships: me()!.memberships.map((m) => ({
+                            id: m.institution_id,
                             institution: institutionLabel(m.institution_id) ?? 'Unknown institution',
                             role: m.role,
+                            // Only schools have a management console with members and invitations.
+                            school: schools().some((i) => i.id === m.institution_id),
                           })),
                         }
                       : undefined
                   }
+                  manage={setInstitution}
                   refresh={async () => {
                     // The account page waits for the session read before it selects a joined institution.
                     await Promise.allSettled([refreshMe(), refreshCapabilities()]);
@@ -1074,6 +1111,8 @@ export default function App() {
                     void reloadInstitutions();
                   }}
                   signedIn={!!me()}
+                  userId={me()?.identity.user_id ?? ''}
+                  registration={registration()}
                   allowed={
                     me()?.memberships.some(
                       (m) => m.institution_id === institution() && m.role === 'admin',
@@ -1084,8 +1123,20 @@ export default function App() {
             </Show>
           </div>
         </Show>
+        <Show when={route() === '/operator'}>
+          <div class="page">
+            <Show when={accessScope()} keyed>
+              {(_scope) => (
+                <Operator lang={language()} signedIn={!!me()} operator={me()?.operator ?? false} checking={me.loading && !me()} />
+              )}
+            </Show>
+          </div>
+        </Show>
         <Show when={route().startsWith('/history')}>
           <History
+            lang={language()}
+            session={session()}
+            member={!!member()}
             institution={institution()}
             setInstitution={setInstitution}
             historyLoading={history.loading}
@@ -1100,7 +1151,7 @@ export default function App() {
         <Show
           when={
             !isSiteRoute(route()) &&
-            !/^\/(?:$|answer(?:\/|$)|sources(?:\/|$)|auth(?:\/|$)|admin(?:\/|$)|history(?:\/|$))/.test(
+            !/^\/(?:$|answer(?:\/|$)|sources(?:\/|$)|auth(?:\/|$)|admin(?:\/|$)|history(?:\/|$)|operator$)/.test(
               route(),
             )
           }
@@ -1119,9 +1170,21 @@ export default function App() {
           </div>
         </Show>
       </main>
-      <SiteFooter slim={!siteChrome()} />
+      <SiteFooter slim={!siteChrome()} lang={language()} />
     </div>
   );
+}
+/** A hand-made choice first, then this tab's language, then a browser set to Vietnamese. */
+function initialLanguage(): Lang {
+  let chosen = '';
+  try {
+    chosen = localStorage.getItem('noti.language') || '';
+  } catch {
+    /* Storage is optional. */
+  }
+  const saved = readPreference('language') || chosen;
+  if (saved === 'vi' || saved === 'en') return saved;
+  return typeof navigator !== 'undefined' && /^vi\b/i.test(navigator.language || '') ? 'vi' : 'en';
 }
 function readPreference(key: string) {
   try {

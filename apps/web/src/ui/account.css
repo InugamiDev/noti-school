@@ -455,3 +455,205 @@
     transition: none;
   }
 }
+
+/* ---- Self-serve SaaS: tabs, invitation preview, locked address, eligibility, inbox and confirm card. */
+/* Sign in | Create account: two tabs in a pressed well, shown only when students can sign up themselves. */
+.auth .auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 18px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--clay-well);
+}
+.auth .auth-tabs [role='tab'] {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+.auth .auth-tabs [role='tab']:hover {
+  background: rgb(255 255 255 / 0.6);
+}
+.auth .auth-tabs [role='tab'][aria-selected='true'] {
+  background: var(--raised);
+  color: var(--cyan);
+  box-shadow: var(--clay-sm);
+}
+/* "You're invited to ... as ...": the one statement the invitee came for, in full ink. */
+.auth .auth-invited {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.auth .auth-chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+/* The invited address: readable, selectable, visibly not editable. */
+.auth .auth-input {
+  position: relative;
+  display: flex;
+}
+.auth .auth-input input {
+  flex: 1;
+  min-width: 0;
+}
+.auth .auth-locked input[readonly] {
+  padding-right: 44px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--clay-well);
+  cursor: default;
+}
+.auth .auth-lock {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.auth .auth-notyou {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  margin: 0;
+  text-align: left;
+  color: var(--muted);
+}
+/* What the eligibility check said about the typed address. Words and icon carry it; tint supports. */
+.auth .auth-verdict {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  text-align: left;
+}
+.auth p.auth-verdict {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+}
+.auth .auth-verdict[data-state='eligible'] svg {
+  flex: none;
+  color: var(--cyan);
+}
+.auth .auth-verdict[data-state='not'] {
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--vermilion-soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.auth .auth-verdict[data-state='not'] p {
+  margin: 0;
+}
+.auth .auth-verdict[data-state='not'] > p:first-child {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-weight: 600;
+}
+.auth .auth-verdict[data-state='not'] svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--vermilion);
+}
+.auth .auth-verdict-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.auth .auth-verdict-links a,
+.auth .auth-verdict-links button,
+.auth .auth-switch a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+/* A result that replaces the form: invalid invitation, check your inbox, confirm for this account. */
+.auth .auth-outcome {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-top: 12px;
+}
+.auth .auth-outcome h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.auth .auth-outcome p {
+  margin: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.auth .auth-outcome[data-tone='problem'] > p[role='alert'],
+.auth .auth-confirm p[role='alert'] {
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--vermilion-soft);
+  color: var(--ink);
+}
+.auth .auth-outcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 6px;
+}
+.auth .auth-outcome-actions button:not(.link-button) {
+  min-height: 46px;
+}
+.auth .auth-confirm {
+  padding: 18px;
+  border-radius: var(--r-md);
+  background: var(--butter-soft);
+  box-shadow: var(--clay-well);
+}
+.auth .auth-confirm h2 {
+  font-size: 21px;
+}
+.auth .auth-invite-wait {
+  margin-top: 12px;
+}
+/* Admin memberships link to their console; the operator pill sits with the other account actions. */
+.auth a.account-manage {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  color: var(--cyan);
+  font-size: 13px;
+  font-weight: 650;
+}
+.auth a.account-manage:hover {
+  background: var(--cyan-soft);
+}
+.auth a.account-manage:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+.auth .account-memberships li {
+  flex-wrap: wrap;
+}
+.auth .auth-account-actions {
+  flex-wrap: wrap;
+}

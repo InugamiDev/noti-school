@@ -5,7 +5,8 @@ import { LoadingStatus, SkeletonLines, SkeletonList } from './ui/Loader';
 import { Select } from './ui/Select';
 import { enter } from './ui/motion';
 import { formatDate, type Lang } from './ui/format';
-import { t } from './ui/i18n';
+import { t, type StringKey } from './ui/i18n';
+import { EmailDomains, Invitations, Members } from './People';
 import { ConfidenceDetails, ConfidenceTag } from './ui/Confidence';
 import { FetchedDate, OriginTag } from './ui/Origin';
 import { DomainsEditor, WebPages } from './WebPages';
@@ -77,7 +78,22 @@ type AdminProps = {
   /** The selected institution's own domains, as last read. */
   domains: readonly string[];
   institutionUpdated: (next: z.infer<typeof Schemas.Institution>) => void;
+  /** The signed-in account, so the member list can mark it and refuse self-changes. */
+  userId: string;
+  /** Whether students can sign up with a university address on this site. */
+  registration: 'invite_only' | 'institution_domains';
 };
+// intent: the school console is four tabs. "Collection" is the console as it was (documents,
+// budget, feedback, web pages, graph) and stays mounted so drafts survive a look at another tab;
+// Members, Invitations and Email domains load only when opened.
+// status: done | confidence: high
+const tabs = [
+  ['collection', 'adminTabCollection'],
+  ['members', 'adminTabMembers'],
+  ['invitations', 'adminTabInvitations'],
+  ['domains', 'adminTabDomains'],
+] as const satisfies readonly (readonly [string, StringKey])[];
+type Tab = (typeof tabs)[number][0];
 
 // The school console reads budget, feedback, domains and the graph as soon as it mounts, so a
 // private space is routed away before any of that exists: none of those requests are made for it.
@@ -174,6 +190,17 @@ function CollectionAdmin(props: AdminProps) {
     onCleanup(() => clearTimeout(timer));
   }));
   const stepState = (n: number) => (n < step() ? 'done' : n === step() ? 'current' : 'upcoming');
+  const [tab, setTab] = createSignal<Tab>('collection');
+  /** Arrow keys, Home and End move between tabs and select them, as a tablist does. */
+  const tabKeys = (event: KeyboardEvent) => {
+    const index = tabs.findIndex(([name]) => name === tab());
+    const next = event.key === 'ArrowRight' ? index + 1 : event.key === 'ArrowLeft' ? index - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+    if (next === -1 && !['ArrowLeft', 'Home'].includes(event.key)) return;
+    event.preventDefault();
+    const name = tabs[(next + tabs.length) % tabs.length]![0];
+    setTab(name);
+    queueMicrotask(() => document.getElementById(`admin-tab-${name}`)?.focus());
+  };
   return (
     <div class="admin-page">
       <div class="admin-head">
@@ -200,6 +227,35 @@ function CollectionAdmin(props: AdminProps) {
           </section>
         }
       >
+        <div class="admin-tabs" role="tablist" aria-label={t(props.lang, 'adminTabs')} lang={props.lang} onKeyDown={tabKeys}>
+          <For each={tabs}>
+            {([name, key]) => (
+              <button
+                type="button"
+                role="tab"
+                id={`admin-tab-${name}`}
+                aria-selected={tab() === name}
+                aria-controls={`admin-panel-${name}`}
+                tabIndex={tab() === name ? 0 : -1}
+                onClick={() => setTab(name)}
+              >
+                {t(props.lang, key)}
+              </button>
+            )}
+          </For>
+        </div>
+        <For each={tabs.slice(1)}>
+          {([name]) => (
+            <div role="tabpanel" id={`admin-panel-${name}`} aria-labelledby={`admin-tab-${name}`} hidden={tab() !== name}>
+              <Show when={tab() === name}>
+                <Show when={name === 'members'}><Members institution={props.institution} lang={props.lang} userId={props.userId} /></Show>
+                <Show when={name === 'invitations'}><Invitations institution={props.institution} lang={props.lang} /></Show>
+                <Show when={name === 'domains'}><EmailDomains institution={props.institution} lang={props.lang} registration={props.registration} /></Show>
+              </Show>
+            </div>
+          )}
+        </For>
+        <div role="tabpanel" id="admin-panel-collection" aria-labelledby="admin-tab-collection" hidden={tab() !== 'collection'}>
         <div class="admin-layout">
           <div class="admin-col">
             <section class="admin-card admin-picker stagger-in" style={{ '--i': 0 }} aria-labelledby="admin-existing" classList={{ 'admin-after-flow': emptyCollection() }}>
@@ -704,6 +760,7 @@ function CollectionAdmin(props: AdminProps) {
           </p>
         </Show>
         <p role="status" class="admin-message" ref={messageLine} tabIndex={-1}>{message()}</p>
+        </div>
       </Show>
     </div>
   );

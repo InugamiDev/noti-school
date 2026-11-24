@@ -167,7 +167,7 @@ async function expectWithinWidth(page: Page, locator: Locator) {
   }
 }
 async function openSpace(page: Page, label = 'My space') {
-  const picker = page.getByRole('combobox', { name: 'Institution' });
+  const picker = page.getByRole('combobox', { name: /^(Institution|Trường)$/ });
   await picker.click();
   await page.getByRole('option', { name: new RegExp(`^${label}`) }).click();
   await expect(picker).toContainText(label);
@@ -371,7 +371,7 @@ test('students never load or see the cached web pages', async ({ page }) => {
 test('My space: the first choice creates the private space once, then questions are asked inside it', async ({ page }) => {
   const state = await setup(page);
   await page.goto('/');
-  const picker = page.getByRole('combobox', { name: 'Institution' });
+  const picker = page.getByRole('combobox', { name: /^(Institution|Trường)$/ });
   await expect(picker).toContainText('Synthetic School');
   await picker.click();
   const entry = page.getByRole('option', { name: /^My space/ });
@@ -410,19 +410,19 @@ test('My space: the first choice creates the private space once, then questions 
 test('My space listed by the server is reused after a reload without another create call', async ({ page }) => {
   const state = await setup(page, { listSpace: true });
   await page.goto('/');
-  const picker = page.getByRole('combobox', { name: 'Institution' });
+  const picker = page.getByRole('combobox', { name: /^(Institution|Trường)$/ });
   await picker.click();
   await page.getByRole('option', { name: /^My space/ }).click();
   await expect(picker).toContainText('My space');
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Institution' })).toContainText('My space');
+  await expect(page.getByRole('combobox', { name: /^(Institution|Trường)$/ })).toContainText('My space');
   expect(state.spaceCreates.length).toBe(1);
 });
 
 test('My space needs a signed-in reader: signed out, nothing is created', async ({ page }) => {
   const state = await setup(page, { signedIn: false });
   await page.goto('/');
-  const picker = page.getByRole('combobox', { name: 'Institution' });
+  const picker = page.getByRole('combobox', { name: /^(Institution|Trường)$/ });
   await picker.click();
   const entry = page.getByRole('option', { name: /^My space/ });
   await expect(entry).toContainText('Sign in to use');
@@ -439,8 +439,8 @@ test('Vietnamese labels: confidence, origin, notice, waiting text, picker and ad
   let release!: () => void;
   state.release = new Promise<void>((resolve) => { release = resolve; });
   await page.goto('/');
-  await choose(page.getByLabel('Answer language'), 'Tiếng Việt');
-  await page.getByRole('combobox', { name: 'Institution' }).click();
+  await choose(page.getByLabel(/^(Answer language|Ngôn ngữ trả lời)$/), 'Tiếng Việt');
+  await page.getByRole('combobox', { name: /^(Institution|Trường)$/ }).click();
   const entry = page.getByRole('option', { name: /^Không gian của tôi/ });
   await expect(entry).toContainText('Chỉ mình bạn thấy');
   await page.keyboard.press('Escape');
@@ -490,7 +490,7 @@ test('My space waiting line says only the web is searched, in English and Vietna
 
   state.release = new Promise<void>((resolve) => { release = resolve; });
   await page.getByRole('link', { name: '← New question' }).click();
-  await choose(page.getByLabel('Answer language'), 'Tiếng Việt');
+  await choose(page.getByLabel(/^(Answer language|Ngôn ngữ trả lời)$/), 'Tiếng Việt');
   await ask(page, 'Câu hỏi riêng thử nghiệm');
   await expect(page.getByRole('status').filter({ hasText: /^Đang tìm trên web…$/ })).toBeVisible();
   await expect(page.getByText('tài liệu đã duyệt', { exact: false })).toHaveCount(0);
@@ -577,7 +577,7 @@ test('My space manager: saved pages only, Save then Use in answers, and none of 
 
   // Back in the school, the full console is unchanged.
   await page.goto('/');
-  await choose(page.getByRole('combobox', { name: 'Institution' }), 'Synthetic School · Demo');
+  await choose(page.getByRole('combobox', { name: /^(Institution|Trường)$/ }), 'Synthetic School · Demo');
   await page.goto('/#/admin');
   await expect(page.getByRole('heading', { level: 1, name: 'Collection management' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'School domains' })).toBeVisible();
@@ -633,7 +633,7 @@ test('landing and help say where answers come from, in English and Vietnamese, w
   await expect(faq.locator('p')).toHaveText('noti.school checks your school’s reviewed documents first, then pages from the web. Every answer shows where each part came from and how sure it is. Web pages are labelled and never shown as approved.');
 
   // The same statement follows the language chosen in the composer.
-  await choose(page.getByLabel('Answer language'), 'Tiếng Việt');
+  await choose(page.getByLabel(/^(Answer language|Ngôn ngữ trả lời)$/), 'Tiếng Việt');
   await expect(story).toHaveAttribute('lang', 'vi');
   await expect(story.getByRole('heading', { name: 'Từ câu hỏi đến nguồn trong bốn bước.' })).toBeVisible();
   await expect(story.getByRole('listitem').nth(1)).toContainText('noti.school tìm trong các tài liệu đã duyệt của trường bạn trước, sau đó đến các trang trên web.');
@@ -657,7 +657,7 @@ for (const [lang, copy] of Object.entries(narrow)) {
     await page.setViewportSize({ width: 390, height: 844 });
     const state = await setup(page, { admin: true });
     await page.goto('/');
-    if (copy.language) await choose(page.getByLabel('Answer language'), copy.language);
+    if (copy.language) await choose(page.getByLabel(/^(Answer language|Ngôn ngữ trả lời)$/), copy.language);
     await ask(page, 'Synthetic narrow question');
     const cards = page.locator('.source-list > li');
     await expect(cards).toHaveCount(3);

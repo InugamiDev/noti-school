@@ -12,9 +12,21 @@ Use the repository's pinned Node 24.18.0 and pnpm 10.29.2. Install the workspace
 - `pnpm --filter @noti/web test:e2e` (build first; starts and stops an isolated preview at localhost:3304)
 - `pnpm --filter @noti/web dev` (localhost:3000, existing auth/API proxy contracts)
 - `pnpm --filter @noti/web assets:optimize` (approved input default path; explicit source can be passed as an argument)
-- `pnpm --filter @noti/web demo` (build first; synthetic local demo on 127.0.0.1:4173, password-only like the pilot. `DEMO_PASSKEYS=true` turns the synthetic passkey routes and capability on.)
+- `pnpm --filter @noti/web demo` (build first; synthetic local demo on 127.0.0.1:4173, password-only like the pilot. `DEMO_PASSKEYS=true` turns the synthetic passkey routes and capability on. `DEMO_REGISTRATION=institution_domains` turns on university-email sign-up with a synthetic mailbox that sends nothing; its "mail" is readable at `/api/demo/outbox`, a route only the demo has.)
 
 Production delivery is the static `dist/` directory served by the Rust app. No production Vite process or deployment changes are included.
+
+Test runs never reach the live stack. `vite.config.ts` proxies `/api` to 127.0.0.1:3810 and 3811 for development only; under `NODE_ENV=test` (set by the Playwright configs for their preview server) the proxy goes only to the test-only loopback overrides `API_BIND_ADDRESS` and `AUTH_PORT`, refuses 3810, 3811 and 3840, and is off when they are absent. Specs intercept `/api` or use the demo server on a free loopback port.
+
+## Self-serve SaaS (contract of 24 November 2026)
+
+- An invitation link (`#/auth?invitation=…`; the older `#invitation=…` is rewritten) is previewed with `POST /api/v1/invitations/preview`. The invitee sees the institution and role and their address, locked, and only chooses a password. An address that already has an account signs in to accept. An unknown, expired, revoked or used link says so. A signed-in visitor gets one confirm card, or a mismatch message naming both addresses. There is no token field; a pasted link goes through the same preview.
+- With `capabilities.registration === 'institution_domains'` (and password and email available) the account page has Sign in and Create account tabs. Sign-up asks `POST /api/v1/registration/eligibility` first, then waits on "Check your inbox" with a resend.
+- Universities has a "Request a space" form (`InstitutionRequestCreate`); the contact address must be at the claimed domain.
+- The school console has Collection, Members, Invitations and Email domains tabs. `#/operator` (accounts with `Me.operator`) reviews institution requests and verifies claimed domains.
+- The interface language is one preference: a choice is kept in `localStorage` (`noti.language`), a language guessed from typing lasts for the tab, and a browser set to Vietnamese starts in Vietnamese. `document.documentElement.lang` follows it.
+
+Temporary, approved by the coordinator: `src/saas.ts` holds the SaaS endpoint paths and the operator email-domain schema until `docs/contracts/endpoints.json` and `packages/contracts` carry them.
 
 ## Boundaries
 

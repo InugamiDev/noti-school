@@ -10,5 +10,6 @@ export default defineConfig({
     command: 'pnpm exec vite preview --host 127.0.0.1 --port 3317 --strictPort',
     cwd: new URL('..', import.meta.url).pathname,
     url: 'http://127.0.0.1:3317', reuseExistingServer: false, timeout: 30000,
+    env: { ...(process.env as Record<string, string>), NODE_ENV: 'test' },
   },
 });

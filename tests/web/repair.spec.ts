@@ -223,7 +223,7 @@ test('independent regression: stopped follow-up reload preserves conversation, l
     return route.fulfill({ status: 409, json: error('conflict') });
   });
   await page.goto('/'); await ask(page, 'First question'); await expect(page.locator('.claim')).toContainText('FIRST ANSWER');
-  await choose(page.getByLabel('Answer language'), 'Tiếng Việt');
+  await choose(page.getByLabel(/^(Answer language|Ngôn ngữ trả lời)$/), 'Tiếng Việt');
   await ask(page, 'Câu hỏi tiếp theo\n'); await expect(page.getByRole('alert')).toContainText('already being processed');
   expect(attempts[1]!.body).toMatchObject({ conversation_id: institution, language: 'vi', question: 'Câu hỏi tiếp theo\n' });
   await page.reload(); await expect(page.getByRole('textbox', { name: /^(Your question|Câu hỏi của bạn)$/ })).toHaveValue('Câu hỏi tiếp theo\n');

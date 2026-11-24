@@ -216,15 +216,17 @@ test('an invitation link opens "Accept your invitation": chip above the fields, 
   expect(await stored(page)).not.toContain(password);
 });
 
-test('"Use a different invitation" swaps the chip for the token field; the line under the form leads back to sign-in', async ({ page }) => {
+test('"Use a different invitation" swaps the chip for the invitation link field; the line under the form leads back to sign-in', async ({ page }) => {
   await fixture(page, { user: null, available: ['identity', 'password'] });
   await page.goto(invitationLink);
   await expect(page.locator('form h2')).toHaveText('Accept your invitation');
   await page.getByRole('button', { name: 'Use a different invitation', exact: true }).click();
   await expect(page.locator('.auth-chip')).toHaveCount(0);
   await expect(page.locator('form h2')).toHaveText('Create account');
-  await expect(page.getByText('New accounts need an invitation token from your institution.')).toBeVisible();
-  const token = page.getByLabel('Invitation token', { exact: true });
+  await expect(page.getByText('New accounts start from an invitation. Paste the link from your invitation email.')).toBeVisible();
+  // A pasted link, never a bare token field: it goes through the same preview as an opened link.
+  await expect(page.locator('.auth-card input[type="password"]')).toHaveCount(0);
+  const token = page.getByLabel('Invitation link', { exact: true });
   await expect(token).toBeFocused();
   await expect(token).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Back to sign in' })).toHaveCount(0);
@@ -240,10 +242,10 @@ test('"Use a different invitation" swaps the chip for the token field; the line 
   await emailField(page).fill('returning@example.test');
   await sessionReread(page);
   await expect(emailField(page)).toHaveValue('returning@example.test');
-  // Back in create mode from the sign-in form: the email field has focus again, with nothing moving.
+  // Back in create mode from the sign-in form: its one field has focus again, with nothing moving.
   await createLink(page).click();
   await expect(page.locator('form h2')).toHaveText('Create account');
-  await expect(emailField(page)).toBeFocused();
+  await expect(page.getByLabel('Invitation link', { exact: true })).toBeFocused();
   expect(await page.evaluate(() => document.getAnimations().filter((animation) => {
     const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
     return !!target?.closest('.auth');
@@ -446,7 +448,9 @@ test.describe('synthetic demo server as it ships (password-only)', () => {
     await secretField(page).fill(password);
     await signInButton(page).click();
     await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
-    await expect(page.locator('.account-id')).toHaveText('demo-account-1');
+    // The account names the address, never the internal user id.
+    await expect(page.locator('.account-id')).toHaveText('invited.student@example.edu');
+    await expect(card(page)).not.toContainText('demo-account-1');
     expect(requests.filter((path) => path.includes('/passkey/'))).toEqual([]);
   });
 });

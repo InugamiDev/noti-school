@@ -657,3 +657,243 @@ button.admin-quiet {
     font-size: 32px;
   }
 }
+
+/* ---- Self-serve SaaS: console tabs, people lists (members, invitations, email domains), operator page. */
+.admin-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 22px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--clay-well);
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: max-content;
+}
+.admin-tabs::-webkit-scrollbar {
+  display: none;
+}
+.admin-tabs [role='tab'] {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.admin-tabs [role='tab']:hover {
+  background: rgb(255 255 255 / 0.6);
+}
+.admin-tabs [role='tab'][aria-selected='true'] {
+  background: var(--raised);
+  color: var(--cyan);
+  box-shadow: var(--clay-sm);
+}
+.admin-page [role='tabpanel'][hidden] {
+  display: none;
+}
+.admin-card.people {
+  max-width: 860px;
+}
+.admin-card.people + .admin-card.people {
+  margin-top: 22px;
+}
+.people-form {
+  display: grid;
+  gap: 8px;
+  max-width: 520px;
+  margin: 4px 0 20px;
+}
+.people-form > label {
+  font-size: 14px;
+  font-weight: 560;
+}
+.people-form > input {
+  min-height: 46px;
+}
+.people-form > button {
+  justify-self: start;
+  margin-top: 6px;
+}
+.people-form .admin-hint {
+  margin: 0;
+}
+.people-role.select {
+  max-width: 260px;
+}
+.people-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--vermilion-soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.people-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--clay-well);
+}
+.people-row.is-removed {
+  opacity: 0.85;
+}
+.people-who {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.people-name {
+  font-weight: 620;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.people-detail {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.people-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.people-actions button.admin-quiet {
+  min-height: 44px;
+}
+.people-actions .people-role.select {
+  min-width: 150px;
+}
+.people-row > .confirm-row,
+.people-row > .people-guard,
+.people-row > .operator-facts,
+.people-row > .operator-decision {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.people-empty {
+  padding: 14px;
+}
+/* The link an administrator hands over when mail did not go out: shown once, then gone. */
+.people-issued {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--sage-soft);
+  box-shadow: var(--clay-well);
+}
+.people-issued[data-emailed='false'] {
+  background: var(--butter-soft);
+}
+.people-issued-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+.people-issued-state svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--cyan);
+}
+.people-issued > label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.people-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.people-link input {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 44px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+.people-link button,
+.people-issued > button {
+  min-height: 44px;
+}
+.people-issued > button {
+  justify-self: start;
+}
+.people-copied {
+  margin: 0;
+  font-size: 14px;
+}
+.admin-message[data-tone='problem']:not(:empty) {
+  background: var(--vermilion-soft);
+}
+.operator-status.select {
+  margin-bottom: 16px;
+}
+.operator-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  font-size: 14px;
+}
+.operator-facts dt {
+  color: var(--muted);
+}
+.operator-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.operator-message {
+  white-space: pre-wrap;
+}
+.operator-decision {
+  max-width: none;
+}
+.operator-decision > input {
+  max-width: 420px;
+}
+@media (max-width: 560px) {
+  .admin-tabs {
+    max-width: 100%;
+  }
+  .operator-facts {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .operator-facts dd {
+    margin-bottom: 8px;
+  }
+  .people-actions .people-role.select {
+    min-width: 0;
+    flex: 1 1 140px;
+  }
+}
+/* A link inside a fact row keeps a 44px touch target without growing the row's text. */
+.operator-facts dd a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

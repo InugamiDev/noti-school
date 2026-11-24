@@ -15,6 +15,13 @@
 // Sign-in is password-only by default, as in the pilot (AUTH_PASSKEYS=false): the passkey
 // capability reports disabled and every /api/auth/passkey/* route answers 404. DEMO_PASSKEYS=true
 // opts the passkey routes and capability back in.
+// Self-serve SaaS (contract of 24 Nov 2026) is synthetic too: invitation preview, members,
+// invitations, email domains, the public "request a space" form, sign-up eligibility and the
+// operator routes all answer from memory with invented people at example.edu. The demo user is an
+// administrator of the first school and a platform operator, so every screen can be shown.
+// DEMO_REGISTRATION=institution_domains switches on university-email sign-up together with a
+// synthetic mailbox: nothing is ever sent, and the "mail" (verification, reset, deletion and
+// invitation links) can be read back at GET /api/demo/outbox, a route only this demo has.
 // status: done | next: keep in step with packages/contracts when shapes change | confidence: high
 import { createServer } from 'node:http';
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
@@ -27,6 +34,9 @@ const port = Number(process.argv[2] || process.env.PORT || 4173);
 const answerDelay = Number(process.env.DEMO_ANSWER_DELAY_MS ?? 1800);
 // Mirrors AUTH_PASSKEYS: only the exact value "true" turns passkeys on.
 const passkeysEnabled = process.env.DEMO_PASSKEYS === 'true';
+// Mirrors REGISTRATION_MODE. Self sign-up needs mail, so the synthetic mailbox comes with it.
+const selfSignUp = process.env.DEMO_REGISTRATION === 'institution_domains';
+const mailOn = selfSignUp;
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const uid = (n) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 const sha = (text) => createHash('sha256').update(text).digest('hex');
@@ -147,7 +157,36 @@ versions.push({ id: uid(n++), source_id: sources[0].id, institution_id: institut
 // The presenter starts signed in as the demo student. Accounts made through sign-up live in
 // `accounts` (by email) with only the memberships their synthetic invitation granted.
 const demoUser = 'demo-student';
-const state = { user: demoUser, admin: true, personal: null, conversations: [], answers: new Map(), questions: new Map(), feedback: [], jobs: new Map(), spent: 1_240_000, webDocuments: [], accounts: new Map(), passkeys: [], challenge: null, owners: new Map() };
+const demoEmail = 'demo.student@example.edu';
+const hours = (count) => new Date(Date.now() + count * 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z');
+const state = {
+  user: demoUser, admin: true, personal: null, conversations: [], answers: new Map(), questions: new Map(), feedback: [], jobs: new Map(), spent: 1_240_000, webDocuments: [], accounts: new Map(), passkeys: [], challenge: null, owners: new Map(),
+  // Self-serve SaaS, all invented. People other than the demo user exist only as rows in this list.
+  created: [],
+  members: new Map([
+    [institution.id, [
+      { user_id: demoUser, email: demoEmail, name: 'Demo Student (synthetic)', role: 'admin', revoked: false },
+      { user_id: 'demo-member-2', email: 'minh.tran@example.edu', name: 'Minh Tran (synthetic)', role: 'admin', revoked: false },
+      { user_id: 'demo-member-3', email: 'lan.nguyen@example.edu', name: 'Lan Nguyen (synthetic)', role: 'student', revoked: false },
+    ]],
+    [second.id, [{ user_id: demoUser, email: demoEmail, name: 'Demo Student (synthetic)', role: 'student', revoked: false }]],
+  ]),
+  invitations: [
+    { id: uid(7000), institution_id: institution.id, token: 'demo-invite-locked', email: 'new.student@example.edu', role: 'student', created_at: daysAgo(1), expires_at: hours(48), redeemed_at: null, revoked_at: null },
+    { id: uid(7001), institution_id: institution.id, token: 'demo-invite-old', email: null, role: 'student', created_at: daysAgo(12), expires_at: daysAgo(9), redeemed_at: null, revoked_at: null },
+  ],
+  // Tokens that were redeemed, revoked or replaced: they never work again, whatever they look like.
+  spentTokens: new Set(['demo-invite-old']),
+  emailDomains: [
+    { institution_id: institution.id, domain: 'example.edu', created_at: daysAgo(30), verified: true },
+    { institution_id: institution.id, domain: 'alumni.example.edu', created_at: daysAgo(2), verified: false },
+    { institution_id: second.id, domain: 'tech.example.edu', created_at: daysAgo(30), verified: true },
+  ],
+  requests: [
+    { id: uid(7100), name: 'Synthetic Polytechnic (demo request)', website: 'https://polytechnic.example/', email_domain: 'polytechnic.example', contact_name: 'Registrar Demo', contact_email: 'registrar@polytechnic.example', role_title: 'Registrar', message: 'Synthetic demo request. No such university exists.', status: 'pending', institution_id: null, created_at: daysAgo(1), decided_at: null, decision_reason: null },
+  ],
+  outbox: [],
+};
 // Each institution keeps its own cached copy of the synthetic pages, as the real cache is tenant scoped.
 function cacheWebPages(institutionId) {
   webPages.forEach((web) => {
@@ -158,7 +197,7 @@ function cacheWebPages(institutionId) {
 cacheWebPages(institution.id);
 const documentOf = ({ version_id, chunk_id, web, ...document }) => document;
 const ownsSpace = () => !!state.user && state.personal === state.user;
-const institutions = () => [institution, second, ...(ownsSpace() ? [personal] : [])];
+const institutions = () => [institution, second, ...state.created, ...(ownsSpace() ? [personal] : [])];
 const account = (id = state.user) => [...state.accounts.values()].find((item) => item.id === id);
 // The demo user manages the first school and their own space, and is a student of the second
 // school, which has no documents yet: questions there are answered with an abstention. An account
@@ -169,6 +208,8 @@ const roleOf = (id) =>
       : id === institution.id ? (state.admin ? 'admin' : 'student')
         : id === second.id ? 'student'
           : undefined;
+// Platform operator: the demo user only. Accounts made through sign-up never are.
+const operator = () => state.user === demoUser;
 const memberOf = (id) => roleOf(id) !== undefined;
 const adminOf = (id) => roleOf(id) === 'admin';
 
@@ -276,15 +317,45 @@ const cap = (state) => ({ state, reason: state === 'available' ? 'ready' : 'not_
 const error = (code, message, status) => ({ status, body: { error: { code, message, request_id: randomUUID(), retryable: false } } });
 const page = (items) => ({ items, next_cursor: null });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const me = () => ({ identity: { user_id: state.user, session_id: 'demo-session', email_verified: true, expires_at: '2027-12-31T00:00:00Z' }, memberships: institutions().map((item) => ({ institution_id: item.id, role: roleOf(item.id) })).filter((membership) => membership.role) });
+const me = () => ({ identity: { user_id: state.user, session_id: 'demo-session', email_verified: true, expires_at: '2027-12-31T00:00:00Z' }, memberships: institutions().map((item) => ({ institution_id: item.id, role: roleOf(item.id) })).filter((membership) => membership.role), operator: operator(), email: emailOf(state.user) });
 
 // Synthetic identity. Errors from the identity library keep its own { code, message } shape; the
 // service's own refusals use the contract's ApiError.
 const identityError = (status, code, message) => ({ status, body: { code, message } });
 const mailMissing = () => ({ status: 503, body: { error: { code: 'provider_unavailable', message: 'Email is not set up in the demo.', request_id: randomUUID(), retryable: true, capability: 'email' } } });
-// Any token that starts with "demo-invite" is a valid synthetic invitation, for whichever email uses it.
-const invited = (token) => typeof token === 'string' && /^demo-invite/.test(token);
-const emailOf = (id) => account(id)?.email ?? 'demo.student@example.edu';
+// An invitation an administrator (or an approved request) issued: bound to one address and usable
+// once. Any other token that starts with "demo-invite" is an older synthetic invitation that stores
+// no address, for whichever email uses it. Redeemed, revoked and replaced tokens never work again.
+const issued = (token) => state.invitations.find((item) => item.token === token);
+const usable = (item) => !item.redeemed_at && !item.revoked_at && Date.parse(item.expires_at) > Date.now();
+const invited = (token) => typeof token === 'string' && !state.spentTokens.has(token) && (issued(token) ? usable(issued(token)) : /^demo-invite/.test(token));
+const emailOf = (id) => account(id)?.email ?? demoEmail;
+const emailShape = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const domainShape = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const webmail = new Set(['gmail.com', 'googlemail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'live.com', 'icloud.com', 'proton.me', 'protonmail.com', 'aol.com']);
+const hostOf = (email) => String(email).slice(String(email).lastIndexOf('@') + 1).toLowerCase();
+const atDomain = (email, domain) => hostOf(email) === domain || hostOf(email).endsWith(`.${domain}`);
+const schoolOf = (id) => institutions().find((item) => item.id === id && item.kind === 'school');
+// Only a verified domain admits a student; a claimed but unverified one answers like an unknown one.
+const domainFor = (email) => state.emailDomains.find((item) => item.verified && atDomain(email, item.domain));
+const originOf = (headers) => `http://${headers.host ?? 'localhost'}`;
+// The synthetic mailbox: nothing leaves this process.
+const mail = (to, kind, link) => { if (mailOn) state.outbox.push({ to, kind, link, at: now() }); };
+const membersOf = (id) => { if (!state.members.has(id)) state.members.set(id, []); return state.members.get(id); };
+function enrol(institutionId, userId, email, role) {
+  const list = membersOf(institutionId), known = list.find((member) => member.user_id === userId);
+  if (known) Object.assign(known, { role, revoked: false });
+  else list.push({ user_id: userId, email, name: null, role, revoked: false });
+}
+const invitationState = (item) => (item.redeemed_at ? 'redeemed' : item.revoked_at ? 'revoked' : Date.parse(item.expires_at) <= Date.now() ? 'expired' : 'pending');
+const summary = ({ institution_id, token, ...item }) => ({ ...item, state: invitationState(item) });
+const invitationLink = (headers, token) => `${originOf(headers)}/#/auth?invitation=${token}`;
+function issue(institutionId, email, role, headers) {
+  const item = { id: randomUUID(), institution_id: institutionId, token: `demo-invite-${randomBytes(9).toString('hex')}`, email, role, created_at: now(), expires_at: hours(72), redeemed_at: null, revoked_at: null };
+  state.invitations.unshift(item);
+  mail(email, 'invitation', invitationLink(headers, item.token));
+  return item;
+}
 const sessionFor = (id) => ({ token: 'synthetic-demo-session', user: { id, email: emailOf(id), name: emailOf(id).split('@')[0], emailVerified: true } });
 const base64url = (bytes) => Buffer.from(bytes).toString('base64url');
 const passkeysOf = (id) => state.passkeys.filter((passkey) => passkey.userId === id);
@@ -370,11 +441,24 @@ async function identityApi(method, action, body, headers) {
   if (action === 'sign-up/email') {
     await sleep(300);
     const email = String(body.email ?? '').trim().toLowerCase(), password = String(body.password ?? '');
-    // Invite-only, as in the real service: no invitation, no account.
-    if (!invited(headers['x-noti-invitation'])) return error('forbidden', 'Invitation or identity invalid.', 403);
+    const token = headers['x-noti-invitation'];
     if (!/^[^@\s]+@[^@\s]+$/.test(email) || password.length < 12 || password.length > 128) return identityError(400, 'VALIDATION_ERROR', 'Invalid email or password length');
+    if (!token && selfSignUp) {
+      // A verified university address needs no invitation: the account waits for its emailed link.
+      // Every refusal is the same generic answer, whatever the reason.
+      const match = domainFor(email);
+      if (!match || state.accounts.has(email)) return error('forbidden', 'Invitation or identity invalid.', 403);
+      const waiting = { id: `demo-account-${state.accounts.size + 1}`, email, password, grants: new Map(), verified: false, joins: match.institution_id, verification: randomBytes(12).toString('hex') };
+      state.accounts.set(email, waiting);
+      mail(email, 'verification', `${originOf(headers)}/api/auth/verify-email?token=${waiting.verification}`);
+      return { body: { token: null, user: { id: waiting.id, email, name: email.split('@')[0], emailVerified: false } } };
+    }
+    // Otherwise invite-only, as in the real service: no invitation, no account.
+    if (!invited(token)) return error('forbidden', 'Invitation or identity invalid.', 403);
+    // An issued invitation belongs to one address.
+    if (issued(token)?.email && issued(token).email !== email) return error('forbidden', 'Invitation or identity invalid.', 403);
     if (state.accounts.has(email)) return identityError(422, 'USER_ALREADY_EXISTS', 'User already exists');
-    const created = { id: `demo-account-${state.accounts.size + 1}`, email, password, grants: new Map() };
+    const created = { id: `demo-account-${state.accounts.size + 1}`, email, password, grants: new Map(), verified: true };
     state.accounts.set(email, created);
     // The synthetic invitation counts as proof of the email, so the new member is signed in at once.
     state.user = created.id;
@@ -385,32 +469,244 @@ async function identityApi(method, action, body, headers) {
     const known = state.accounts.get(String(body.email ?? '').trim().toLowerCase());
     // An account created in this run needs its own password; any other email signs in as the demo student.
     if (known && known.password !== String(body.password ?? '')) return identityError(401, 'INVALID_EMAIL_OR_PASSWORD', 'Invalid email or password');
+    if (known && known.verified === false) return identityError(403, 'EMAIL_NOT_VERIFIED', 'Email not verified');
     state.user = known ? known.id : demoUser;
     return { body: sessionFor(state.user) };
   }
   if (action === 'invitations/redeem') {
     if (!state.user) return error('unauthenticated', 'Sign in first.', 401);
+    const item = issued(body.token);
+    if (item) {
+      // Issued to one address, usable once, and never a way to lower an administrator.
+      if (!invited(body.token) || (item.email && item.email !== emailOf(state.user))) return error('forbidden', 'Invitation or identity invalid.', 403);
+      const current = roleOf(item.institution_id);
+      const role = current === 'admin' ? 'admin' : item.role;
+      if (state.user !== demoUser) account().grants.set(item.institution_id, role);
+      enrol(item.institution_id, state.user, emailOf(state.user), role);
+      Object.assign(item, { redeemed_at: now(), email: null });
+      state.spentTokens.add(item.token);
+      return { body: { institution_id: item.institution_id, role } };
+    }
     if (state.user !== demoUser) {
       if (!invited(body.token)) return error('forbidden', 'Invitation or identity invalid.', 403);
       account().grants.set(institution.id, 'student');
+      enrol(institution.id, state.user, emailOf(state.user), 'student');
     }
     return { body: { institution_id: institution.id, role: 'student' } };
   }
-  // Deletion, password reset and verification all need mail, which the demo does not have.
-  if (['delete-user', 'request-password-reset', 'send-verification-email'].includes(action)) return mailMissing();
+  // Deletion, password reset and verification all need mail, which the demo has only with its
+  // synthetic mailbox (DEMO_REGISTRATION=institution_domains).
+  if (['delete-user', 'request-password-reset', 'send-verification-email', 'reset-password'].includes(action) && !mailOn) return action === 'reset-password' ? { body: { status: true } } : mailMissing();
+  if (action === 'send-verification-email') {
+    // The same answer whether or not an account is waiting: nothing about the address is revealed.
+    const waiting = state.accounts.get(String(body.email ?? '').trim().toLowerCase());
+    if (waiting && waiting.verified === false) {
+      waiting.verification = randomBytes(12).toString('hex');
+      mail(waiting.email, 'verification', `${originOf(headers)}/api/auth/verify-email?token=${waiting.verification}`);
+    }
+    return { body: { status: true } };
+  }
+  if (action === 'verify-email') {
+    const waiting = [...state.accounts.values()].find((item) => item.verified === false && item.verification && item.verification === headers['x-demo-query-token']);
+    if (waiting) {
+      // The confirmed address joins its university as a student. Never as an administrator.
+      Object.assign(waiting, { verified: true, verification: null });
+      waiting.grants.set(waiting.joins, 'student');
+      enrol(waiting.joins, waiting.id, waiting.email, 'student');
+    }
+    return { redirect: `/#/auth${waiting ? '' : '/error?error=invalid_token'}` };
+  }
+  if (action === 'request-password-reset') {
+    const known = state.accounts.get(String(body.email ?? '').trim().toLowerCase());
+    if (known) {
+      known.reset = randomBytes(12).toString('hex');
+      mail(known.email, 'reset', `${originOf(headers)}/#/auth?token=${known.reset}`);
+    }
+    return { body: { status: true } };
+  }
+  if (action === 'reset-password') {
+    const known = [...state.accounts.values()].find((item) => item.reset && item.reset === body.token);
+    if (!known || String(body.newPassword ?? '').length < 12) return identityError(400, 'INVALID_TOKEN', 'Invalid token');
+    Object.assign(known, { password: String(body.newPassword), reset: null });
+    return { body: { status: true } };
+  }
+  if (action === 'delete-user') {
+    if (!state.user) return identityError(401, 'UNAUTHORIZED', 'Unauthorized');
+    if (!body.token) {
+      state.deletion = { user: state.user, token: randomBytes(12).toString('hex') };
+      mail(emailOf(state.user), 'deletion', `${originOf(headers)}/#/auth?delete_token=${state.deletion.token}`);
+      return { body: { success: true, message: 'Verification email sent' } };
+    }
+    if (state.deletion?.user !== state.user || state.deletion.token !== body.token) return identityError(400, 'INVALID_TOKEN', 'Invalid token');
+    const gone = account();
+    if (gone) {
+      state.accounts.delete(gone.email);
+      for (const list of state.members.values()) for (const member of list) if (member.user_id === gone.id) Object.assign(member, { revoked: true, email: null, name: null });
+    }
+    state.deletion = null;
+    state.user = null;
+    return { body: { success: true, message: 'User deleted' } };
+  }
   return { body: { status: true } };
 }
 
-async function api(method, path, body, headers = {}) {
+// ---- Self-serve SaaS routes (docs/contracts/api.md, table of 24 Nov 2026). Returns undefined when the
+// path is not one of them. Public routes answer signed out; the rest check the session and role.
+function saasApi(method, path, body, headers, query) {
+  const invalid = (message) => error('invalid_request', message, 400);
+  if (path === '/api/v1/invitations/preview' && method === 'POST') {
+    const token = body.token;
+    if (!invited(token)) return error('not_found', 'Invitation not found.', 404);
+    const item = issued(token);
+    if (!item) return { body: { email: null, institution_name: institution.name, role: 'student', expires_at: hours(72), account_exists: false } };
+    const place = institutions().find((entry) => entry.id === item.institution_id);
+    return { body: { email: item.email, institution_name: place?.name ?? institution.name, role: item.role, expires_at: item.expires_at, account_exists: !!item.email && (item.email === demoEmail || state.accounts.has(item.email)) } };
+  }
+  if (path === '/api/v1/registration/eligibility' && method === 'POST') {
+    const email = String(body.email ?? '').trim().toLowerCase();
+    if (!emailShape.test(email)) return invalid('Provide an email address.');
+    const match = domainFor(email);
+    return { body: { eligible: !!match, institution_name: match ? schoolOf(match.institution_id)?.name ?? null : null } };
+  }
+  if (path === '/api/v1/institution-requests' && method === 'POST') {
+    const name = String(body.name ?? '').trim(), domain = String(body.email_domain ?? ''), contact = String(body.contact_email ?? '').trim().toLowerCase();
+    let https = false;
+    try { https = new URL(String(body.website)).protocol === 'https:'; } catch { /* Not a URL. */ }
+    if (name.length < 2 || name.length > 200 || !https || !domainShape.test(domain) || webmail.has(domain) || !String(body.contact_name ?? '').trim() || !emailShape.test(contact)) return invalid('Check the request.');
+    // The contact must hold a mailbox at the claimed domain, as the database requires.
+    if (!atDomain(contact, domain)) return invalid('The contact address must be at the claimed domain.');
+    if (state.requests.some((item) => item.status === 'pending' && (item.email_domain === domain || item.contact_email === contact))) return error('conflict', 'A request is already waiting.', 409);
+    const item = { id: randomUUID(), name, website: String(body.website), email_domain: domain, contact_name: String(body.contact_name).trim(), contact_email: contact, role_title: body.role_title ? String(body.role_title) : null, message: body.message ? String(body.message) : null, status: 'pending', institution_id: null, created_at: now(), decided_at: null, decision_reason: null };
+    state.requests.unshift(item);
+    return { status: 201, body: { id: item.id, status: 'pending' } };
+  }
+  let m;
+  if (path.startsWith('/api/v1/operator/')) {
+    if (!state.user) return error('unauthenticated', 'Sign in to continue.', 401);
+    if (!operator()) return error('forbidden', 'Operator access required.', 403);
+    const claimed = (item) => ({ domain: item.domain, created_at: item.created_at, verified: item.verified, institution_id: item.institution_id, institution_name: schoolOf(item.institution_id)?.name ?? 'Unknown institution' });
+    if (path === '/api/v1/operator/institution-requests' && method === 'GET') {
+      const wanted = query.get('status');
+      return { body: page(state.requests.filter((item) => !wanted || item.status === wanted)) };
+    }
+    if ((m = path.match(/^\/api\/v1\/operator\/institution-requests\/([^/]+)\/decision$/)) && method === 'POST') {
+      const item = state.requests.find((entry) => entry.id === m[1]);
+      if (!item) return error('not_found', 'Request not found.', 404);
+      if (item.status !== 'pending') return error('conflict', 'Already decided.', 409);
+      if (body.decision === 'approve') {
+        const slug = String(body.slug ?? '');
+        if (!/^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/.test(slug)) return invalid('Provide a slug.');
+        if (institutions().some((entry) => entry.slug === slug) || state.emailDomains.some((entry) => entry.domain === item.email_domain)) return error('conflict', 'Slug or domain already in use.', 409);
+        // Approval creates the institution, its verified email domain and the first administrator
+        // invitation, mailed to the contact whose mailbox at that domain the invitation proves.
+        const place = { id: randomUUID(), slug, name: item.name, kind: 'school', domains: [item.email_domain], coverage: 'none' };
+        state.created.push(place);
+        state.emailDomains.push({ institution_id: place.id, domain: item.email_domain, created_at: now(), verified: true });
+        issue(place.id, item.contact_email, 'admin', headers);
+        Object.assign(item, { status: 'approved', institution_id: place.id });
+      } else if (body.decision === 'reject') item.status = 'rejected';
+      else return invalid('Provide a decision.');
+      Object.assign(item, { decided_at: now(), decision_reason: body.reason ? String(body.reason) : null });
+      return { body: item };
+    }
+    if (path === '/api/v1/operator/email-domains' && method === 'GET') {
+      const wanted = query.get('verified');
+      return { body: page(state.emailDomains.filter((item) => wanted === null || String(item.verified) === wanted).map(claimed)) };
+    }
+    if ((m = path.match(/^\/api\/v1\/operator\/email-domains\/([^/]+)\/verify$/)) && method === 'POST') {
+      const item = state.emailDomains.find((entry) => entry.domain === decodeURIComponent(m[1]));
+      if (!item) return error('not_found', 'Domain not found.', 404);
+      item.verified = true;
+      return { body: claimed(item) };
+    }
+    return error('not_found', 'Not available in the demo.', 404);
+  }
+  if (!(m = path.match(/^\/api\/v1\/institutions\/([^/]+)\/(members|invitations|email-domains)(?:\/(.+))?$/))) return undefined;
+  const [, scope, kind, rest = ''] = m;
+  if (!state.user) return error('unauthenticated', 'Sign in to continue.', 401);
+  // Schools only: a private space, or a school the caller cannot see, answers 404.
+  if (!schoolOf(scope) || !memberOf(scope)) return error('not_found', 'Not found.', 404);
+  if (!adminOf(scope)) return error('forbidden', 'Administrator membership required.', 403);
+  if (kind === 'members') {
+    const list = membersOf(scope);
+    if (!rest && method === 'GET') return { body: page(list) };
+    if (rest && method === 'PATCH') {
+      const member = list.find((entry) => entry.user_id === decodeURIComponent(rest));
+      if (!member || member.revoked) return error('not_found', 'Member not found.', 404);
+      if (body.role === undefined && body.revoked !== true) return invalid('Nothing to change.');
+      // The two guards: never yourself, never the last active administrator.
+      if (member.user_id === state.user) return error('conflict', 'You cannot change your own membership.', 409);
+      const admins = list.filter((entry) => entry.role === 'admin' && !entry.revoked).length;
+      if (member.role === 'admin' && admins === 1 && (body.revoked === true || body.role === 'student')) return error('conflict', 'The last administrator stays.', 409);
+      if (body.role === 'student' || body.role === 'admin') member.role = body.role;
+      if (body.revoked === true) member.revoked = true;
+      const holder = account(member.user_id);
+      if (holder) { if (member.revoked) holder.grants.delete(scope); else holder.grants.set(scope, member.role); }
+      return { body: member };
+    }
+  }
+  if (kind === 'invitations') {
+    const own = state.invitations.filter((entry) => entry.institution_id === scope);
+    if (!rest && method === 'GET') return { body: page(own.map(summary)) };
+    if (!rest && method === 'POST') {
+      const email = String(body.email ?? '').trim().toLowerCase();
+      if (!emailShape.test(email) || !['student', 'admin'].includes(body.role)) return invalid('Provide an email and a role.');
+      const item = issue(scope, email, body.role, headers);
+      return { status: 201, body: { invitation: summary(item), link: invitationLink(headers, item.token), emailed: mailOn } };
+    }
+    const action = rest.match(/^([^/]+)\/(revoke|resend)$/);
+    const item = action && own.find((entry) => entry.id === action[1]);
+    if (action && method === 'POST') {
+      if (!item) return error('not_found', 'Invitation not found.', 404);
+      if (invitationState(item) !== 'pending') return error('conflict', 'This invitation is no longer pending.', 409);
+      state.spentTokens.add(item.token);
+      if (action[2] === 'revoke') {
+        Object.assign(item, { revoked_at: now(), email: null });
+        return { body: summary(item) };
+      }
+      // Resend rotates the token: the old link stops working and the new one is returned once.
+      Object.assign(item, { token: `demo-invite-${randomBytes(9).toString('hex')}`, expires_at: hours(72) });
+      mail(item.email, 'invitation', invitationLink(headers, item.token));
+      return { body: { emailed: mailOn, link: invitationLink(headers, item.token) } };
+    }
+  }
+  if (kind === 'email-domains') {
+    const own = state.emailDomains.filter((entry) => entry.institution_id === scope);
+    const shape = ({ institution_id, ...item }) => item;
+    if (!rest && method === 'GET') return { body: page(own.map(shape)) };
+    if (!rest && method === 'POST') {
+      const domain = String(body.domain ?? '');
+      if (!domainShape.test(domain) || webmail.has(domain)) return invalid('Provide a university email domain.');
+      if (state.emailDomains.some((entry) => entry.domain === domain)) return error('conflict', 'This domain is already claimed.', 409);
+      // A new claim waits for a platform operator before it admits anyone.
+      const item = { institution_id: scope, domain, created_at: now(), verified: false };
+      state.emailDomains.push(item);
+      return { status: 201, body: shape(item) };
+    }
+    if (rest && method === 'DELETE') {
+      const index = state.emailDomains.findIndex((entry) => entry.institution_id === scope && entry.domain === decodeURIComponent(rest));
+      if (index < 0) return error('not_found', 'Domain not found.', 404);
+      state.emailDomains.splice(index, 1);
+      return { status: 204, body: null };
+    }
+  }
+  return error('not_found', 'Not available in the demo.', 404);
+}
+
+async function api(method, path, body, headers = {}, query = new URLSearchParams()) {
   const route = (pattern) => path.match(new RegExp(`^/api/v1/institutions/[^/]+${pattern}$`));
   // The institution named in the path scopes every read and write below.
   const scope = path.match(/^\/api\/v1\/institutions\/([^/]+)/)?.[1];
   const own = (items) => items.filter((item) => item.institution_id === scope);
   // No mail and no Google in the demo: password accounts (by invitation) are what it shows, plus
   // passkeys when DEMO_PASSKEYS=true.
-  if (path === '/api/v1/capabilities') return { body: { mode: 'mock', answers: cap('available'), indexing: cap('available'), discovery: cap('available'), google: cap('disabled'), email: cap('disabled'), password: cap('available'), passkey: cap(passkeysEnabled ? 'available' : 'disabled'), identity: cap('available') } };
+  if (path === '/api/v1/capabilities') return { body: { mode: 'mock', answers: cap('available'), indexing: cap('available'), discovery: cap('available'), google: cap('disabled'), email: cap(mailOn ? 'available' : 'disabled'), password: cap('available'), passkey: cap(passkeysEnabled ? 'available' : 'disabled'), identity: cap('available'), registration: selfSignUp ? 'institution_domains' : 'invite_only' } };
   if (path === '/api/v1/institutions') return { body: page(institutions()) };
-  if (path.startsWith('/api/auth/')) return identityApi(method, path.slice('/api/auth/'.length), body, headers);
+  // Demo only: the synthetic mailbox, so a presenter (or a test) can follow an emailed link.
+  if (path === '/api/demo/outbox' && method === 'GET') return { body: { items: state.outbox } };
+  if (path.startsWith('/api/auth/')) return identityApi(method, path.slice('/api/auth/'.length), body, { ...headers, 'x-demo-query-token': query.get('token') ?? '' });
+  const saas = saasApi(method, path, body, headers, query);
+  if (saas) return saas;
   if (path === '/api/v1/me') return state.user ? { body: me() } : error('unauthenticated', 'Sign in to continue.', 401);
   if (!state.user) return error('unauthenticated', 'Sign in to continue.', 401);
   if (path === '/api/v1/me/personal-space' && method === 'POST') {
@@ -545,7 +841,8 @@ createServer(async (req, res) => {
       for await (const part of req) raw += part;
       try { body = raw && req.headers['content-type']?.includes('json') ? JSON.parse(raw) : {}; } catch { body = {}; }
     }
-    const result = await api(req.method, url.pathname, body ?? {}, req.headers);
+    const result = await api(req.method, url.pathname, body ?? {}, req.headers, url.searchParams);
+    if (result.redirect) { res.writeHead(302, { location: result.redirect, 'cache-control': 'no-store' }); return res.end(); }
     if (result.raw !== undefined) { res.writeHead(200, { 'content-type': result.type, ...(result.headers ?? {}) }); return res.end(result.raw); }
     if (result.status === 204) { res.writeHead(204, { 'cache-control': 'no-store' }); return res.end(); }
     res.writeHead(result.status ?? 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -558,4 +855,6 @@ createServer(async (req, res) => {
   res.end(await readFile(file));
 }).listen(port, '127.0.0.1', () => console.log(`noti.school demo: http://127.0.0.1:${port}  (mock data, signed in as a demo admin)
 Synthetic sign-up link: http://localhost:${port}/#/auth?invitation=demo-invite
+Invitation with a locked address: http://localhost:${port}/#/auth?invitation=demo-invite-locked
+${selfSignUp ? `University-email sign-up is on (try an address at example.edu); synthetic mail: http://localhost:${port}/api/demo/outbox` : 'Start with DEMO_REGISTRATION=institution_domains to show university-email sign-up.'}
 ${passkeysEnabled ? 'Passkeys are on (DEMO_PASSKEYS=true); they need the localhost address.' : 'Sign-in is password-only. Start with DEMO_PASSKEYS=true to show passkeys.'}`));

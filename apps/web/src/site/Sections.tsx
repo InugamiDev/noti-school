@@ -13,6 +13,7 @@ import CollectionPreview from '../CollectionPreview';
 import { Kinetic, Marquee, Story } from './Flash';
 import { t } from '../ui/i18n';
 import type { Lang } from '../ui/format';
+import { byRegistration, methodsLine, type Access } from './access';
 
 type Question = { category: string; question: string; answer: string; href: string; action: string; lang?: Lang };
 
@@ -24,6 +25,16 @@ const evidenceQuestion = (lang: Lang): Question => ({
   answer: t(lang, 'faqEvidenceAnswer'),
   href: '#/sources',
   action: t(lang, 'faqEvidenceAction'),
+  lang,
+});
+
+// How to join follows the registration mode the server reports and names only available sign-in methods.
+const joinQuestion = (lang: Lang, access: Access): Question => ({
+  category: 'Accounts',
+  question: t(lang, 'faqJoinQuestion'),
+  answer: [t(lang, byRegistration(access, 'faqJoinInvite', 'faqJoinDomains')), methodsLine(lang, access.methods)].filter(Boolean).join(' '),
+  href: '#/auth',
+  action: t(lang, 'faqJoinAction'),
   lang,
 });
 
@@ -51,14 +62,6 @@ const englishQuestions: readonly Question[] = [
       'noti.school tells you so instead of guessing. Try a more specific question, browse the source library, or ask the responsible university office.',
     href: '#/sources',
     action: 'Look for a source',
-  },
-  {
-    category: 'Accounts',
-    question: 'How do I join the pilot?',
-    answer:
-      'The pilot is invitation-only. If you have an invitation, create your account or sign in with Google. Otherwise, get in touch and we will follow up.',
-    href: '#/auth',
-    action: 'Open your account',
   },
   {
     category: 'Sources',
@@ -111,14 +114,16 @@ const englishQuestions: readonly Question[] = [
 ];
 
 /** Help answers for a reader, with the evidence answer first after the language question. */
-export const questions = (lang: Lang): readonly Question[] => [
+export const questions = (lang: Lang, access: Access): readonly Question[] => [
   englishQuestions[0]!,
   evidenceQuestion(lang),
-  ...englishQuestions.slice(1),
+  ...englishQuestions.slice(1, 3),
+  joinQuestion(lang, access),
+  ...englishQuestions.slice(3),
 ];
 
-export function FAQ(props: { compact?: boolean; lang: Lang }) {
-  const items = () => (props.compact ? questions(props.lang).slice(0, 6) : questions(props.lang));
+export function FAQ(props: { compact?: boolean; lang: Lang; access: Access }) {
+  const items = () => (props.compact ? questions(props.lang, props.access).slice(0, 6) : questions(props.lang, props.access));
   return (
     <div class="site-faq">
       <For each={items()}>
@@ -255,7 +260,7 @@ export function Closing(props: { motion: boolean }) {
   );
 }
 
-export function HomeSections(props: { motion: boolean; institution: string; lang: Lang }) {
+export function HomeSections(props: { motion: boolean; institution: string; lang: Lang } & Access) {
   return (
     <div class="site-content">
       <Band motion={props.motion} class="site-example-band">
@@ -383,10 +388,7 @@ export function HomeSections(props: { motion: boolean; institution: string; lang
           <br />
           Careful enough to question.
         </h2>
-        <p>
-          noti.school is starting with HCMIU students, in English and Vietnamese. Access is by
-          invitation while the collection grows.
-        </p>
+        <p lang={props.lang}>{t(props.lang, byRegistration(props, 'accessHomeInvite', 'accessHomeDomains'))}</p>
         <div class="site-actions">
           <a class="site-inline-link" href="#/pricing">
             Pilot access & pricing <ArrowRight size={18} />
@@ -404,7 +406,7 @@ export function HomeSections(props: { motion: boolean; institution: string; lang
             Visit Help <ArrowRight size={17} />
           </a>
         </div>
-        <FAQ compact lang={props.lang} />
+        <FAQ compact lang={props.lang} access={props} />
       </Band>
       <Closing motion={props.motion} />
     </div>

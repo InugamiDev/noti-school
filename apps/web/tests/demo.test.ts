@@ -4,6 +4,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { ApiError, Schemas, validateAnswer } from '@noti/contracts';
+import { OperatorEmailDomain, OperatorEmailDomainPage } from '../src/saas.ts';
 
 // intent: the local demo must speak the frozen contract, label its web evidence as web, and keep
 // every synthetic page marked synthetic. Loopback only: the demo server makes no outbound calls.
@@ -19,11 +20,11 @@ const freePort = () => new Promise<number>((resolve, reject) => {
   });
 });
 /** Starts a demo server as it ships (password-only); `passkeys` is its DEMO_PASSKEYS opt-in. */
-async function startDemo(options: { passkeys?: boolean } = {}) {
+async function startDemo(options: { passkeys?: boolean; registration?: 'institution_domains' } = {}) {
   const port = await freePort();
-  const { DEMO_PASSKEYS: _inherited, ...env } = process.env;
+  const { DEMO_PASSKEYS: _inherited, DEMO_REGISTRATION: _mode, ...env } = process.env;
   const child = spawn(process.execPath, [fileURLToPath(new URL('../scripts/demo-server.mjs', import.meta.url)), String(port)], {
-    env: { ...env, DEMO_ANSWER_DELAY_MS: '0', ...(options.passkeys ? { DEMO_PASSKEYS: 'true' } : {}) },
+    env: { ...env, DEMO_ANSWER_DELAY_MS: '0', ...(options.passkeys ? { DEMO_PASSKEYS: 'true' } : {}), ...(options.registration ? { DEMO_REGISTRATION: options.registration } : {}) },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise<void>((resolve, reject) => {
@@ -303,4 +304,188 @@ test('with DEMO_PASSKEYS=true the demo offers passkeys and keeps them behind a s
   } finally {
     demo.child.kill();
   }
+});
+
+// ---- Self-serve SaaS (contract of 24 Nov 2026). Each test starts its own demo, so nothing leaks.
+const tokenOf = (link: string) => new URL(link).hash.split('invitation=')[1]!;
+const preview = (run: ReturnType<typeof callAt>, token: string) => run('POST', '/api/v1/invitations/preview', { token });
+
+test('invitation preview, members with their guards, invitations and email domains follow the frozen shapes', async () => {
+  const demo = await startDemo();
+  const run = callAt(demo.origin);
+  try {
+    assert.equal(Schemas.Capabilities.parse((await run('GET', '/api/v1/capabilities')).json).registration, 'invite_only');
+    const me = Schemas.Me.parse((await run('GET', '/api/v1/me')).json);
+    assert.equal(me.operator, true);
+    assert.equal(me.email, 'demo.student@example.edu');
+    const first = Schemas.InstitutionPage.parse((await run('GET', '/api/v1/institutions')).json).items[0]!;
+    const scope = `/api/v1/institutions/${first.id}`;
+
+    // Preview: an older invitation stores no address; an issued one shows it; anything else is 404.
+    const legacy = Schemas.InvitationPreview.parse((await preview(run, 'demo-invite')).json);
+    assert.deepEqual([legacy.email, legacy.role, legacy.account_exists], [null, 'student', false]);
+    const locked = Schemas.InvitationPreview.parse((await preview(run, 'demo-invite-locked')).json);
+    assert.deepEqual([locked.email, locked.institution_name, locked.account_exists], ['new.student@example.edu', first.name, false]);
+    for (const token of ['synthetic-unknown', 'demo-invite-old']) {
+      const gone = await preview(run, token);
+      assert.equal(gone.status, 404);
+      assert.equal(ApiError.parse(gone.json).error.code, 'not_found');
+    }
+
+    // Members: listed for the administrator; never yourself, never the last administrator.
+    const members = Schemas.MemberPage.parse((await run('GET', `${scope}/members`)).json);
+    assert.deepEqual(members.items.map((member) => member.role), ['admin', 'admin', 'student']);
+    const self = await run('PATCH', `${scope}/members/${me.identity.user_id}`, { role: 'student' });
+    assert.equal(self.status, 409);
+    assert.equal(Schemas.Member.parse((await run('PATCH', `${scope}/members/demo-member-3`, { role: 'admin' })).json).role, 'admin');
+    assert.equal(Schemas.Member.parse((await run('PATCH', `${scope}/members/demo-member-3`, { revoked: true })).json).revoked, true);
+    assert.equal((await run('PATCH', `${scope}/members/demo-member-3`, { role: 'student' })).status, 404);
+    assert.equal((await run('PATCH', `${scope}/members/demo-member-2`, {})).status, 400);
+
+    // Invitations: created with the link once, listed without it, rotated on resend, dead after revoke.
+    const created = await run('POST', `${scope}/invitations`, { email: 'Invited.Person@Example.edu', role: 'admin' });
+    assert.equal(created.status, 201);
+    const issued = Schemas.InvitationCreated.parse(created.json);
+    assert.deepEqual([issued.emailed, issued.invitation.email, issued.invitation.state, issued.invitation.role], [false, 'invited.person@example.edu', 'pending', 'admin']);
+    assert.equal(Schemas.InvitationPreview.parse((await preview(run, tokenOf(issued.link))).json).email, 'invited.person@example.edu');
+    const listed = Schemas.InvitationPage.parse((await run('GET', `${scope}/invitations`)).json);
+    assert.ok(!JSON.stringify(listed).includes(tokenOf(issued.link)), 'a listed invitation never carries its link');
+    assert.deepEqual(listed.items.map((item) => item.state).sort(), ['expired', 'pending', 'pending']);
+    const resent = Schemas.InvitationResent.parse((await run('POST', `${scope}/invitations/${issued.invitation.id}/resend`, {})).json);
+    assert.notEqual(tokenOf(resent.link), tokenOf(issued.link));
+    assert.equal((await preview(run, tokenOf(issued.link))).status, 404);
+    assert.equal((await preview(run, tokenOf(resent.link))).status, 200);
+    const revoked = Schemas.InvitationSummary.parse((await run('POST', `${scope}/invitations/${issued.invitation.id}/revoke`, {})).json);
+    assert.deepEqual([revoked.state, revoked.email, revoked.redeemed_at], ['revoked', null, null]);
+    assert.equal((await preview(run, tokenOf(resent.link))).status, 404);
+    assert.equal((await run('POST', `${scope}/invitations/${issued.invitation.id}/resend`, {})).status, 409);
+    assert.equal((await run('POST', `${scope}/invitations`, { email: 'not-an-address', role: 'student' })).status, 400);
+
+    // Email domains: a new claim waits for verification; another institution's domain is a conflict.
+    const domains = Schemas.EmailDomainPage.parse((await run('GET', `${scope}/email-domains`)).json);
+    assert.deepEqual(domains.items.map((item) => [item.domain, item.verified]), [['example.edu', true], ['alumni.example.edu', false]]);
+    const added = await run('POST', `${scope}/email-domains`, { domain: 'students.example.edu' });
+    assert.equal(added.status, 201);
+    assert.equal(Schemas.EmailDomain.parse(added.json).verified, false);
+    assert.equal((await run('POST', `${scope}/email-domains`, { domain: 'tech.example.edu' })).status, 409);
+    assert.equal((await run('POST', `${scope}/email-domains`, { domain: 'gmail.com' })).status, 400);
+    assert.equal((await run('DELETE', `${scope}/email-domains/students.example.edu`)).status, 204);
+    assert.equal((await run('DELETE', `${scope}/email-domains/students.example.edu`)).status, 404);
+
+    // Schools only: the private space answers 404, and nothing is readable signed out.
+    const space = Schemas.Institution.parse((await run('POST', '/api/v1/me/personal-space', {})).json);
+    for (const kind of ['members', 'invitations', 'email-domains']) assert.equal((await run('GET', `/api/v1/institutions/${space.id}/${kind}`)).status, 404, kind);
+    await run('POST', '/api/auth/sign-out', {});
+    for (const kind of ['members', 'invitations', 'email-domains']) assert.equal((await run('GET', `${scope}/${kind}`)).status, 401, kind);
+    assert.equal((await preview(run, 'demo-invite-locked')).status, 200, 'preview is for whoever holds the link');
+  } finally { demo.child.kill(); }
+});
+
+test('an issued invitation belongs to one address, is used once and adds the stored role', async () => {
+  const demo = await startDemo();
+  const run = callAt(demo.origin), signUp = signUpAt(demo.origin);
+  try {
+    await run('POST', '/api/auth/sign-out', {});
+    assert.equal((await signUp('demo-invite-locked', 'someone.else@example.edu', 'synthetic-passphrase-1')).status, 403);
+    assert.equal((await signUp('demo-invite-locked', 'new.student@example.edu', 'synthetic-passphrase-1')).status, 200);
+    const membership = Schemas.Membership.parse((await run('POST', '/api/auth/invitations/redeem', { token: 'demo-invite-locked' })).json);
+    assert.equal(membership.role, 'student');
+    assert.equal((await run('POST', '/api/auth/invitations/redeem', { token: 'demo-invite-locked' })).status, 403);
+    assert.equal((await preview(run, 'demo-invite-locked')).status, 404);
+    const me = Schemas.Me.parse((await run('GET', '/api/v1/me')).json);
+    assert.deepEqual([me.operator, me.email, me.memberships.length], [false, 'new.student@example.edu', 1]);
+    // A student is not an administrator or an operator of anything.
+    assert.equal((await run('GET', `/api/v1/institutions/${membership.institution_id}/members`)).status, 403);
+    assert.equal((await run('GET', '/api/v1/operator/institution-requests?status=pending')).status, 403);
+  } finally { demo.child.kill(); }
+});
+
+test('a university requests a space, an operator decides, and claimed domains are verified', async () => {
+  const demo = await startDemo();
+  const run = callAt(demo.origin);
+  const body = { name: 'Synthetic College', website: 'https://college.example', email_domain: 'college.example', contact_name: 'Synthetic Registrar', contact_email: 'registrar@college.example' };
+  try {
+    // The form is public; the contact must hold a mailbox at the claimed domain.
+    await run('POST', '/api/auth/sign-out', {});
+    assert.equal((await run('POST', '/api/v1/institution-requests', { ...body, contact_email: 'registrar@gmail.com' })).status, 400);
+    assert.equal((await run('POST', '/api/v1/institution-requests', { ...body, email_domain: 'gmail.com', contact_email: 'registrar@gmail.com' })).status, 400);
+    assert.equal((await run('POST', '/api/v1/institution-requests', { ...body, website: 'http://college.example' })).status, 400);
+    const received = await run('POST', '/api/v1/institution-requests', Schemas.InstitutionRequestCreate.parse(body));
+    assert.equal(received.status, 201);
+    const requestId = Schemas.InstitutionRequestReceived.parse(received.json).id;
+    assert.equal((await run('POST', '/api/v1/institution-requests', body)).status, 409);
+    assert.equal((await run('GET', '/api/v1/operator/institution-requests?status=pending')).status, 401);
+
+    await run('POST', '/api/auth/sign-in/email', { email: 'demo.student@example.edu', password: 'any-demo-password' });
+    const pending = Schemas.InstitutionRequestPage.parse((await run('GET', '/api/v1/operator/institution-requests?status=pending')).json);
+    assert.deepEqual(pending.items.map((item) => item.status), ['pending', 'pending']);
+    assert.equal((await run('POST', `/api/v1/operator/institution-requests/${requestId}/decision`, { decision: 'approve' })).status, 400);
+    const approved = Schemas.InstitutionRequest.parse((await run('POST', `/api/v1/operator/institution-requests/${requestId}/decision`, Schemas.InstitutionRequestDecision.parse({ decision: 'approve', slug: 'synthetic-college', reason: 'Checked by hand.' }))).json);
+    assert.equal(approved.status, 'approved');
+    assert.ok(approved.institution_id && approved.decided_at);
+    assert.equal(approved.decision_reason, 'Checked by hand.');
+    assert.equal((await run('POST', `/api/v1/operator/institution-requests/${requestId}/decision`, { decision: 'reject' })).status, 409);
+    // The institution exists with no evidence yet, and its domain is verified by the approval.
+    const school = Schemas.InstitutionPage.parse((await run('GET', '/api/v1/institutions')).json).items.find((item) => item.id === approved.institution_id)!;
+    assert.deepEqual([school.slug, school.kind, school.coverage], ['synthetic-college', 'school', 'none']);
+    assert.equal(Schemas.Eligibility.parse((await run('POST', '/api/v1/registration/eligibility', { email: 'student@college.example' })).json).institution_name, 'Synthetic College');
+    const other = pending.items.find((item) => item.id !== requestId)!;
+    assert.equal(Schemas.InstitutionRequest.parse((await run('POST', `/api/v1/operator/institution-requests/${other.id}/decision`, { decision: 'reject' })).json).status, 'rejected');
+    assert.equal(Schemas.InstitutionRequestPage.parse((await run('GET', '/api/v1/operator/institution-requests?status=pending')).json).items.length, 0);
+
+    // Unverified claims carry the claiming institution; verifying one removes it from the list.
+    const waiting = OperatorEmailDomainPage.parse((await run('GET', '/api/v1/operator/email-domains?verified=false')).json);
+    assert.deepEqual(waiting.items.map((item) => [item.domain, item.institution_name]), [['alumni.example.edu', 'Example University']]);
+    assert.equal(Schemas.Eligibility.parse((await run('POST', '/api/v1/registration/eligibility', { email: 'person@alumni.example.edu' })).json).eligible, true, 'a subdomain of a verified domain already matches');
+    assert.equal(OperatorEmailDomain.parse((await run('POST', '/api/v1/operator/email-domains/alumni.example.edu/verify', {})).json).verified, true);
+    assert.equal(OperatorEmailDomainPage.parse((await run('GET', '/api/v1/operator/email-domains?verified=false')).json).items.length, 0);
+    assert.equal((await run('POST', '/api/v1/operator/email-domains/unknown.example/verify', {})).status, 404);
+  } finally { demo.child.kill(); }
+});
+
+test('with DEMO_REGISTRATION=institution_domains a university address signs up, confirms by link and joins as a student', async () => {
+  const demo = await startDemo({ registration: 'institution_domains' });
+  const run = callAt(demo.origin), signUp = signUpAt(demo.origin);
+  const outbox = async () => ((await run('GET', '/api/demo/outbox')).json as { items: { to: string; kind: string; link: string }[] }).items;
+  try {
+    const capabilities = Schemas.Capabilities.parse((await run('GET', '/api/v1/capabilities')).json);
+    assert.deepEqual([capabilities.registration, capabilities.email.state], ['institution_domains', 'available']);
+    await run('POST', '/api/auth/sign-out', {});
+    // Eligibility answers only for verified school domains.
+    const yes = Schemas.Eligibility.parse((await run('POST', '/api/v1/registration/eligibility', Schemas.EligibilityRequest.parse({ email: 'Student.One@Example.edu' }))).json);
+    assert.deepEqual(yes, { eligible: true, institution_name: 'Example University' });
+    for (const email of ['someone@gmail.com', 'person@unregistered.example']) assert.deepEqual(Schemas.Eligibility.parse((await run('POST', '/api/v1/registration/eligibility', { email })).json), { eligible: false, institution_name: null }, email);
+    assert.equal((await run('POST', '/api/v1/registration/eligibility', { email: 'not-an-address' })).status, 400);
+
+    // No invitation needed at a verified domain; everything else gets the same generic refusal.
+    assert.equal((await signUp(undefined, 'someone@gmail.com', 'synthetic-passphrase-1')).status, 403);
+    const created = await signUp(undefined, 'student.one@example.edu', 'synthetic-passphrase-1');
+    assert.equal(created.status, 200);
+    assert.equal(((await created.json()) as { token: string | null }).token, null);
+    assert.equal((await run('GET', '/api/v1/me')).status, 401, 'no session before the address is confirmed');
+    assert.equal((await run('POST', '/api/auth/sign-in/email', { email: 'student.one@example.edu', password: 'synthetic-passphrase-1' })).status, 403);
+    assert.equal((await signUp(undefined, 'student.one@example.edu', 'synthetic-passphrase-1')).status, 403);
+    assert.equal((await run('POST', '/api/auth/send-verification-email', { email: 'student.one@example.edu' })).status, 200);
+    assert.equal((await run('POST', '/api/auth/send-verification-email', { email: 'nobody@example.edu' })).status, 200);
+    const mail = (await outbox()).filter((item) => item.kind === 'verification');
+    assert.deepEqual(mail.map((item) => item.to), ['student.one@example.edu', 'student.one@example.edu']);
+    // The first link was replaced by the resend; only the newest one confirms.
+    const stale = await fetch(mail[0]!.link, { redirect: 'manual' });
+    assert.deepEqual([stale.status, stale.headers.get('location')], [302, '/#/auth/error?error=invalid_token']);
+    const confirmed = await fetch(mail[1]!.link, { redirect: 'manual' });
+    assert.deepEqual([confirmed.status, confirmed.headers.get('location')], [302, '/#/auth']);
+    assert.equal((await run('POST', '/api/auth/sign-in/email', { email: 'student.one@example.edu', password: 'synthetic-passphrase-1' })).status, 200);
+    const me = Schemas.Me.parse((await run('GET', '/api/v1/me')).json);
+    assert.deepEqual(me.memberships.map((membership) => membership.role), ['student'], 'a domain never grants admin');
+    assert.equal(me.operator, false);
+
+    // With the synthetic mailbox on, an invitation is reported as emailed and lands in the outbox.
+    await run('POST', '/api/auth/sign-in/email', { email: 'demo.student@example.edu', password: 'any-demo-password' });
+    const institutionId = Schemas.InstitutionPage.parse((await run('GET', '/api/v1/institutions')).json).items[0]!.id;
+    const issued = Schemas.InvitationCreated.parse((await run('POST', `/api/v1/institutions/${institutionId}/invitations`, { email: 'staff.member@example.edu', role: 'admin' })).json);
+    assert.equal(issued.emailed, true);
+    assert.ok((await outbox()).some((item) => item.kind === 'invitation' && item.to === 'staff.member@example.edu' && item.link === issued.link));
+    const members = Schemas.MemberPage.parse((await run('GET', `/api/v1/institutions/${institutionId}/members`)).json);
+    assert.ok(members.items.some((member) => member.email === 'student.one@example.edu' && member.role === 'student'));
+  } finally { demo.child.kill(); }
 });

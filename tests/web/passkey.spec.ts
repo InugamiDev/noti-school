@@ -51,8 +51,9 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     await expect(page.locator('form h2')).toHaveText('Accept your invitation');
     // The token leaves the address at once and is never written to storage.
     expect(page.url()).not.toContain('demo-invite');
-    await expect(page.getByText('Invitation attached', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Invitation token', { exact: true })).toHaveCount(0);
+    // The demo's older invitation stores no address: the institution is named and the email is typed.
+    await expect(page.locator('.auth-chip')).toHaveText('Invitation to Example University');
+    await expect(page.getByLabel('Invitation link', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
     const secret = page.getByLabel('Password', { exact: true });
     await expect(secret).toHaveAttribute('autocomplete', 'new-password');
@@ -86,7 +87,7 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     await expect(page.getByRole('status')).toHaveText('Account created. You are signed in and your invitation is redeemed.');
     await expect(page.getByText(/verification link|check your email/i)).toHaveCount(0);
     expect(requests.some((entry) => entry.includes('send-verification-email'))).toBe(false);
-    await expect(page.locator('.account-id')).toHaveText('demo-account-1');
+    await expect(page.locator('.account-id')).toHaveText('invited.student@example.edu');
     const memberships = page.getByRole('list', { name: 'Institution memberships' });
     await expect(memberships.getByRole('listitem')).toHaveCount(1);
     await expect(memberships).toContainText('Example University');
@@ -127,13 +128,15 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     await page.getByLabel('Email', { exact: true }).fill('returning.student@example.edu');
     await page.getByLabel('Password', { exact: true }).fill('not-the-right-password');
     await page.getByLabel('Password', { exact: true }).press('Enter');
-    await expect(page.getByRole('status')).toHaveText('Email or password is incorrect.');
+    // A refusal is an alert, tied to the fields it is about.
+    await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect.');
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByRole('heading', { name: 'Welcome to noti.school' })).toBeVisible();
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.locator('form').getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText('Signed in. Return to your question.');
-    await expect(page.locator('.account-id')).toHaveText('demo-account-1');
+    await expect(page.locator('.account-id')).toHaveText('returning.student@example.edu');
     // A returning member is not shown the first-time offer.
     await expect(page.getByRole('group', { name: 'Add a passkey for faster sign-in' })).toHaveCount(0);
     // Deletion needs mail too: a line, not a dead button.
@@ -168,7 +171,7 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
 
     // The same authenticator cannot hold a second passkey for the account; that is said plainly.
     await page.getByRole('button', { name: 'Add a passkey', exact: true }).click();
-    await expect(page.getByRole('status')).toHaveText('This device already has a passkey for your account.');
+    await expect(page.getByRole('alert')).toHaveText('This device already has a passkey for your account.');
     await expect(list.getByRole('listitem')).toHaveCount(1);
 
     // Sign out, then sign in with the passkey: a normal session for the same existing account.
@@ -182,7 +185,7 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     await authenticator.presence(true);
     expect((await verified).status()).toBe(200);
     await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
-    await expect(page.locator('.account-id')).toHaveText('demo-account-1');
+    await expect(page.locator('.account-id')).toHaveText('passkey.student@example.edu');
     await expect(page.getByRole('list', { name: 'Institution memberships' }).getByRole('listitem')).toHaveCount(1);
     await expect(list).toContainText('Synthetic laptop');
 
@@ -204,7 +207,7 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     await expect(page.getByRole('heading', { name: 'Welcome to noti.school' })).toBeVisible();
     await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
     await authenticator.presence(true);
-    await expect(page.getByRole('status')).toContainText('That passkey is not registered with a noti.school account.');
+    await expect(page.getByRole('alert')).toContainText('That passkey is not registered with a noti.school account.');
     await expect(page.getByRole('heading', { name: 'Welcome to noti.school' })).toBeVisible();
     expect((await demo.call('GET', '/api/v1/me')).status).toBe(401);
   });
@@ -227,7 +230,7 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     expect((await verified).status()).toBe(200);
     await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText('Signed in. Return to your question.');
-    await expect(page.locator('.account-id')).toHaveText('demo-account-1');
+    await expect(page.locator('.account-id')).toHaveText('autofill.student@example.edu');
   });
 
   test('a passkey prompt that ends without a passkey leaves the visitor signed out, calmly; adding one needs a session', async ({ page }) => {
@@ -430,18 +433,25 @@ test('sign-up that returns a session redeems the invitation right away', async (
   expect(state.calls.some((call) => call.path === 'sign-in/email')).toBe(false);
 });
 
-test('a refused invitation is explained and the typed token is not kept', async ({ page }) => {
+test('a refused invitation is explained as an alert and the pasted link is not kept', async ({ page }) => {
   const state = await fixture(page, { user: null, available: ['identity', 'password'] });
   await page.route('**/api/auth/sign-up/email', (route) => route.fulfill({ status: 403, json: failure('forbidden') }));
   await page.goto('/#/auth');
   await createLink(page).click();
+  // The pasted link is read first; this fixture's preview is unavailable, so the address is typed.
+  await page.getByLabel('Invitation link', { exact: true }).fill('https://noti.school/#/auth?invitation=synthetic-wrong-invite');
+  await page.locator('form').getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.locator('form h2')).toHaveText('Accept your invitation');
   await page.getByLabel('Email', { exact: true }).fill('synthetic@example.test');
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByLabel('Invitation token', { exact: true }).fill('synthetic-wrong-invite');
+  const sent = page.waitForRequest((request) => request.url().endsWith('/api/auth/sign-up/email'));
   await page.locator('form').getByRole('button', { name: 'Create account', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('This invitation does not match that email, or it has expired or already been used.');
-  await expect(page.getByRole('status')).toHaveAttribute('data-tone', 'problem');
-  await expect(page.locator('form h2')).toHaveText('Create account');
+  // The code from the pasted link is what the account request carries.
+  expect((await sent).headers()['x-noti-invitation']).toBe('synthetic-wrong-invite');
+  await expect(page.getByRole('alert')).toHaveText('This invitation does not match that email, or it has expired or already been used.');
+  await expect(page.getByRole('alert')).toHaveAttribute('data-tone', 'problem');
+  await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('form h2')).toHaveText('Accept your invitation');
   expect(state.calls.some((call) => call.path === 'invitations/redeem')).toBe(false);
   expect(await stored(page)).not.toContain('synthetic-wrong-invite');
 });
@@ -490,16 +500,20 @@ test('the account page has no passkey area when the server does not offer passke
   await expect(page.getByRole('button', { name: 'Request account deletion' })).toBeEnabled();
 });
 
-test('a signed-in member who opens an invitation link gets the token ready to redeem', async ({ page }) => {
+test('a signed-in member who opens an invitation link confirms it on one card, with no token field', async ({ page }) => {
+  // This fixture's preview is unavailable, so the card cannot name the institution; it still confirms.
   const state = await fixture(page, { user: 'synthetic-member', available: ['identity', 'password'] });
   await page.goto('/#/auth?invitation=synthetic-second-invite');
   expect(page.url()).not.toContain('synthetic-second-invite');
-  await expect(page.locator('form h2')).toHaveText('Redeem invitation');
-  await expect(page.getByLabel('Invitation token', { exact: true })).toHaveValue('synthetic-second-invite');
-  await page.locator('form').getByRole('button', { name: 'Redeem invitation', exact: true }).click();
+  const confirm = page.locator('.auth-confirm');
+  await expect(confirm.getByRole('heading', { name: 'Add this invitation to your account?' })).toBeVisible();
+  await expect(page.locator('.auth-card input')).toHaveCount(0);
+  await expect(page.locator('.auth-card')).not.toContainText('synthetic-second-invite');
+  await confirm.getByRole('button', { name: 'Add to this account', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Invitation redeemed.');
   expect(state.calls.filter((call) => call.path === 'invitations/redeem').map((call) => call.body)).toEqual([{ token: 'synthetic-second-invite' }]);
-  await expect(page.getByLabel('Invitation token', { exact: true })).toHaveValue('');
+  await expect(confirm).toHaveCount(0);
+  expect(await stored(page)).not.toContain('synthetic-second-invite');
 });
 
 test('the sign-in screen reads in Vietnamese and fits 390x844 and 1440x900', async ({ page }) => {
@@ -519,7 +533,7 @@ test('the sign-in screen reads in Vietnamese and fits 390x844 and 1440x900', asy
     await shot(page, `signin-vi-${size.width}`);
     await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
     await expect(page.locator('form h2')).toHaveText('Tạo tài khoản');
-    await expect(page.getByLabel('Mã mời', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Liên kết mời', { exact: true })).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
     // The choice is shared with the rest of the app and survives a reload in this tab.
     await page.reload();

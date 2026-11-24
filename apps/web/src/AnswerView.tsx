@@ -9,7 +9,7 @@ import Sources from './Sources';
 import { scoped } from './App';
 import { SourceList, TurnView, type Turn } from './Thread';
 import { DeleteConversation } from './History';
-import { t } from './ui/i18n';
+import { fill, t } from './ui/i18n';
 import { formatDate, type Lang } from './ui/format';
 
 // intent: one conversation screen for live and reopened conversations: a uniform thread, a sources
@@ -83,6 +83,13 @@ export default function AnswerView(props: {
     return first?.answer ? `${t(lang(), 'conversationFrom')} ${formatDate(first.answer.created_at, lang())}` : 'Your answer';
   };
   const empty = () => !props.turns.length && !props.busy && !props.restoring;
+  const sourcesStatus = () => {
+    const current = activeAnswer();
+    if (!current) return '';
+    const count = current.evidence.length;
+    const which = answered().length > 1 ? `${t(lang(), 'answerN')} ${activeIndex()} ${t(lang(), 'of')} ${answered().length}. ` : '';
+    return which + (count === 1 ? t(lang(), 'sourcesCountOne') : fill(t(lang(), 'sourcesCount'), { count: String(count) }));
+  };
   // One truthful waiting line. A private space has no approved documents, so it never claims to search them.
   const waitingKey = () =>
     !props.discovering
@@ -327,7 +334,6 @@ export default function AnswerView(props: {
       <aside
         lang={lang()}
         ref={aside}
-        aria-live="polite"
         onKeyDown={(e) => {
           if (e.key === 'Escape' && props.citation && !e.defaultPrevented) {
             e.preventDefault();
@@ -337,10 +343,13 @@ export default function AnswerView(props: {
       >
         <h2>{t(lang(), 'supportingSources')}</h2>
         <Show when={answered().length > 1 && activeAnswer()}>
-          <p class="sources-of" role="status">
+          <p class="sources-of">
             {t(lang(), 'answerN')} {activeIndex()} {t(lang(), 'of')} {answered().length}
           </p>
         </Show>
+        {/* One short line is announced when the sources change; the list itself is not a live region,
+            so opening a passage or scrolling between answers is not read out in full. */}
+        <p class="sr-only" role="status">{sourcesStatus()}</p>
         <Show
           when={!props.busy || activeAnswer()}
           fallback={
@@ -381,6 +390,7 @@ export default function AnswerView(props: {
               id={id()}
               deleted={props.deleted}
               refreshHistory={props.refreshHistory}
+              lang={lang()}
             />
           )}
         </Show>

@@ -40,7 +40,9 @@ export async function request<T>(
   if (init.body && !(init.body instanceof FormData))
     headers.set('Content-Type', 'application/json');
   let response: Response;
-  const owned = !['/api/v1/me', '/api/v1/capabilities', '/api/v1/institutions'].includes(path);
+  // Session reads and public endpoints answer the same for any account, so an account or institution
+  // change must not cancel them (an invitation preview starts before the first session read settles).
+  const owned = !['/api/v1/me', '/api/v1/capabilities', '/api/v1/institutions', '/api/v1/invitations/preview', '/api/v1/registration/eligibility', '/api/v1/institution-requests'].includes(path);
   const scope = scopeController.signal;
   const timeout = path === '/api/v1/answers' && init.method === 'POST' ? ANSWER_WAIT_MS : 45000;
   const signal = anySignal([AbortSignal.timeout(timeout), ...(init.signal ? [init.signal] : []), ...(owned ? [scope] : [])]);
@@ -224,8 +226,11 @@ export const isAuthError = (error: unknown) =>
   error instanceof RequestError && (error.code === 'unauthenticated' || error.code === 'forbidden');
 
 // Consume callbacks synchronously before rendering; never persist credential-bearing query strings.
+/** Older invitation mail used #invitation=<token> with no route. It is read as #/auth?invitation=<token>. */
+export const legacyInvitationHash = (hash: string) => /^#\/?invitation=/.test(hash);
 export function takeAuthCallback(href: string) {
   const url = new URL(href);
+  if (legacyInvitationHash(url.hash)) url.hash = `/auth?${url.hash.replace(/^#\/?/, '')}`;
   const [route = '/auth', query = ''] = url.hash.slice(1).split('?');
   const hash = new URLSearchParams(query);
   const token = hash.get('token') ?? url.searchParams.get('token') ?? '';

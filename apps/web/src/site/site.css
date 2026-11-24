@@ -1133,3 +1133,114 @@
       linear-gradient(0deg, var(--bg), rgb(239 232 223 / 0) 25%);
   }
 }
+
+/* ---- Request a space for your university (Universities page). */
+.site-request {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+}
+.site-request-intro {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.site-request-intro > svg {
+  color: var(--cyan);
+}
+.site-request-intro h2 {
+  margin: 0;
+}
+.site-request-intro p {
+  margin: 0;
+  max-width: 46ch;
+}
+.site-request-form,
+.site-request-done {
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: 32px;
+  background: var(--raised);
+  box-shadow: var(--clay);
+}
+.site-request-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 20px;
+}
+.site-request-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+.site-request-wide {
+  grid-column: 1 / -1;
+}
+.site-request-field label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.site-request-field input,
+.site-request-field textarea {
+  width: 100%;
+  min-height: 48px;
+}
+.site-request-field textarea {
+  resize: vertical;
+}
+.site-request-field .site-fine {
+  margin: 0;
+}
+.site-request-field [aria-invalid='true'] {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 1px;
+}
+.site-request-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--vermilion-soft);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.site-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+.site-request-actions .primary {
+  min-height: 50px;
+}
+.site-request-done {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.site-request-done > svg {
+  color: var(--cyan);
+}
+.site-request-done h3 {
+  margin: 0;
+  font-size: 26px;
+}
+.site-request-done p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.site-request-done button {
+  min-height: 46px;
+}
+@media (max-width: 900px) {
+  .site-request {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .site-request-form {
+    grid-template-columns: 1fr;
+  }
+}
