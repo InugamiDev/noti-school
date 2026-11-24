@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fixture, signup, cookies, internalSession, secret } from './helpers.js';
+import { fixture, signup, cookies, internalSession, secret, authHost, authUrl } from './helpers.js';
 import { createService } from '../../apps/auth/src/service.js';
 
 test('flag on without mail: invited sign-up is verified at creation, sends no mail, then password sign-in and redeem work', async () => {
@@ -63,8 +63,8 @@ test('identity capabilities report password and passkey per configuration and fa
     const f = await fixture({ inviteVerifies: options.inviteVerifies ?? false, passkeys: options.passkeys ?? true, mailEnabled: false });
     const service = createService({ config: f.cfg, auth: f.auth, mail: f.mail, invitations: f.invitations,
       ready: async () => options.ready ?? true });
-    const response = await service(new Request('http://127.0.0.1:3811/internal/capabilities', {
-      method: 'POST', headers: { host: '127.0.0.1:3811', authorization: `Bearer ${secret}` } }));
+    const response = await service(new Request(`${authUrl}/internal/capabilities`, {
+      method: 'POST', headers: { host: authHost, authorization: `Bearer ${secret}` } }));
     assert.equal(response.status, 200);
     return await response.json() as Record<string, { state: string; reason: string }>;
   };

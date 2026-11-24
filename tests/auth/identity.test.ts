@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fixture, signup, cookies, origin, secret } from './helpers.js';
+import { fixture, signup, cookies, origin, secret, authHost, authUrl } from './helpers.js';
 import { Session } from '../../packages/contracts/src/index.js';
 
 test('password signup checks invitation twice without consumption, verifies once, and revokes sessions', async () => {
@@ -21,8 +21,8 @@ test('password signup checks invitation twice without consumption, verifies once
   assert.equal(login.status, 200, await login.clone().text());
   const cookie = cookies(login);
   assert.match(cookie, /session_token/);
-  const internal = () => f.service(new Request('http://127.0.0.1:3811/internal/session', {
-    method: 'POST', headers: { host: '127.0.0.1:3811', authorization: `Bearer ${secret}`, cookie, 'x-user-id': 'spoof' },
+  const internal = () => f.service(new Request(`${authUrl}/internal/session`, {
+    method: 'POST', headers: { host: authHost, authorization: `Bearer ${secret}`, cookie, 'x-user-id': 'spoof' },
   }));
   const session = await internal();
   assert.equal(session.status, 200); const wire = Session.parse(await session.json());

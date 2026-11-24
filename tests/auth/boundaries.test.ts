@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, config, origin, secret } from './helpers.js';
+import { apiUrl, fixture, config, origin, secret, authHost, authUrl } from './helpers.js';
 import { createService, type SessionIdentity } from '../../apps/auth/src/service.js';
 import { authorized, RateLimit } from '../../apps/auth/src/security.js';
 import { readConfig } from '../../apps/auth/src/config.js';
@@ -11,7 +11,7 @@ test('bearer, session expiry/verification, internal host and no spoofed identity
   const f = await fixture(); let current: SessionIdentity | null = null; let reads = 0;
   const service = createService({ config: config(), auth: f.auth, mail: f.mail, invitations: f.invitations,
     ready: async () => true, readSession: async () => { reads++; return current; } });
-  const request = (authorization?: string, host = '127.0.0.1:3811') => service(new Request('http://127.0.0.1:3811/internal/session', {
+  const request = (authorization?: string, host = authHost) => service(new Request(`${authUrl}/internal/session`, {
     method: 'POST', headers: { host, ...(authorization ? { authorization } : {}), 'x-user-id': 'spoof' },
   }));
   for (const bearer of [undefined, 'Bearer wrong', `Basic ${secret}`]) assert.equal((await request(bearer)).status, 401);
@@ -61,12 +61,12 @@ test('fixed config, certificate verification, safe mail origins and core unavail
 });
 
 test('Rust client uses fixed host/bearer/no redirects and fails closed on malformed or unavailable data', async () => {
-  const client = new Invitations(secret, async (url, init) => {
-    assert.equal(url, 'http://127.0.0.1:3810/internal/invitations/check');
+  const client = new Invitations(secret, apiUrl, async (url, init) => {
+    assert.equal(url, `${apiUrl}/internal/invitations/check`);
     assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${secret}`);
     assert.equal(init?.redirect, 'error');
     return Response.json({ valid: true, role: 'admin' });
   });
   await assert.rejects(client.check('invite-one', 'invitee@example.invalid'), /unavailable/);
-  await assert.rejects(new Invitations(secret, async () => { throw new Error('Synthetic timeout'); }).check('invite-one', 'invitee@example.invalid'), /unavailable/);
+  await assert.rejects(new Invitations(secret, apiUrl, async () => { throw new Error('Synthetic timeout'); }).check('invite-one', 'invitee@example.invalid'), /unavailable/);
 });

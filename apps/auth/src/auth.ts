@@ -2,7 +2,7 @@ import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { addOAuthServerContext, APIError, createAuthMiddleware, getOAuthState } from 'better-auth/api';
 import type { Config } from './config.js';
-import type { Mailer } from './mail.js';
+import { MailQuotaError, type Mailer } from './mail.js';
 import { InvitationError, Invitations, invitationHeader, PendingInvitation } from './invitations.js';
 import { csrf, digest, equalSecret } from './security.js';
 import { Accounts } from './accounts.js';
@@ -11,7 +11,12 @@ import { identityPlugins } from './schema.js';
 type VerificationStore = {
   createVerificationValue(value: { identifier: string; value: string; expiresAt: Date }): Promise<unknown>;
   consumeVerificationValue(identifier: string): Promise<unknown>;
+  updateUser(userId: string, data: { emailVerified: boolean }): Promise<unknown>;
 };
+// Per-request state shared with the service: mail failure, and the address a domain check admitted.
+type Delivery = { failed: boolean; domainEmail?: string };
+// Stable code the sign-up screen can show; the API's refusal does not say whether the address or the token was wrong.
+const INVITATION_INVALID = 'INVITATION_INVALID', DOMAIN_NOT_ELIGIBLE = 'DOMAIN_NOT_ELIGIBLE';
 export const enumerationPaths = new Set(['/request-password-reset', '/send-verification-email']);
 export const recoveryMessage = { status: true, message: 'If this account is eligible, the request is processed. Email delivery is not confirmed.' };
 
@@ -21,14 +26,27 @@ export function inviteVerifiesEmail(config: Config, mail: Mailer) {
   return config.env.AUTH_INVITE_VERIFIES_EMAIL === 'true' && !mail.enabled;
 }
 function forbidden() { return new APIError('FORBIDDEN', { message: 'Invitation or identity invalid' }); }
+function invitationInvalid() { return new APIError('FORBIDDEN', { message: 'Invitation or identity invalid', code: INVITATION_INVALID }); }
+export const domainNotEligibleCode = DOMAIN_NOT_ELIGIBLE;
 function unavailable() { return new APIError('SERVICE_UNAVAILABLE', { message: 'Email unavailable' }); }
 async function checkInvitation(invitations: Invitations, token: string | undefined, email: string) {
-  if (!token) throw forbidden();
+  if (!token) throw invitationInvalid();
   try { await invitations.check(token, email); }
   catch (error) {
     if (error instanceof InvitationError && error.unavailable) throw new APIError('SERVICE_UNAVAILABLE', { message: 'Invitation service unavailable' });
-    throw forbidden();
+    throw invitationInvalid();
   }
+}
+// REGISTRATION_MODE=institution_domains: an address at a verified institution domain may sign up without an invitation.
+async function checkDomain(invitations: Invitations, email: string, delivery: AsyncLocalStorage<Delivery>) {
+  try {
+    if (!await invitations.domainMatch(email)) throw new APIError('FORBIDDEN', { message: 'Registration unavailable', code: DOMAIN_NOT_ELIGIBLE });
+  } catch (error) {
+    if (error instanceof APIError) throw error;
+    throw new APIError('SERVICE_UNAVAILABLE', { message: 'Registration service unavailable' });
+  }
+  const state = delivery.getStore();
+  if (state) state.domainEmail = email;
 }
 
 // intent: keep identity in Better Auth and product grants in Rust, with request-local OAuth state;
@@ -36,9 +54,10 @@ async function checkInvitation(invitations: Invitations, token: string | undefin
 // status: implemented; next: isolated PostgreSQL and real provider rehearsal by coordinator | confidence: high
 export function authOptions(config: Config, database: BetterAuthOptions['database'], mail: Mailer,
   invitations: Invitations, verificationStore: () => Promise<VerificationStore>,
-  delivery: AsyncLocalStorage<{ failed: boolean }>, accounts: Accounts): BetterAuthOptions {
+  delivery: AsyncLocalStorage<Delivery>, accounts: Accounts): BetterAuthOptions {
   const origin = config.env.APP_ORIGIN;
   const invitationVerifies = inviteVerifiesEmail(config, mail);
+  const domainSignups = config.env.REGISTRATION_MODE === 'institution_domains';
   return {
     appName: 'noti.school', baseURL: origin, basePath: '/api/auth', secret: config.env.BETTER_AUTH_SECRET!,
     database, trustedOrigins: [origin], plugins: identityPlugins(origin),
@@ -89,9 +108,23 @@ export function authOptions(config: Config, database: BetterAuthOptions['databas
             identifier: `noti-email:${digest(token)}`, value: user.id, expiresAt: new Date(Date.now() + 1800_000),
           });
           await mail.send({ to: user.email, url, kind: 'verification' });
-        } catch {
+        } catch (error) {
+          // A spent allowance is silent: the response must not reveal that this recipient was mailed before.
+          if (error instanceof MailQuotaError) return;
           const state = delivery.getStore();
           if (state) state.failed = true;
+          throw unavailable();
+        }
+      },
+      // intent: a domain-eligible identity becomes a student only once its email is proven. The join is part of
+      // verification: if the API is unavailable the address is un-verified again so the link can be requested anew.
+      // status: implemented | next: coordinator exercises it against the integrated API | confidence: medium
+      afterEmailVerification: async user => {
+        if (!domainSignups) return;
+        try { await invitations.domainJoin({ user_id: user.id, email: user.email.trim().toLowerCase(), email_verified: true }); }
+        catch (error) {
+          if (!(error instanceof InvitationError)) throw error;
+          await (await verificationStore()).updateUser(user.id, { emailVerified: false });
           throw unavailable();
         }
       },
@@ -112,11 +145,15 @@ export function authOptions(config: Config, database: BetterAuthOptions['databas
           if (ctx.body && ['role', 'institution_id', 'emailVerified', 'user_id', 'additionalData'].some(k => k in ctx.body)) throw forbidden();
         }
         if (path === '/passkey/verify-registration' && ctx.body && 'createSession' in ctx.body) throw forbidden();
-        if ((path === '/sign-up/email' && !invitationVerifies) || path === '/delete-user' || enumerationPaths.has(path)) {
+        const invitation = path === '/sign-up/email' ? invitationHeader(ctx.headers) : undefined;
+        const byDomain = path === '/sign-up/email' && invitation === undefined && domainSignups;
+        if ((path === '/sign-up/email' && (byDomain || !invitationVerifies)) || path === '/delete-user' || enumerationPaths.has(path)) {
           if (!mail.enabled || mail.failed) throw unavailable();
         }
         if (path === '/sign-up/email') {
-          await checkInvitation(invitations, invitationHeader(ctx.headers), String(ctx.body?.email ?? ''));
+          const email = String(ctx.body?.email ?? '');
+          if (byDomain) await checkDomain(invitations, email.trim().toLowerCase(), delivery);
+          else await checkInvitation(invitations, invitation, email);
         }
         if (path === '/sign-in/social') {
           if (!config.configured.google) throw new APIError('SERVICE_UNAVAILABLE', { message: 'Google unavailable' });
@@ -164,6 +201,9 @@ export function authOptions(config: Config, database: BetterAuthOptions['databas
           if (!pending.success || pending.data.expiresAt <= Date.now() || user.emailVerified !== true) throw forbidden();
           token = pending.data.token;
         }
+        // A domain-admitted sign-up carries no token; only the address its own domain check approved may proceed.
+        if (ctx?.path === '/sign-up/email' && token === undefined && domainSignups
+          && delivery.getStore()?.domainEmail === user.email.trim().toLowerCase() && user.emailVerified !== true) return { data: user };
         await checkInvitation(invitations, token, user.email);
         if (ctx?.path === '/sign-up/email' && invitationVerifies) return { data: { ...user, emailVerified: true } };
         return { data: user };
@@ -173,11 +213,23 @@ export function authOptions(config: Config, database: BetterAuthOptions['databas
 }
 
 export function createIdentity(config: Config, database: BetterAuthOptions['database'], mail: Mailer, invitations: Invitations,
-  accounts = new Accounts(config.env.INTERNAL_AUTH_SECRET!)) {
-  const delivery = new AsyncLocalStorage<{ failed: boolean }>();
+  accounts = new Accounts(config.env.INTERNAL_AUTH_SECRET!, config.env.API_INTERNAL_URL)) {
+  const delivery = new AsyncLocalStorage<Delivery>();
   const auth = betterAuth(authOptions(config, database, mail, invitations, async (): Promise<VerificationStore> => (await auth.$context).internalAdapter, delivery, accounts));
   const handler = auth.handler;
   auth.handler = request => delivery.run({ failed: false }, () => handler(request));
   return auth;
 }
 export type Identity = ReturnType<typeof createIdentity>;
+
+// Existing identities only, by id and/or lowercase email; no sessions, passwords or tokens ever leave this function.
+export async function lookupUsers(auth: Identity, input: { user_ids: string[]; emails: string[] }) {
+  const { adapter } = await auth.$context;
+  const found = new Map<string, { user_id: string; email: string; name: string | null }>();
+  for (const [field, values] of [['id', input.user_ids], ['email', input.emails]] as const) {
+    if (!values.length) continue;
+    const rows = await adapter.findMany<{ id: string; email: string; name?: string | null }>({ model: 'user', where: [{ field, operator: 'in', value: values }], limit: 200 });
+    for (const row of rows) found.set(row.id, { user_id: row.id, email: row.email, name: row.name ? row.name.slice(0, 200) : null });
+  }
+  return { users: [...found.values()] };
+}

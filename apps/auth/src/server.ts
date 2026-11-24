@@ -6,6 +6,7 @@ import { readConfig } from './config.js';
 import { createIdentity } from './auth.js';
 import { Invitations } from './invitations.js';
 import { createMailer } from './mail.js';
+import { normalizeRequest } from './proxy.js';
 import { createService } from './service.js';
 
 // intent: production Node listener only, with optional credentials loaded explicitly server-side.
@@ -19,7 +20,7 @@ try {
     connectionTimeoutMillis: 1000, statement_timeout: 1200, query_timeout: 1500, idleTimeoutMillis: 10_000,
   }) : null;
   pool?.on('error', () => { console.error('Identity database connection unavailable'); });
-  const invitations = new Invitations(config.env.INTERNAL_AUTH_SECRET ?? '');
+  const invitations = new Invitations(config.env.INTERNAL_AUTH_SECRET ?? '', config.env.API_INTERNAL_URL);
   const auth = pool ? createIdentity(config, pool, mail, invitations) : null;
   const service = createService({ config, auth, mail, invitations, ready: async () => {
     if (!pool) return false;
@@ -28,10 +29,7 @@ try {
   const handler = toNodeHandler(service);
   const server = createServer({ maxHeaderSize: 16_384, requestTimeout: 12_000, headersTimeout: 5000,
     keepAliveTimeout: 5000 }, (req, res) => {
-    for (const key of Object.keys(req.headers)) {
-      if (/^(forwarded|x-forwarded-|cf-connecting-ip|x-real-ip|x-noti-peer-ip)/.test(key)) delete req.headers[key];
-    }
-    req.headers['x-noti-peer-ip'] = req.socket.remoteAddress ?? '127.0.0.1';
+    normalizeRequest(req, config);
     req.setTimeout(12_000, () => req.destroy());
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -50,5 +48,5 @@ try {
   };
   process.once('SIGINT', shutdown); process.once('SIGTERM', shutdown);
   server.once('error', () => { console.error('Identity listener failed'); shutdown(); process.exitCode = 1; });
-  server.listen(3811, '127.0.0.1', () => { console.log('Identity listener ready on loopback; credential presence is not provider verification'); });
+  server.listen(Number(config.env.AUTH_PORT), config.env.AUTH_BIND_HOST, () => { console.log('Identity listener ready on loopback; credential presence is not provider verification'); });
 } catch { console.error('Identity startup rejected invalid configuration'); process.exitCode = 1; }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, config, cookies, origin, secret, signup } from './helpers.js';
+import { fixture, config, cookies, origin, secret, signup, authHost, authUrl } from './helpers.js';
 import { createService, type SessionIdentity } from '../../apps/auth/src/service.js';
 import { Admission } from '../../apps/auth/src/security.js';
 import { recoveryMessage } from '../../apps/auth/src/auth.js';
@@ -12,8 +12,8 @@ test('R5-01 invalid internal lookups cannot exhaust introspection for recently v
   const f = await fixture(); let reads = 0;
   const service = createService({ config: config(), auth: f.auth, mail: f.mail, invitations: f.invitations, ready: async () => true,
     readSession: async headers => { reads++; const token = /session_token=(good-\w+)/.exec(headers.get('cookie') ?? '')?.[1]; return token ? valid(token) : null; } });
-  const internal = (token: string, path = '/internal/session') => service(new Request(`http://127.0.0.1:3811${path}`, {
-    method: 'POST', headers: { host: '127.0.0.1:3811', authorization: `Bearer ${secret}`, cookie: `better-auth.session_token=${token}` } }));
+  const internal = (token: string, path = '/internal/session') => service(new Request(`${authUrl}${path}`, {
+    method: 'POST', headers: { host: authHost, authorization: `Bearer ${secret}`, cookie: `better-auth.session_token=${token}` } }));
   assert.equal((await internal('good-a')).status, 200);
   for (let i = 0; i < 600; i++) assert.equal((await internal(`garbage-${i}`)).status, 401);
   reads = 0;
@@ -26,8 +26,8 @@ test('R5-01 invalid internal lookups cannot exhaust introspection for recently v
   const g = await fixture();
   const other = createService({ config: config(), auth: g.auth, mail: g.mail, invitations: g.invitations, ready: async () => true,
     readSession: async headers => /good-b/.test(headers.get('cookie') ?? '') ? valid('b') : null });
-  const call = (token: string) => other(new Request('http://127.0.0.1:3811/internal/session', {
-    method: 'POST', headers: { host: '127.0.0.1:3811', authorization: `Bearer ${secret}`, cookie: `better-auth.session_token=${token}` } }));
+  const call = (token: string) => other(new Request(`${authUrl}/internal/session`, {
+    method: 'POST', headers: { host: authHost, authorization: `Bearer ${secret}`, cookie: `better-auth.session_token=${token}` } }));
   for (let i = 0; i < 300; i++) await call('flood');
   assert.equal((await call('flood')).status, 429); assert.equal((await call('good-b')).status, 200);
 });

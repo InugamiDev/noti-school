@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fixture, signup, cookies, secret } from './helpers.js';
+import { fixture, signup, cookies, secret, authHost, authUrl } from './helpers.js';
 
 // intent: owner decision 2026-11-19, passkeys are off unless AUTH_PASSKEYS=true; password sign-in is unaffected.
 // status: done
@@ -9,8 +9,8 @@ import { fixture, signup, cookies, secret } from './helpers.js';
 test('with AUTH_PASSKEYS absent passkey routes are unknown paths and password sign-in still works', async () => {
   const f = await fixture({ inviteVerifies: true, mailEnabled: false });
   assert.equal(f.cfg.configured.passkey, false);
-  const capabilities = await f.service(new Request('http://127.0.0.1:3811/internal/capabilities', {
-    method: 'POST', headers: { host: '127.0.0.1:3811', authorization: `Bearer ${secret}` } }));
+  const capabilities = await f.service(new Request(`${authUrl}/internal/capabilities`, {
+    method: 'POST', headers: { host: authHost, authorization: `Bearer ${secret}` } }));
   assert.equal(capabilities.status, 200);
   const body = await capabilities.json() as Record<string, { state: string; reason: string }>;
   assert.deepEqual(body.passkey, { state: 'disabled', reason: 'not_configured' });

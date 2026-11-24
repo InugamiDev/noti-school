@@ -1,12 +1,21 @@
-import { IdentityCapabilities, PublicInvitationRedeem, Session } from '@noti/contracts';
+import { IdentityCapabilities, InvitationMail, PublicInvitationRedeem, Session, UserLookup, UserLookupResult } from '@noti/contracts';
+import { z } from 'zod';
 import type { Config } from './config.js';
 import type { Identity } from './auth.js';
-import { enumerationPaths, inviteVerifiesEmail, recoveryMessage } from './auth.js';
-import type { Mailer } from './mail.js';
+import { domainNotEligibleCode, enumerationPaths, inviteVerifiesEmail, lookupUsers, recoveryMessage } from './auth.js';
+import { MailQuotaError, safeMailURL, type Mailer } from './mail.js';
+import { peerBucket } from './proxy.js';
 import { InvitationError, type Invitations } from './invitations.js';
 import { Admission, authorized, csrf, digest, errorResponse, RateLimit, sameOriginRead } from './security.js';
 
 export const MAX_BODY = 16 * 1024;
+// 100 ids of 512 characters plus 100 emails of 254 characters fit the UserLookup contract maximum.
+const MAX_LOOKUP_BODY = 90 * 1024;
+const internalPaths = new Set(['/internal/session', '/internal/capabilities', '/internal/mail/invitation', '/internal/users/lookup']);
+const internalJsonPaths = new Set(['/internal/mail/invitation', '/internal/users/lookup']);
+// Same body whether or not the address exists or its domain is eligible; the only truthful signal is the email itself.
+export const domainSignupMessage = { status: true, message: 'If this address can join, a confirmation email is on its way. Email delivery is not confirmed.' };
+const domainSignupInput = z.looseObject({ email: z.email().max(254), password: z.string().min(12).max(128), name: z.string().min(1).max(200) });
 const publicPaths = new Set([
   '/sign-up/email', '/sign-in/email', '/sign-in/social', '/sign-out', '/get-session',
   '/request-password-reset', '/reset-password', '/send-verification-email', '/verify-email',
@@ -58,9 +67,9 @@ export function validSession(value: SessionIdentity | null, now = Date.now()): v
   return !!value && value.user.emailVerified === true && value.session.userId === value.user.id
     && Number.isFinite(value.session.expiresAt.getTime()) && value.session.expiresAt.getTime() > now;
 }
-async function boundedRequest(request: Request) {
+async function boundedRequest(request: Request, maximum = MAX_BODY) {
   const rawLength = request.headers.get('content-length');
-  if (rawLength && (!/^\d+$/.test(rawLength) || Number(rawLength) > MAX_BODY)) return null;
+  if (rawLength && (!/^\d+$/.test(rawLength) || Number(rawLength) > maximum)) return null;
   if (!request.body) return request;
   const reader = request.body.getReader(); let size = 0; const chunks: Uint8Array[] = [];
   try {
@@ -68,7 +77,7 @@ async function boundedRequest(request: Request) {
       const part = await reader.read();
       if (part.done) break;
       size += part.value.byteLength;
-      if (size > MAX_BODY) { await reader.cancel(); return null; }
+      if (size > maximum) { await reader.cancel(); return null; }
       chunks.push(part.value);
     }
   } finally { reader.releaseLock(); }
@@ -78,10 +87,12 @@ async function boundedRequest(request: Request) {
 export function createService(deps: {
   config: Config; auth: Identity | null; mail: Mailer; invitations: Invitations;
   readSession?: SessionReader; ready: () => Promise<boolean>;
-  pause?: (ms: number) => Promise<void>;
+  pause?: (ms: number) => Promise<void>; peerLimit?: number;
 }) {
   const { config, auth, mail, invitations } = deps;
   const admission = new Admission();
+  const authHost = `${config.env.AUTH_BIND_HOST}:${config.env.AUTH_PORT}`;
+  const inviteMailLimit = new RateLimit(120, 60_000, 1), lookupLimit = new RateLimit(600, 60_000, 1);
   // Internal: per presented session token, so one token cannot spend another's capacity. Failed lookups
   // share one budget; once spent, only recently valid tokens still reach the database.
   const capabilityLimit = new RateLimit(600, 60_000, 1), tokenLimit = new RateLimit(300);
@@ -90,6 +101,8 @@ export function createService(deps: {
   // Separate maps keep anonymous churn from filling verified-user quota storage.
   for (const path of [...publicPaths, '/callback/google', '/reset-password/:token', '/invitations/redeem']) {
     for (const kind of ['user', 'admission', 'pair']) limits.set(`${kind}:${path}`, new RateLimit(sensitiveLimits[path] ?? 120));
+    // Per visitor address (trusted proxy aware); generous because a campus can share one NAT address.
+    limits.set(`ip:${path}`, new RateLimit(deps.peerLimit ?? (sensitiveLimits[path] ? 120 : 600)));
     limits.set(`shared:${path}`, new RateLimit(120, 60_000, 1));
     limits.set(`account:${path}`, new RateLimit(accountCeilings[path] ?? 120));
   }
@@ -102,7 +115,7 @@ export function createService(deps: {
     const authPath = path.slice('/api/auth'.length);
     const resetLink = /^\/reset-password\/[A-Za-z0-9_-]{1,256}$/.test(authPath);
     const flow = resetLink ? '/reset-password/:token' : authPath;
-    const internal = path === '/internal/session' || path === '/internal/capabilities';
+    const internal = internalPaths.has(path), internalJson = internalJsonPaths.has(path);
     if (url.href.length > 8192) return errorResponse(413, 'payload_too_large');
     if ([...original.headers].reduce((n, [k, v]) => n + k.length + v.length, 0) > 16384) return errorResponse(413, 'payload_too_large');
     if (path === '/healthz' && original.method === 'GET') return Response.json({ status: 'ok', contract_version: '1' });
@@ -110,7 +123,7 @@ export function createService(deps: {
       const ready = !!auth && await deps.ready().catch(() => false);
       return Response.json({ status: ready ? 'degraded' : 'unavailable', contract_version: '1' }, { status: ready ? 200 : 503 });
     }
-    if (path.startsWith('/internal/') && (!internal || original.headers.get('host') !== '127.0.0.1:3811')) return errorResponse(404, 'not_found');
+    if (path.startsWith('/internal/') && (!internal || original.headers.get('host') !== authHost)) return errorResponse(404, 'not_found');
     if (internal && !authorized(original.headers, config.env.INTERNAL_AUTH_SECRET)) return errorResponse(401, 'unauthenticated');
     if (!internal && (!path.startsWith('/api/auth/') || original.headers.has('authorization')
       || [...original.headers.keys()].some(k => /^(x-internal-|x-user-|x-auth-user|x-noti-user)/.test(k)))) return errorResponse(404, 'not_found');
@@ -126,7 +139,7 @@ export function createService(deps: {
     if (internal ? internalActive >= 16 : publicActive >= 48) return errorResponse(503, 'core_unavailable', 'identity');
     if (internal) internalActive++; else publicActive++;
     try {
-      const request = await boundedRequest(original);
+      const request = await boundedRequest(original, internalJson ? MAX_LOOKUP_BODY : MAX_BODY);
       if (!request) return errorResponse(413, 'payload_too_large');
       // Validate bounded payload/header shape before charging a legitimate flow.
       if (!internal && request.method === 'POST') {
@@ -140,6 +153,7 @@ export function createService(deps: {
         }
         catch { return errorResponse(400, 'invalid_request'); }
       }
+      if (internalJson) return await internalJsonRoute(path, request);
       if (internal) {
         if ((await request.text()).length) return errorResponse(400, 'invalid_request');
         if (path === '/internal/capabilities') {
@@ -152,6 +166,7 @@ export function createService(deps: {
             identity: capability(config.configured.identity), google: capability(config.configured.google),
             email: !ready ? unavailable : mail.failed ? { state: 'unavailable', reason: 'provider_failed' } : capability(mail.enabled),
             password: capability(config.configured.password), passkey: capability(config.configured.passkey),
+            registration: config.env.REGISTRATION_MODE,
           }), { headers: { 'cache-control': 'no-store' } });
         }
         const token = digest(sessionCookie.exec(request.headers.get('cookie') ?? '')?.[1] ?? '');
@@ -173,6 +188,7 @@ export function createService(deps: {
         if (admitted.cookie) responseHeaders.append('set-cookie', admitted.cookie);
       }
       if (!limits.get(`${kind}:${flow}`)!.allow(identity)) return errorResponse(429, 'rate_limited');
+      if (!limits.get(`ip:${flow}`)!.allow(peerBucket(request.headers.get('x-noti-peer-ip')))) return errorResponse(429, 'rate_limited');
       if (verifiedSessionPaths.has(flow) && !validSession(current)) return errorResponse(401, 'unauthenticated');
       if (sensitiveLimits[flow] && request.method === 'POST') {
         const key = accountKey(await request.clone().json() as { email?: unknown; response?: unknown });
@@ -195,18 +211,25 @@ export function createService(deps: {
           email: current.user.email, email_verified: true });
         return Response.json(result, { headers: { 'cache-control': 'no-store' } });
       }
-      if (((authPath === '/sign-up/email' && !inviteVerifiesEmail(config, mail)) || authPath === '/delete-user' || enumerationPaths.has(authPath)) && (!mail.enabled || mail.failed)) return errorResponse(503, 'provider_unavailable', 'email');
+      // Domain sign-up (no invitation): validate first so refusals never depend on the domain, then answer uniformly.
+      const domainSignup = authPath === '/sign-up/email' && config.env.REGISTRATION_MODE === 'institution_domains' && request.headers.get('x-noti-invitation') === null;
+      if (domainSignup && !domainSignupInput.safeParse(await request.clone().json()).success) return errorResponse(400, 'invalid_request');
+      if (((authPath === '/sign-up/email' && (domainSignup || !inviteVerifiesEmail(config, mail))) || authPath === '/delete-user' || enumerationPaths.has(authPath)) && (!mail.enabled || mail.failed)) return errorResponse(503, 'provider_unavailable', 'email');
       if ((authPath === '/sign-in/social' || authPath === '/callback/google') && !config.configured.google) return errorResponse(503, 'provider_unavailable', 'google');
-      const padded = enumerationPaths.has(authPath);
+      const padded = enumerationPaths.has(authPath) || domainSignup;
       if (padded) {
         // Padded requests wait outside the public slot pool, under their own bound.
         if (paddedActive >= MAX_PADDED) return errorResponse(503, 'core_unavailable', 'identity');
         paddedActive++; pad.until = started + ENUMERATION_FLOOR_MS;
       }
       const response = await auth!.handler(request);
+      if (domainSignup && (response.ok || (response.status === 403 && (await response.clone().json().catch(() => ({})) as { code?: unknown }).code === domainNotEligibleCode))) {
+        await response.body?.cancel();
+        return Response.json(domainSignupMessage, { headers: { 'cache-control': 'no-store' } });
+      }
       // Session-dependent 4xx (e.g. EMAIL_ALREADY_VERIFIED) and validation errors are normalized too; only
       // origin rejection (403), which is independent of any account, keeps its status. All are padded.
-      if (padded && response.status !== 403) return Response.json(recoveryMessage, { headers: { 'cache-control': 'no-store' } });
+      if (padded && !domainSignup && response.status !== 403) return Response.json(recoveryMessage, { headers: { 'cache-control': 'no-store' } });
       // The plugin reports a refused authenticator (foreign origin, wrong rpId) as 500; it is a client error.
       if (authPath === '/passkey/verify-registration' && response.status === 500) { await response.body?.cancel(); return errorResponse(400, 'invalid_request'); }
       const headers = new Headers(response.headers);
@@ -216,6 +239,32 @@ export function createService(deps: {
       if (error instanceof InvitationError) return errorResponse(error.unavailable ? 503 : 403, error.unavailable ? 'core_unavailable' : 'forbidden');
       return errorResponse(503, 'core_unavailable', 'identity');
     } finally { if (internal) internalActive--; else publicActive--; }
+  };
+  // intent: the API's two calls into identity; bearer and loopback host are already enforced by handle().
+  // status: implemented | next: coordinator verifies against the integrated Rust API | confidence: high
+  const internalJsonRoute = async (path: string, request: Request): Promise<Response> => {
+    if (!request.headers.get('content-type')?.startsWith('application/json')) return errorResponse(415, 'unsupported_media');
+    let input: unknown;
+    try { input = await request.json(); } catch { return errorResponse(400, 'invalid_request'); }
+    if (path === '/internal/mail/invitation') {
+      const parsed = InvitationMail.safeParse(input);
+      if (!parsed.success) return errorResponse(400, 'invalid_request');
+      try { safeMailURL(parsed.data.link, config.env.APP_ORIGIN); } catch { return errorResponse(400, 'invalid_request'); }
+      if (!mail.enabled || mail.failed) return errorResponse(503, 'provider_unavailable', 'email');
+      if (!inviteMailLimit.allow('invitation')) return errorResponse(429, 'rate_limited');
+      try {
+        await mail.send({ to: parsed.data.email, url: parsed.data.link, kind: 'invitation', invitation: {
+          institutionName: parsed.data.institution_name, role: parsed.data.role, expiresAt: parsed.data.expires_at, language: parsed.data.language } });
+      } catch (error) {
+        return error instanceof MailQuotaError ? errorResponse(429, 'rate_limited') : errorResponse(503, 'provider_unavailable', 'email');
+      }
+      return Response.json({ status: 'accepted' }, { status: 202, headers: { 'cache-control': 'no-store' } });
+    }
+    const parsed = UserLookup.safeParse(input);
+    // The result schema holds at most 100 users, so the combined number of keys is bounded to match.
+    if (!parsed.success || parsed.data.user_ids.length + parsed.data.emails.length > 100) return errorResponse(400, 'invalid_request');
+    if (!lookupLimit.allow('lookup')) return errorResponse(429, 'rate_limited');
+    return Response.json(UserLookupResult.parse(await lookupUsers(auth!, parsed.data)), { headers: { 'cache-control': 'no-store' } });
   };
   return async (original: Request): Promise<Response> => {
     const headers = new Headers(), pad: { until?: number } = {};

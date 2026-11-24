@@ -4,13 +4,13 @@ import { createServer, type Socket } from 'node:net';
 import { once } from 'node:events';
 import { readConfig } from '../../apps/auth/src/config.js';
 import { createMailer } from '../../apps/auth/src/mail.js';
-import { config, origin } from './helpers.js';
+import { config, origin, smtp, testPorts } from './helpers.js';
 
 function mailConfig() {
   const initial = config();
-  return readConfig({ NODE_ENV: 'test', AUTH_DATABASE_URL: initial.env.AUTH_DATABASE_URL,
+  return readConfig({ NODE_ENV: 'test', ...testPorts, AUTH_DATABASE_URL: initial.env.AUTH_DATABASE_URL,
     BETTER_AUTH_SECRET: initial.env.BETTER_AUTH_SECRET, INTERNAL_AUTH_SECRET: initial.env.INTERNAL_AUTH_SECRET,
-    SMTP_HOST: 'smtp.example.invalid', SMTP_USER: 'synthetic', SMTP_PASSWORD: 'synthetic', SMTP_FROM: 'sender@example.invalid' });
+    ...smtp });
 }
 const message = { to: 'invitee@example.invalid', url: `${origin}/api/auth/verify-email?token=synthetic`, kind: 'verification' as const };
 
@@ -20,7 +20,7 @@ test('SMTP uses fixed sender and TLS, awaits acceptance, closes transport and re
     assert.equal(options.tls.rejectUnauthorized, true); assert.equal(options.requireTLS, true);
     assert.equal(options.logger, false); assert.equal(options.debug, false);
     return { async sendMail(input) {
-      assert.equal(input.from, 'sender@example.invalid'); assert.equal(input.to, message.to);
+      assert.deepEqual(input.from, { name: 'noti.school', address: 'sender@example.invalid' }); assert.equal(input.to, message.to);
       assert.match(String(input.text), /token=synthetic/); delivered++;
       return { accepted: [message.to], rejected: [] };
     }, close() { closed++; } };
@@ -52,7 +52,7 @@ test('A-05 transport circuit opens after consecutive failures, cools down, and c
   const mail = createMailer(mailConfig(), () => { created++; return { async sendMail() {
     if (fail) throw Object.assign(new Error('Synthetic connection failure'), { code: 'ECONNECTION' });
     return { accepted: [message.to], rejected: [] };
-  }, close() {} }; }, () => now);
+  }, close() {} }; }, () => now, { recipient: 1000, global: 1000 });
   for (let i = 0; i < 2; i++) await assert.rejects(mail.send(message));
   assert.equal(mail.failed, false);
   fail = false; await mail.send(message); fail = true;

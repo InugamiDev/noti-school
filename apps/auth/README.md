@@ -22,8 +22,10 @@ retained outside the repository as integration evidence, not as a second install
 Nodemailer 10.0.10 and `@types/nodemailer` 8.0.2 (npm registry checked 2026-09-25).
 
 `test` builds first, then runs local memory-adapter, provider-boundary and mail-transport tests. It also
-temporarily starts the compiled Node service on 127.0.0.1:3811 with an explicitly empty credential
-environment, then stops it. The test refuses an occupied port. A temporary loopback SMTP peer tests
+temporarily starts the compiled Node service with `NODE_ENV=test` on the dedicated test port
+127.0.0.1:3921 (API stub 3920) and an explicitly empty credential environment, then stops it. The live
+stack owns 3810/3811, which suites never bind (`AUTH_PORT`/`API_INTERNAL_URL` are read from the parsed
+environment and only `NODE_ENV=test` may move them). The test refuses an occupied port. A temporary loopback SMTP peer tests
 STARTTLS rejection before credentials are sent. No external database, Google or SMTP connections are
 made. Test fixtures are synthetic and use `example.invalid` addresses.
 
@@ -43,7 +45,7 @@ values, so the coordinator must start from a clean environment. No populated env
   requested sign-in/signup/recovery/session functions and supported email-confirmed deletion.
   Account linking and email changes are not exposed. Deletion calls Rust's internal cleanup first;
   missing cleanup fails closed. The integrated Rust transaction remains a coordinator release gate.
-- `POST /internal/session`: Host `127.0.0.1:3811`, exact internal bearer, empty body, original Cookie.
+- `POST /internal/session`: Host `127.0.0.1:${AUTH_PORT}` (3811 outside tests), exact internal bearer, empty body, original Cookie.
   Bearer comparison uses fixed-size SHA256 digests and `timingSafeEqual`. Only Cookie is passed to
   `auth.api.getSession`, with cookie cache and refresh disabled. Each call checks DB-backed identity,
   user/session association, verified email and expiry; response is the frozen four-field Session.
@@ -127,6 +129,32 @@ There is no frozen invitation creation/sending endpoint. A server-side invitatio
 but no public sender/admin grant route is invented. Coordinator provisioning must issue approved tokens.
 The integration addendum now freezes internal capabilities and cleanup. The guarded operator bootstrap
 creates invitation material in a private file; it does not send mail or grant a real account membership.
+
+## Self-serve SaaS additions (2026-11-24)
+
+- **Config:** the product API is reached at `API_INTERNAL_URL`, the listener binds `AUTH_PORT`; nothing is hardcoded.
+- **Visitor address:** the listener strips `Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `CF-Connecting-IP`,
+  `X-Noti-Peer-IP` and `X-Noti-Edge` from every request, then sets `X-Noti-Peer-IP` to the socket peer. With
+  `TRUSTED_PROXY=cloudflare` it uses the original `CF-Connecting-IP` (a single IP literal) only when the socket
+  peer is loopback **and** `X-Noti-Edge` equals `EDGE_SECRET` (constant time). `createService` adds a per-address
+  bucket (IPv6 per /64: 120/min on sensitive paths, 600/min elsewhere) on top of the client/account quotas.
+- **Domain sign-up** (`REGISTRATION_MODE=institution_domains`): a sign-up without `X-Noti-Invitation` is allowed
+  only if `POST /internal/domains/check` matches the address. Input is validated first, mail must be available,
+  and the answer is always `{status:true,message}` with the 8.5-second floor whether the domain matched, the
+  address already had an account, or the domain is unknown. The account is created unverified (no session);
+  `afterEmailVerification` calls `/internal/memberships/domain-join` (student only). If the API is unavailable
+  the address is set back to unverified and the request answers 503, so a fresh link can be requested; an API
+  refusal (403) keeps the verification but creates no membership. `invite_only` is unchanged. Google sign-up
+  and invitations are unchanged (invitations never use the domain path; a refused invitation answers 403
+  with code `INVITATION_INVALID`).
+- **Internal endpoints** (loopback Host, bearer): `POST /internal/mail/invitation` (`InvitationMail`, 202; 503 when
+  mail is not configured or failing; 429 over the recipient allowance; the link must be on `APP_ORIGIN`) and
+  `POST /internal/users/lookup` (`UserLookup`, at most 100 keys combined; existing users only: id, email, name).
+  They are not reachable below `/api/auth`.
+- **Mail:** every message is plain text plus simple HTML, English and Vietnamese together (invitation language
+  first), sender display name `noti.school`, no tracking. Verification and invitation mail are limited to 5 per
+  recipient and 500 in total per day (`MAIL_RECIPIENT_DAILY`, `MAIL_GLOBAL_DAILY`; process-local fixed windows).
+  A spent allowance is silent for sign-up/resend (identical response) and 429 for the invitation endpoint.
 
 ## Mail and replay
 

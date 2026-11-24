@@ -2,8 +2,13 @@ import nodemailer from 'nodemailer';
 import type { SendMailOptions } from 'nodemailer';
 import { connect, type Socket } from 'node:net';
 import type { Config } from './config.js';
+import { composeMail } from './messages.js';
+import { digest, RateLimit } from './security.js';
 
-export type IdentityMail = { to: string; url: string; kind: 'verification' | 'reset' | 'invitation' | 'deletion' };
+export type InvitationDetails = { institutionName: string; role: 'student' | 'admin'; expiresAt: string; language: 'en' | 'vi' };
+export type IdentityMail = { to: string; url: string; kind: 'verification' | 'reset' | 'invitation' | 'deletion'; invitation?: InvitationDetails };
+// Raised before any transport use when a recipient or the whole service has spent its daily mail allowance.
+export class MailQuotaError extends Error { constructor() { super('Mail allowance spent'); } }
 export interface Mailer {
   readonly enabled: boolean;
   readonly failed: boolean;
@@ -67,7 +72,12 @@ function recipientRejected(error: unknown) {
   return code === 'EENVELOPE' && command === 'RCPT TO' && typeof responseCode === 'number' && responseCode >= 500 && responseCode < 600;
 }
 export const MAIL_FAILURE_THRESHOLD = 3, MAIL_COOLDOWN_MS = 60_000;
-export function createMailer(config: Config, factory: TransportFactory = boundedTransport, clock: () => number = Date.now): Mailer {
+// Verification and invitation mail go to addresses a stranger chose, so each recipient and the service as a
+// whole have a daily ceiling. Reset and deletion mail keep their own per-account request limits.
+export const MAIL_RECIPIENT_DAILY = 5, MAIL_GLOBAL_DAILY = 500, DAY_MS = 86_400_000;
+export function createMailer(config: Config, factory: TransportFactory = boundedTransport, clock: () => number = Date.now,
+  allowance = { recipient: MAIL_RECIPIENT_DAILY, global: MAIL_GLOBAL_DAILY }): Mailer {
+  const perRecipient = new RateLimit(allowance.recipient, DAY_MS, 8192), overall = new RateLimit(allowance.global, DAY_MS, 1);
   // Circuit opens for a bounded cooldown after consecutive transport failures; any success closes it.
   let failures = 0, openUntil = 0;
   const open = () => clock() < openUntil;
@@ -77,14 +87,18 @@ export function createMailer(config: Config, factory: TransportFactory = bounded
     async send(mail) {
       if (!enabled || open()) throw new Error('Email unavailable');
       const url = safeMailURL(mail.url, config.env.APP_ORIGIN);
+      if (mail.kind === 'verification' || mail.kind === 'invitation') {
+        const now = clock();
+        if (!perRecipient.allow(digest(mail.to.trim().toLowerCase()), now) || !overall.allow('all', now)) throw new MailQuotaError();
+      }
+      const content = composeMail(mail, url);
       const transport = factory(smtpOptions(config));
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const result = await Promise.race([
           transport.sendMail({
-            from: config.env.SMTP_FROM!, to: mail.to,
-            subject: `noti.school ${mail.kind}`,
-            text: `Use this link for your noti.school ${mail.kind}:\n\n${url}\n\nIf you did not request this, ignore this email.`,
+            from: { name: 'noti.school', address: config.env.SMTP_FROM! }, to: mail.to,
+            subject: content.subject, text: content.text, html: content.html,
           }),
           new Promise<never>((_, reject) => { timer = setTimeout(() => { transport.close(); reject(new Error('Mail timeout')); }, 8000); }),
         ]);
