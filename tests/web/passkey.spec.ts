@@ -27,6 +27,25 @@ async function virtualAuthenticator(page: Page) {
   };
 }
 
+type Authenticator = Awaited<ReturnType<typeof virtualAuthenticator>>;
+const autofillRequest = (page: Page) =>
+  page.waitForRequest((request) => request.url().endsWith('/api/auth/passkey/generate-authenticate-options'));
+/**
+ * Presses a passkey button with presence switched back on in time. The authenticator never answers
+ * a request that reached it while presence was off, and the button's ceremony reaches it a few
+ * milliseconds after the click: switching presence on after the click lost that race now and then.
+ * Presence goes on as the button's own options request passes, once the waiting autofill request
+ * (which must not answer itself) has been sent.
+ */
+async function pressPasskey(page: Page, authenticator: Authenticator, name: string, offered: Promise<unknown>) {
+  await offered;
+  await page.route('**/api/auth/passkey/generate-authenticate-options', async (route) => {
+    await authenticator.presence(true);
+    await route.continue();
+  }, { times: 1 });
+  await page.getByRole('button', { name, exact: true }).click();
+}
+
 test.describe('synthetic demo server with a virtual authenticator', () => {
   let demo: Demo;
   test.beforeEach(async ({ page }) => {
@@ -176,13 +195,13 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
 
     // Sign out, then sign in with the passkey: a normal session for the same existing account.
     await authenticator.presence(false);
+    const offered = autofillRequest(page);
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Welcome to noti.school' })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText('Signed out.');
     await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute('autocomplete', 'username webauthn');
     const verified = page.waitForResponse((response) => response.url().endsWith('/api/auth/passkey/verify-authentication'));
-    await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
-    await authenticator.presence(true);
+    await pressPasskey(page, authenticator, 'Sign in with a passkey', offered);
     expect((await verified).status()).toBe(200);
     await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
     await expect(page.locator('.account-id')).toHaveText('passkey.student@example.edu');
@@ -203,10 +222,10 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     // The authenticator still holds the credential, but the account no longer accepts it.
     expect(await authenticator.credentials()).toHaveLength(1);
     await authenticator.presence(false);
+    const offeredAgain = autofillRequest(page);
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Welcome to noti.school' })).toBeVisible();
-    await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
-    await authenticator.presence(true);
+    await pressPasskey(page, authenticator, 'Sign in with a passkey', offeredAgain);
     await expect(page.getByRole('alert')).toContainText('That passkey is not registered with a noti.school account.');
     await expect(page.getByRole('heading', { name: 'Welcome to noti.school' })).toBeVisible();
     expect((await demo.call('GET', '/api/v1/me')).status).toBe(401);
@@ -300,13 +319,13 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     await shot(page, 'passkeys-vi-390');
 
     await authenticator.presence(false);
+    const offered = autofillRequest(page);
     await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Đã đăng xuất.');
     await expect(page.getByText('Hiện chưa thể đặt lại mật khẩu.')).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
     await shot(page, 'passkey-signin-vi-390');
-    await page.getByRole('button', { name: 'Đăng nhập bằng passkey', exact: true }).click();
-    await authenticator.presence(true);
+    await pressPasskey(page, authenticator, 'Đăng nhập bằng passkey', offered);
     await expect(page.getByRole('heading', { name: 'Tài khoản của bạn' })).toBeVisible();
     await page.getByRole('button', { name: /^Xóa passkey: Điện thoại/ }).click();
     await expect(page.getByText('Xóa passkey này? Bạn sẽ không còn đăng nhập được bằng passkey đó.')).toBeVisible();
