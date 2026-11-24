@@ -24,6 +24,8 @@ use uuid::Uuid;
 
 const MAX_DOMAINS: i64 = 20;
 const DOMAIN_JSON: &str = "jsonb_build_object('domain',d.domain,'created_at',d.created_at,'verified',d.verified_at IS NOT NULL)";
+// Operator-only item (OperatorEmailDomain): which institution claimed the domain, for verification review.
+const OPERATOR_DOMAIN_JSON: &str = "jsonb_build_object('domain',d.domain,'created_at',d.created_at,'verified',d.verified_at IS NOT NULL,'institution_id',i.id,'institution_name',i.name)";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -144,7 +146,7 @@ pub async fn operator_list(
     };
     let after = p.decode_key(&scope, secret)?;
     let n = p.limit()?;
-    let rows: Vec<(Value, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {DOMAIN_JSON},d.domain FROM product.institution_email_domains d WHERE ($1::bool IS NULL OR ($1 = (d.verified_at IS NOT NULL))) AND d.domain COLLATE \"C\">$2 ORDER BY d.domain COLLATE \"C\" LIMIT $3")))
+    let rows: Vec<(Value, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {OPERATOR_DOMAIN_JSON},d.domain FROM product.institution_email_domains d JOIN product.institutions i ON i.id=d.institution_id WHERE ($1::bool IS NULL OR ($1 = (d.verified_at IS NOT NULL))) AND d.domain COLLATE \"C\">$2 ORDER BY d.domain COLLATE \"C\" LIMIT $3")))
         .bind(q.verified).bind(&after).bind(n + 1).fetch_all(s.pool()?).await?;
     saas::key_page(rows, n, &scope, secret)
 }
@@ -173,7 +175,7 @@ pub async fn verify(
         .await?;
     }
     let value: Value = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT {DOMAIN_JSON} FROM product.institution_email_domains d WHERE d.domain=$1"
+        "SELECT {OPERATOR_DOMAIN_JSON} FROM product.institution_email_domains d JOIN product.institutions i ON i.id=d.institution_id WHERE d.domain=$1"
     )))
     .bind(&domain)
     .fetch_one(&mut *tx)
