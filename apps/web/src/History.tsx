@@ -59,7 +59,7 @@ export default function History(props: {
         <SkeletonList rows={3} />
       </Show>
       <Show when={props.historyError}>
-        <p role="alert">{errorText(props.historyError)}</p>
+        <p role="alert" class="notice">{errorText(props.historyError)}</p>
       </Show>
       <ol class="conversation-list">
         <For

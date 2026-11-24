@@ -353,9 +353,9 @@ export function HomeSections(props: { motion: boolean; institution: string; lang
       <Kinetic motion={props.motion} />
       <Band motion={props.motion} class="site-trust-band">
         <h2>
-          Know what an answer
+          Know what an answer can tell you,
           <br />
-          can—and cannot—tell you.
+          and what it cannot.
         </h2>
         <div class="site-trust-rows">
           <div class="fx-card">

@@ -90,6 +90,11 @@ html[data-style='glass'] {
     position: relative;
     isolation: isolate;
   }
+  /* Between 700 and about 1150px the lights reach 16px past the page padding; they are clipped at
+     the page edge so the sign-in screen never scrolls sideways. */
+  html[data-style='glass'] .page.auth-page {
+    overflow-x: clip;
+  }
   html[data-style='glass'] .auth-stage::before {
     content: '';
     position: absolute;

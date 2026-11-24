@@ -188,6 +188,19 @@ h2 {
   letter-spacing: -0.02em;
   color: var(--ink);
 }
+/* Headings break into even lines and body text avoids one-word last lines; this matters most for
+   Vietnamese, whose short syllables otherwise strand a word or two on the final line. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p,
+li,
+dd,
+label {
+  text-wrap: pretty;
+}
 h1 {
   font-size: 40px;
   font-weight: 650;
@@ -431,6 +444,23 @@ nav a {
 .primary:hover {
   background: var(--action-hover);
   color: var(--action-ink);
+}
+/* A link styled as the primary action is a pill like the button it stands in for. */
+a.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: var(--r-pill);
+  transition:
+    background var(--dur-sm) var(--ease-out),
+    box-shadow var(--dur-sm) var(--ease-out);
+}
+a.primary:active {
+  box-shadow: var(--clay-press);
 }
 .suggestions {
   margin-top: 20px;
@@ -1186,4 +1216,31 @@ h2:focus {
   .composer { padding: 11px; }
   .composer textarea { min-height: 48px; }
   .coverage { margin-top: 8px; }
+}
+
+/* intent: touch targets. Compact controls (citation chips, the confidence disclosure, suggestion
+   chips, the hero motion button) keep their drawn size; an invisible pseudo-element extends the
+   area that takes the tap to 44px. status: done | confidence: high */
+.citation-buttons button,
+button.confidence-toggle,
+.suggestions button {
+  position: relative;
+}
+.citation-buttons button::after,
+button.confidence-toggle::after,
+.suggestions button::after,
+.motion-control::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+.motion-control::after {
+  left: 50%;
+  right: auto;
+  width: 44px;
+  transform: translate(-50%, -50%);
 }

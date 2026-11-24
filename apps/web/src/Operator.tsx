@@ -118,18 +118,20 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
               <p class="muted">{label('operatorRequestsAbout')}</p>
             </div>
           </div>
-          <Select
-            label={label('operatorShow')}
-            class="people-role operator-status"
-            value={status()}
-            onChange={(value) => { setRequestCursor(''); setRejecting(''); setStatus(value as InstitutionRequest['status']); }}
-            options={statusOptions()}
-          />
+          <div class="operator-filter">
+            <Select
+              label={label('operatorShow')}
+              class="people-role operator-status"
+              value={status()}
+              onChange={(value) => { setRequestCursor(''); setRejecting(''); setStatus(value as InstitutionRequest['status']); }}
+              options={statusOptions()}
+            />
+          </div>
           <Show when={requests.loading && !requests()}><LoadingStatus>{label('operatorRequestsLoading')}</LoadingStatus><SkeletonLines lines={3} /></Show>
-          <Show when={requests.error}><p role="alert">{label(problemKey(requests.error))}</p></Show>
+          <Show when={requests.error}><p role="alert" class="notice admin-notice">{label(problemKey(requests.error))}</p></Show>
           <Show when={requests()}>
             <ul class="people-list operator-requests" aria-label={label('operatorRequests')}>
-              <For each={requests()!.items} fallback={<li class="muted people-empty">{label('operatorRequestsEmpty')}</li>}>
+              <For each={requests()!.items} fallback={<li class="people-empty"><Building2 size={22} aria-hidden="true" /><span>{label('operatorRequestsEmpty')}</span></li>}>
                 {(item) => <RequestCard item={item} />}
               </For>
             </ul>
@@ -145,10 +147,10 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
             </div>
           </div>
           <Show when={domains.loading && !domains()}><LoadingStatus>{label('operatorDomainsLoading')}</LoadingStatus><SkeletonLines lines={2} /></Show>
-          <Show when={domains.error}><p role="alert">{label(problemKey(domains.error))}</p></Show>
+          <Show when={domains.error}><p role="alert" class="notice admin-notice">{label(problemKey(domains.error))}</p></Show>
           <Show when={domains()}>
             <ul class="people-list" aria-label={label('operatorDomains')}>
-              <For each={domains()!.items.filter((domain) => !domain.verified)} fallback={<li class="muted people-empty">{label('operatorDomainsEmpty')}</li>}>
+              <For each={domains()!.items.filter((domain) => !domain.verified)} fallback={<li class="people-empty"><AtSign size={22} aria-hidden="true" /><span>{label('operatorDomainsEmpty')}</span></li>}>
                 {(domain) => (
                   <li class="people-row">
                     <div class="people-who">
@@ -218,24 +220,28 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
         </dl>
         <Show when={item.status === 'pending'}>
           <form class="people-form operator-decision" ref={form} noValidate onSubmit={(event) => { event.preventDefault(); decide(item, 'approve', event.currentTarget); }}>
-            <label for={`${id}-slug`}>{label('operatorSlug')}</label>
-            <input
-              id={`${id}-slug`}
-              name="slug"
-              value={suggestSlug(item.email_domain) || suggestSlug(item.name)}
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck={false}
-              maxLength={40}
-              required
-              aria-invalid={slugProblem() === item.id ? 'true' : undefined}
-              aria-describedby={`${id}-slug-hint${slugProblem() === item.id ? ` ${id}-slug-error` : ''}`}
-              onInput={() => setSlugProblem('')}
-            />
-            <p class="admin-hint" id={`${id}-slug-hint`}>{label('operatorSlugHint')}</p>
-            <Show when={slugProblem() === item.id}><p class="people-error" id={`${id}-slug-error`} role="alert">{label('operatorSlugInvalid')}</p></Show>
-            <label for={`${id}-reason`}>{label('operatorReason')}</label>
-            <input id={`${id}-reason`} name="reason" maxLength={1000} autocomplete="off" />
+            <div class="people-field">
+              <label for={`${id}-slug`}>{label('operatorSlug')}</label>
+              <input
+                id={`${id}-slug`}
+                name="slug"
+                value={suggestSlug(item.email_domain) || suggestSlug(item.name)}
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck={false}
+                maxLength={40}
+                required
+                aria-invalid={slugProblem() === item.id ? 'true' : undefined}
+                aria-describedby={`${id}-slug-hint${slugProblem() === item.id ? ` ${id}-slug-error` : ''}`}
+                onInput={() => setSlugProblem('')}
+              />
+              <p class="admin-hint" id={`${id}-slug-hint`}>{label('operatorSlugHint')}</p>
+              <Show when={slugProblem() === item.id}><p class="people-error" id={`${id}-slug-error`} role="alert">{label('operatorSlugInvalid')}</p></Show>
+            </div>
+            <div class="people-field">
+              <label for={`${id}-reason`}>{label('operatorReason')}</label>
+              <input id={`${id}-reason`} name="reason" maxLength={1000} autocomplete="off" />
+            </div>
             <div class="actions">
               <button class="admin-primary" type="submit" disabled={busy()} aria-label={label('operatorApproveNamed', { name: item.name })}>{label('operatorApprove')}</button>
               <button type="button" class="admin-quiet" disabled={busy()} aria-label={label('operatorRejectNamed', { name: item.name })} onClick={() => setRejecting(item.id)}>{label('operatorReject')}</button>

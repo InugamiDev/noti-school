@@ -83,10 +83,10 @@ export function Members(props: TabProps & { userId: string }) {
         </div>
       </div>
       <Show when={members.loading && !members()}><LoadingStatus>{label('membersLoading')}</LoadingStatus><SkeletonLines lines={3} /></Show>
-      <Show when={members.error}><p role="alert">{label(problemKey(members.error))}</p></Show>
+      <Show when={members.error}><p role="alert" class="notice admin-notice">{label(problemKey(members.error))}</p></Show>
       <Show when={members()}>
         <ul class="people-list" aria-label={label('membersList')}>
-          <For each={members()!.items} fallback={<li class="muted people-empty">{label('membersEmpty')}</li>}>
+          <For each={members()!.items} fallback={<li class="people-empty"><UsersRound size={22} aria-hidden="true" /><span>{label('membersEmpty')}</span></li>}>
             {(member) => (
               <li class="people-row" classList={{ 'is-removed': member.revoked }}>
                 <div class="people-who">
@@ -218,23 +218,29 @@ export function Invitations(props: TabProps) {
           <p class="muted">{label('invitationsAbout')}</p>
         </div>
       </div>
-      <form class="people-form" noValidate onSubmit={create}>
-        <label for={`${id}-email`}>{label('inviteEmail')}</label>
-        <input
-          id={`${id}-email`}
-          ref={emailField}
-          name="email"
-          type="email"
-          autocomplete="off"
-          maxLength={254}
-          required
-          aria-invalid={emailProblem() ? 'true' : undefined}
-          aria-describedby={emailProblem() ? `${id}-email-error` : undefined}
-          onInput={() => setEmailProblem(false)}
-        />
-        <Show when={emailProblem()}><p class="people-error" id={`${id}-email-error`} role="alert">{label('inviteEmailInvalid')}</p></Show>
+      {/* One row on wide screens: address, role, send. Notes and refusals span the row beneath. */}
+      <form class="people-form people-form-invite" noValidate onSubmit={create}>
+        <div class="people-field">
+          <label for={`${id}-email`}>{label('inviteEmail')}</label>
+          <input
+            id={`${id}-email`}
+            ref={emailField}
+            name="email"
+            type="email"
+            inputMode="email"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck={false}
+            maxLength={254}
+            required
+            aria-invalid={emailProblem() ? 'true' : undefined}
+            aria-describedby={emailProblem() ? `${id}-email-error` : undefined}
+            onInput={() => setEmailProblem(false)}
+          />
+        </div>
         <Select label={label('inviteRole')} class="people-role" value={role()} onChange={setRole} options={roleOptions(props.lang)} />
-        <button class="admin-primary" type="submit" disabled={busy()}>{label('inviteSend')}</button>
+        <button class="admin-primary" type="submit" disabled={busy()}><MailPlus size={16} aria-hidden="true" /> {label('inviteSend')}</button>
+        <Show when={emailProblem()}><p class="people-error" id={`${id}-email-error`} role="alert">{label('inviteEmailInvalid')}</p></Show>
       </form>
       <Show when={issued()} keyed>
         {(result) => (
@@ -259,10 +265,10 @@ export function Invitations(props: TabProps) {
         )}
       </Show>
       <Show when={invitations.loading && !invitations()}><LoadingStatus>{label('invitationsLoading')}</LoadingStatus><SkeletonLines lines={3} /></Show>
-      <Show when={invitations.error}><p role="alert">{label(problemKey(invitations.error))}</p></Show>
+      <Show when={invitations.error}><p role="alert" class="notice admin-notice">{label(problemKey(invitations.error))}</p></Show>
       <Show when={invitations()}>
         <ul class="people-list" aria-label={label('invitationsList')}>
-          <For each={invitations()!.items} fallback={<li class="muted people-empty">{label('invitationsEmpty')}</li>}>
+          <For each={invitations()!.items} fallback={<li class="people-empty"><MailPlus size={22} aria-hidden="true" /><span>{label('invitationsEmpty')}</span></li>}>
             {(invitation) => (
               <li class="people-row">
                 <div class="people-who">
@@ -347,29 +353,32 @@ export function EmailDomains(props: TabProps & { registration: 'invite_only' | '
       </div>
       <Show when={props.registration === 'invite_only'}><p class="notice admin-notice">{label('emailDomainsOff')}</p></Show>
       <form class="people-form" noValidate onSubmit={add}>
-        <label for={`${id}-domain`}>{label('emailDomainLabel')}</label>
-        <input
-          id={`${id}-domain`}
-          ref={field}
-          name="domain"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck={false}
-          maxLength={253}
-          required
-          aria-invalid={problem() ? 'true' : undefined}
-          aria-describedby={`${id}-domain-hint${problem() ? ` ${id}-domain-error` : ''}`}
-          onInput={() => setProblem(undefined)}
-        />
+        <div class="people-field">
+          <label for={`${id}-domain`}>{label('emailDomainLabel')}</label>
+          <input
+            id={`${id}-domain`}
+            ref={field}
+            name="domain"
+            inputMode="url"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck={false}
+            maxLength={253}
+            required
+            aria-invalid={problem() ? 'true' : undefined}
+            aria-describedby={`${id}-domain-hint${problem() ? ` ${id}-domain-error` : ''}`}
+            onInput={() => setProblem(undefined)}
+          />
+        </div>
+        <button class="admin-primary" type="submit" disabled={busy()}>{label('emailDomainAdd')}</button>
         <p class="admin-hint" id={`${id}-domain-hint`}>{label('emailDomainHint')}</p>
         <Show when={problem()}>{(key) => <p class="people-error" id={`${id}-domain-error`} role="alert">{label(key())}</p>}</Show>
-        <button class="admin-primary" type="submit" disabled={busy()}>{label('emailDomainAdd')}</button>
       </form>
       <Show when={domains.loading && !domains()}><LoadingStatus>{label('emailDomainsLoading')}</LoadingStatus><SkeletonLines lines={2} /></Show>
-      <Show when={domains.error}><p role="alert">{label(problemKey(domains.error))}</p></Show>
+      <Show when={domains.error}><p role="alert" class="notice admin-notice">{label(problemKey(domains.error))}</p></Show>
       <Show when={domains()}>
         <ul class="people-list" aria-label={label('emailDomainsList')}>
-          <For each={domains()!.items} fallback={<li class="muted people-empty">{label('emailDomainsEmpty')}</li>}>
+          <For each={domains()!.items} fallback={<li class="people-empty"><AtSign size={22} aria-hidden="true" /><span>{label('emailDomainsEmpty')}</span></li>}>
             {(domain) => (
               <li class="people-row">
                 <div class="people-who">

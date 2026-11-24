@@ -79,8 +79,8 @@ a.thread-empty-action {
   position: absolute;
   top: 14px;
   right: 0;
-  width: 40px;
-  min-height: 40px;
+  width: 44px;
+  min-height: 44px;
   padding: 0;
   color: var(--muted);
 }
@@ -276,7 +276,7 @@ a.thread-empty-action {
 }
 .report-button {
   justify-self: start;
-  min-height: 38px;
+  min-height: 44px;
   font-size: 14px;
 }
 .feedback-form {

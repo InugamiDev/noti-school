@@ -5,6 +5,7 @@ export default function Archive(props: { paused: boolean; zoom: number }) {
   let fallbackZoom: (() => void) | undefined;
   let control: Awaited<ReturnType<(typeof import('./scene'))['mountArchive']>> | undefined;
   let disposed = false;
+  let loadScene: (() => void) | undefined;
   // intent: only replay submits observed during this mount's import; status: implemented.
   let observedZoom = props.zoom;
   let pendingZoom = false;
@@ -15,19 +16,40 @@ export default function Archive(props: { paused: boolean; zoom: number }) {
       setFallback(true);
       return;
     }
-    void import('./scene')
-      .then((module) => {
-        if (disposed) return;
-        control = module.mountArchive(host, () => setFallback(true));
-        control.setPaused(props.paused);
-        if (pendingZoom && !fallback()) {
-          control.zoom();
-          pendingZoom = false;
-        }
-      })
-      .catch(() => {
-        if (!disposed) setFallback(true);
-      });
+    // intent: the Three.js chunk never competes with first paint. The bitmap already fills the hero,
+    // so the import waits for the first idle moment after mount (300ms at most); a submit that needs
+    // the zoom starts it at once. Leaving the page before then cancels it, and nothing is fetched.
+    // status: done | confidence: high
+    const idle = (window as Window & { requestIdleCallback?: (run: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    const cancelIdle = (window as Window & { cancelIdleCallback?: (handle: number) => void }).cancelIdleCallback;
+    let handle: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (idle) handle = idle.call(window, () => loadScene?.(), { timeout: 300 });
+    else timer = setTimeout(() => loadScene?.(), 120);
+    loadScene = () => {
+      loadScene = undefined;
+      if (handle !== undefined) cancelIdle?.call(window, handle);
+      clearTimeout(timer);
+      if (disposed) return;
+      void import('./scene')
+        .then((module) => {
+          if (disposed) return;
+          control = module.mountArchive(host, () => setFallback(true));
+          control.setPaused(props.paused);
+          if (pendingZoom && !fallback()) {
+            control.zoom();
+            pendingZoom = false;
+          }
+        })
+        .catch(() => {
+          if (!disposed) setFallback(true);
+        });
+    };
+    onCleanup(() => {
+      if (handle !== undefined) cancelIdle?.call(window, handle);
+      clearTimeout(timer);
+      loadScene = undefined;
+    });
   });
   // intent: animate only the visible fallback, without a JS frame loop; status: implemented.
   createEffect(() => {
@@ -126,7 +148,10 @@ export default function Archive(props: { paused: boolean; zoom: number }) {
     observedZoom = zoom;
     if (fallbackZoom) fallbackZoom();
     else if (control) control.zoom();
-    else pendingZoom = true;
+    else {
+      pendingZoom = true;
+      loadScene?.();
+    }
   });
   onCleanup(() => {
     disposed = true;

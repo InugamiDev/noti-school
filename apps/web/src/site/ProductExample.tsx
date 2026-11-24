@@ -8,7 +8,7 @@ const examples = [
       'Request it from the Student Services portal under “Records”, then collect the stamped copy from the Registry desk.',
     title: 'Student Services Handbook',
     locator: 'Section 4.2 · Transcripts',
-    version: '2026–27 edition',
+    version: '2026/27 edition',
     passage:
       'Official transcripts are requested through the Student Services portal under “Records”. Stamped copies are collected in person from the Registry desk.',
   },

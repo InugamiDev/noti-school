@@ -538,6 +538,7 @@ const strings = {
   emailDomainRemovedDone: { en: 'Domain removed.', vi: 'Đã gỡ tên miền.' },
   // Admin gate and page head (the older collection sections stay English only).
   adminTitle: { en: 'Collection management', vi: 'Quản lý bộ sưu tập' },
+  adminAbout: { en: 'Add official documents, review what was extracted, and answer reports from students.', vi: 'Thêm tài liệu chính thức, xem lại nội dung đã trích xuất và xử lý báo cáo từ sinh viên.' },
   // Platform operator page.
   operatorTitle: { en: 'Platform operator', vi: 'Điều hành nền tảng' },
   operatorAbout: { en: 'Review requests from universities and verify the email domains that institutions claim.', vi: 'Xem xét yêu cầu từ các trường và xác minh tên miền email mà các trường đăng ký.' },

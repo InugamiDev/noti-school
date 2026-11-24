@@ -117,7 +117,7 @@
   gap: 6px;
 }
 .download-button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 16px;
   font-size: 14px;
 }
@@ -165,7 +165,7 @@
   }
   .document-nav .back-link {
     flex: none;
-    min-height: 40px;
+    min-height: 44px;
   }
   .document-bar-title {
     display: block;

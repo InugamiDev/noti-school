@@ -204,8 +204,8 @@ function CollectionAdmin(props: AdminProps) {
   return (
     <div class="admin-page">
       <div class="admin-head">
-        <h1 tabIndex={-1}>Collection management</h1>
-        <p class="muted">Add official documents, review what was extracted, and answer reports from students.</p>
+        <h1 tabIndex={-1} lang={props.lang}>{t(props.lang, 'adminTitle')}</h1>
+        <p class="muted" lang={props.lang}>{t(props.lang, 'adminAbout')}</p>
       </div>
       <Show
         when={props.allowed}
@@ -469,7 +469,7 @@ function CollectionAdmin(props: AdminProps) {
                         <p class="muted">
                           Indexing {indexingLabel[v.indexing] ?? v.indexing} · Added {formatDate(v.created_at)}
                           <Show when={v.effective_from || v.effective_until}>
-                            {' '}· In effect {v.effective_from ? formatDate(v.effective_from) : '…'} – {v.effective_until ? formatDate(v.effective_until) : '…'}
+                            {' '}· In effect {v.effective_from ? formatDate(v.effective_from) : '…'} to {v.effective_until ? formatDate(v.effective_until) : '…'}
                           </Show>
                         </p>
                         <Show when={v.status === 'pending_review'}>

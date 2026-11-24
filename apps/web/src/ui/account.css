@@ -1,10 +1,17 @@
 /* Account page (signed-in Auth view). Loaded before style.css/ui.css, so selectors are scoped under .auth to win. */
+/* Sections after the identity block each draw their own top rule, so an empty panel between them
+   never leaves two rules with nothing in between. */
 .auth .account-identity {
   display: grid;
   gap: 18px;
-  padding: 0 0 24px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid var(--line);
+}
+.auth .auth-panel.account-section:empty {
+  display: none;
+}
+.auth .auth-panel.account-section:not(:empty) {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 .auth .account-who {
   display: flex;
@@ -653,6 +660,18 @@
 }
 .auth .account-memberships li {
   flex-wrap: wrap;
+}
+/* The name keeps a readable width and wraps by word; the role and Manage drop under it when tight. */
+.auth .account-institution {
+  flex: 1 1 150px;
+  overflow-wrap: break-word;
+  line-height: 1.35;
+}
+.auth .account-memberships li > svg {
+  flex: none;
+}
+.auth a.account-manage {
+  margin-left: auto;
 }
 .auth .auth-account-actions {
   flex-wrap: wrap;

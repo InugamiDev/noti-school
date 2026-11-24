@@ -110,7 +110,7 @@
   visibility: visible;
 }
 .institution .select-trigger {
-  min-height: 38px;
+  min-height: 44px;
   max-width: 360px;
   padding: 6px 14px;
   border-radius: var(--r-pill);
@@ -126,7 +126,7 @@
 }
 .language-select .select-trigger {
   width: 138px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 7px 14px;
   border-radius: var(--r-pill);
   font-size: 13px;
@@ -613,7 +613,7 @@
   }
 }
 .institution-retry {
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 16px;
   border: 0;
   background: transparent;

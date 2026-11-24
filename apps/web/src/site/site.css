@@ -7,6 +7,11 @@
 }
 .site-header .wordmark {
   flex-shrink: 0;
+  /* The mark is drawn at 34 to 38px; the link around it is a full 44px target. */
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
 }
 .site-header nav {
   gap: 6px;
@@ -571,6 +576,13 @@
   margin: 0;
   color: var(--muted);
   line-height: 1.6;
+  /* The shared dd is a right-aligned ledger value; here each answer reads under its term. */
+  text-align: left;
+}
+.site-access dd a {
+  color: var(--cyan);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .site-about-statement {
   background: var(--butter-soft);
@@ -604,6 +616,7 @@
   box-shadow: var(--clay-well);
 }
 .site-search input {
+  min-height: 44px;
   background: transparent;
   box-shadow: none;
   border: 0;
@@ -1117,6 +1130,13 @@
 .site-footer-mini-brand {
   font-weight: 650;
   color: var(--ink);
+}
+@media (max-width: 560px) {
+  /* Four short links fit one line at 390px in English and wrap tidily in Vietnamese. */
+  .site-footer-slim .site-footer-bottom {
+    gap: 0 18px;
+    padding: 14px 0;
+  }
 }
 @media (max-width: 700px) {
   .site-home .motion-control {

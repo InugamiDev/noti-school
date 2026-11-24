@@ -82,7 +82,7 @@ export default function RequestSpace(props: { lang: Lang }) {
         <form class="site-request-form" ref={form} noValidate onSubmit={submit}>
           <For each={fields}>
             {(field) => (
-              <div class="site-request-field">
+              <div class="site-request-field" classList={{ 'site-request-wide': field.name === 'name' }}>
                 <label for={`${id}-${field.name}`}>{label(field.label)}</label>
                 <input
                   id={`${id}-${field.name}`}
