@@ -22,7 +22,7 @@ pub async fn delete(
     h: HeaderMap,
     Json(b): Json<DeleteAccount>,
 ) -> Result<Json<Value>> {
-    auth::internal(&h, s.config.secret.as_deref())?;
+    s.internal(&h)?;
     if b.user_id.is_empty() || b.user_id.len() > 256 {
         return Err(Error("invalid_request"));
     }
@@ -36,7 +36,8 @@ pub async fn delete(
     .execute(&mut *tx)
     .await?;
     sqlx::query("SELECT institution_id FROM product.memberships WHERE user_id=$1 ORDER BY institution_id FOR UPDATE").bind(&b.user_id).fetch_all(&mut *tx).await?;
-    sqlx::query("UPDATE product.invitations SET expires_at=least(expires_at,now()) WHERE created_by=$1 OR redeemed_by=$1").bind(&b.user_id).execute(&mut *tx).await?;
+    // Stored invitation addresses are personal data: erased with the account.
+    sqlx::query("UPDATE product.invitations SET expires_at=least(expires_at,now()),email=NULL WHERE created_by=$1 OR redeemed_by=$1").bind(&b.user_id).execute(&mut *tx).await?;
     sqlx::query("DELETE FROM product.feedback WHERE user_id=$1")
         .bind(&b.user_id)
         .execute(&mut *tx)

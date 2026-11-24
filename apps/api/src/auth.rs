@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
+// Identity may add response fields (2026-11-24: registration, operator, email); required fields stay
+// required, but an added field must never make the API fail closed.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub struct Session {
     pub user_id: String,
     pub session_id: String,
@@ -23,13 +24,14 @@ pub struct Capability {
     reason: String,
 }
 #[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub struct IdentityCapabilities {
     identity: Capability,
     google: Capability,
     email: Capability,
     password: Capability,
     passkey: Capability,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    registration: Option<String>,
 }
 pub type ProbeCache = tokio::sync::Mutex<Option<(std::time::Instant, Option<serde_json::Value>)>>;
 const PROBE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
@@ -49,7 +51,7 @@ pub async fn capabilities(s: &AppState) -> Result<serde_json::Value> {
 async fn probe_capabilities(s: &AppState) -> Result<serde_json::Value> {
     let response = s
         .identity
-        .post("http://127.0.0.1:3811/internal/capabilities")
+        .post(format!("{}/internal/capabilities", s.config.auth_url))
         .bearer_auth(
             s.config
                 .secret
@@ -111,8 +113,11 @@ pub fn csrf(headers: &HeaderMap, origin: &str) -> Result<()> {
     Ok(())
 }
 pub fn internal(headers: &HeaderMap, secret: Option<&str>) -> Result<()> {
-    if headers.get_all("host").iter().count() != 1
-        || headers.get("host").is_none_or(|v| v != "127.0.0.1:3810")
+    internal_host(headers, secret, "127.0.0.1:3810")
+}
+// `host` is derived from API_INTERNAL_URL (fixed 3810 outside NODE_ENV=test).
+pub fn internal_host(headers: &HeaderMap, secret: Option<&str>, host: &str) -> Result<()> {
+    if headers.get_all("host").iter().count() != 1 || headers.get("host").is_none_or(|v| v != host)
     {
         return Err(Error("not_found"));
     }
@@ -181,7 +186,7 @@ pub async fn session(state: &AppState, headers: &HeaderMap) -> Result<Session> {
     }
     let response = state
         .identity
-        .post("http://127.0.0.1:3811/internal/session")
+        .post(format!("{}/internal/session", state.config.auth_url))
         .header("cookie", cookie)
         .bearer_auth(secret)
         .header("cache-control", "no-store")

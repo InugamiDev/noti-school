@@ -38,7 +38,7 @@ test('bounded signed admission: stateless issuance, activation on first presenta
 
 test('real HTTP and PostgreSQL identity: A cannot spend B session or Google callback quotas', async () => {
   assert.equal(process.env.NOTI_TEST_ACK, 'disposable-noti-school');
-  const url = (role: string) => `postgresql://noti_school_${role}:synthetic-test-only@127.0.0.1:54390/noti_school_test_identity2`;
+  const url = (role: string) => `postgresql://noti_school_${role}:synthetic-test-only@127.0.0.1:${process.env.NOTI_TEST_DB_PORT ?? 54390}/noti_school_test_identity2`;
   const guard = await guardedRuntimeDatabase(url('auth'), url('auth_migrator'), 'auth', true); await guard.end();
   const pool = new pg.Pool({ connectionString: url('auth'), options: '-c search_path=auth', max: 5 });
   const emails = [0, 1, 2].map(() => `quota-${randomUUID()}@example.invalid`);

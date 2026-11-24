@@ -67,3 +67,17 @@ Coverage includes complete English/Vietnamese asks, unknown/unsupported/conflict
 Primary contracts checked: [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [OpenAI embeddings](https://developers.openai.com/api/docs/guides/embeddings), [Jev API](https://docs.typesafe.ai/api), [Jev models](https://docs.typesafe.ai/models), [html2text 0.17.1](https://docs.rs/html2text/0.17.1/html2text/). Installed reqwest 0.13.5 retry source was inspected; every client explicitly disables retries.
 
 Current RAG bounds, identity/recovery rules and trace contents: [RAG pipeline](../../docs/rag-pipeline.md). RAG-1 verification results are separate from the historical counts above.
+
+## Self-serve SaaS surface (2026-11-24)
+
+Implements the "Self-serve SaaS" table and amendments of `docs/contracts/api.md` (schema: `migrations/0008_saas.sql`). Code map: `invitations.rs` (preview, admin list/create/revoke/resend, internal check/redeem), `members.rs`, `domains.rs` (admin and operator email domains, eligibility, internal domain check/join), `requests.rs` (public form, operator list/decision), `directory.rs` (identity lookup and invitation mail), `limits.rs` (per-visitor limits and the `CF-Connecting-IP` rule), `saas.rs` (shared validation, guards, audit).
+
+- Members, invitations and email domains answer only for `kind='school'` institutions; personal spaces are 404. Students are 403, other institutions 404.
+- Domain sign-up matches the exact domain of a verified `institution_email_domains` row (subdomains must be added and verified separately), joins as `student` only, and is off unless `REGISTRATION_MODE=institution_domains`. Deleted identities (`lock_identity`) and revoked memberships never rejoin.
+- Invitations are usable only while unexpired, unredeemed, unrevoked and their issuer is still an active admin (or, for approval-issued ones, a current platform operator). Redeem, revoke and account deletion erase the stored address; resend rotates the token and returns the new link.
+- Approval of an institution request is one transaction (lock pending row, institution, verified domain, operator-issued admin invitation); mail goes out after commit and never undoes it. The contract's decision response carries no link or `emailed` flag, so a failed mail is only logged (no address or token).
+- Rate limits are in memory per process: preview 30/min, eligibility 20/10 min, institution requests 5/h per visitor (60/h overall), invitation mail 50/h per institution. The visitor is the socket peer, or `CF-Connecting-IP` only for a loopback peer presenting `X-Noti-Edge: EDGE_SECRET` under `TRUSTED_PROXY=cloudflare`.
+- Under `NODE_ENV=test` the bind address and identity URL may use other loopback ports (and `DATABASE_URL` must be a `noti_school_test_*` database).
+
+PostgreSQL tests (separately enabled; identity mocked over loopback HTTP on 3931, API driven in-process):
+`NODE_ENV=test NOTI_SAAS_DATABASE_URL=postgresql://noti_school_api:…@127.0.0.1:<port>/noti_school_test_api_saas NOTI_SAAS_MIGRATION_URL=postgresql://noti_school_migrator:…@127.0.0.1:<port>/noti_school_test_api_saas cargo test -p noti-school-api --test saas -- --ignored --test-threads=1`

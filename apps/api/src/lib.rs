@@ -4,7 +4,9 @@ pub mod auth;
 pub mod budget;
 pub mod confidence;
 pub mod config;
+pub mod directory;
 pub mod discovery;
+pub mod domains;
 pub mod error;
 pub mod graph;
 pub mod http;
@@ -12,6 +14,8 @@ pub mod ingestion;
 pub mod input;
 pub mod institutions;
 pub mod invitations;
+pub mod limits;
+pub mod members;
 pub mod ontology;
 pub mod pagination;
 pub mod pdf;
@@ -23,7 +27,9 @@ mod pipeline_tests;
 pub mod provider_http;
 pub mod providers;
 pub mod rag;
+pub mod requests;
 pub mod retrieval;
+pub mod saas;
 pub mod sources;
 pub mod ssrf;
 pub mod tinyfish;
@@ -55,6 +61,7 @@ pub struct AppState {
     pub pipeline_slots: Arc<tokio::sync::Semaphore>,
     pub providers: provider_http::ProviderHttp,
     pub web: tinyfish::TinyFish,
+    pub limits: Arc<limits::RateLimits>,
     #[cfg(test)]
     pub(crate) pricing_at: Option<chrono::DateTime<chrono::Utc>>,
 }
@@ -88,12 +95,31 @@ impl AppState {
             pipeline_slots: Arc::new(tokio::sync::Semaphore::new(2)),
             providers: provider_http::ProviderHttp::new()?,
             web: tinyfish::TinyFish::new()?,
+            limits: Arc::new(limits::RateLimits::default()),
             #[cfg(test)]
             pricing_at: None,
         })
     }
     pub fn pool(&self) -> Result<&PgPool> {
         self.db.as_ref().ok_or(Error("core_unavailable"))
+    }
+    // Internal routes: exact Host from API_INTERNAL_URL plus the bearer secret.
+    pub fn internal(&self, headers: &axum::http::HeaderMap) -> Result<()> {
+        auth::internal_host(
+            headers,
+            self.config.secret.as_deref(),
+            &self.config.internal_host,
+        )
+    }
+    // Per-visitor public limit (see limits::visitor for how the visitor address is chosen).
+    pub fn limit(
+        &self,
+        bucket: &str,
+        who: &limits::Visitor,
+        max: usize,
+        window: Duration,
+    ) -> Result<()> {
+        self.limits.hit(bucket, &who.0, max, window)
     }
 }
 pub fn router(s: AppState) -> Router {
@@ -122,6 +148,55 @@ pub fn router(s: AppState) -> Router {
             "/api/v1/institutions/{institution_id}/web-documents/{web_document_id}",
             axum::routing::patch(web::act),
         )
+        .route("/api/v1/invitations/preview", post(invitations::preview))
+        .route("/api/v1/institution-requests", post(requests::create))
+        .route(
+            "/api/v1/registration/eligibility",
+            post(domains::eligibility),
+        )
+        .route(
+            "/api/v1/institutions/{institution_id}/members",
+            get(members::list),
+        )
+        .route(
+            "/api/v1/institutions/{institution_id}/members/{user_id}",
+            axum::routing::patch(members::update),
+        )
+        .route(
+            "/api/v1/institutions/{institution_id}/invitations",
+            get(invitations::list).post(invitations::create),
+        )
+        .route(
+            "/api/v1/institutions/{institution_id}/invitations/{invitation_id}/revoke",
+            post(invitations::revoke),
+        )
+        .route(
+            "/api/v1/institutions/{institution_id}/invitations/{invitation_id}/resend",
+            post(invitations::resend),
+        )
+        .route(
+            "/api/v1/institutions/{institution_id}/email-domains",
+            get(domains::list).post(domains::create),
+        )
+        .route(
+            "/api/v1/institutions/{institution_id}/email-domains/{domain}",
+            delete(domains::remove),
+        )
+        .route("/api/v1/operator/institution-requests", get(requests::list))
+        .route(
+            "/api/v1/operator/institution-requests/{request_id}/decision",
+            post(requests::decide),
+        )
+        .route(
+            "/api/v1/operator/email-domains",
+            get(domains::operator_list),
+        )
+        .route(
+            "/api/v1/operator/email-domains/{domain}/verify",
+            post(domains::verify),
+        )
+        .route("/internal/domains/check", post(domains::check))
+        .route("/internal/memberships/domain-join", post(domains::join))
         .route("/internal/invitations/check", post(invitations::check))
         .route("/internal/invitations/redeem", post(invitations::redeem))
         .route("/internal/accounts/delete", post(accounts::delete))
@@ -229,8 +304,15 @@ pub fn router(s: AppState) -> Router {
 async fn boundary(State(s): State<AppState>, request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();
     let path = path.as_str();
+    let mut request = request;
+    let peer = request
+        .extensions()
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+        .map(|c| c.0);
+    let visitor = limits::Visitor(limits::visitor(&s.config, request.headers(), peer));
+    request.extensions_mut().insert(visitor);
     if path == "/internal" || path.starts_with("/internal/") {
-        if let Err(e) = auth::internal(request.headers(), s.config.secret.as_deref()) {
+        if let Err(e) = s.internal(request.headers()) {
             return e.into_response();
         }
     } else if ![Method::GET, Method::HEAD, Method::OPTIONS].contains(request.method())
@@ -353,7 +435,7 @@ async fn capabilities(State(s): State<AppState>) -> Json<Value> {
     Json(
         json!({"mode":s.config.mode,"answers":ai,"indexing":ai,"discovery":discovery,
         "google":identity["google"],"email":identity["email"],"password":identity["password"],
-        "passkey":identity["passkey"],"identity":identity["identity"]}),
+        "passkey":identity["passkey"],"identity":identity["identity"],"registration":s.config.registration}),
     )
 }
 // Discovery needs live mode, TinyFish and Jev keys, Jev prices and budget (via answers) and both the
@@ -385,7 +467,10 @@ async fn discovery_capability(s: &AppState, ai: &Value) -> Value {
 async fn me(State(s): State<AppState>, h: axum::http::HeaderMap) -> Result<Json<Value>> {
     let identity = auth::session(&s, &h).await?;
     let memberships:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('institution_id',institution_id,'role',role) FROM product.memberships WHERE user_id=$1 AND revoked_at IS NULL ORDER BY institution_id").bind(&identity.user_id).fetch_all(s.pool()?).await?;
-    Ok(Json(json!({"identity":identity,"memberships":memberships})))
+    let operator = saas::is_operator(&s, &identity.user_id).await?;
+    Ok(Json(
+        json!({"identity":identity,"memberships":memberships,"operator":operator}),
+    ))
 }
 async fn institutions(
     State(s): State<AppState>,

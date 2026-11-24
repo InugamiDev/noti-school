@@ -34,14 +34,19 @@ fn main() {
 }
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::load().map_err(|_| "invalid API configuration")?;
+    let bind = config.bind.clone();
     let state = AppState::new(config).map_err(|_| "API initialization failed")?;
     let worker = tokio::spawn(noti_school_api::worker::run(state.clone()));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3810").await?;
+    let listener = tokio::net::TcpListener::bind(&bind).await?;
     let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
-    let server =
-        axum::serve(listener, noti_school_api::router(state)).with_graceful_shutdown(async {
-            let _ = stop_rx.await;
-        });
+    let server = axum::serve(
+        listener,
+        noti_school_api::router(state)
+            .into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(async {
+        let _ = stop_rx.await;
+    });
     let task = tokio::spawn(async move { server.await });
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! { _=tokio::signal::ctrl_c()=>{}, _=term.recv()=>{} }

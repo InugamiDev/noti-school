@@ -16,7 +16,7 @@ import type { IdentityMail, Mailer } from '../../apps/auth/src/mail.js';
 import { cookies, secret, origin } from '../auth/helpers.js';
 import { preserveFixtures } from './preserve-fixtures.js';
 
-const url = (role: string) => `postgresql://noti_school_${role}:synthetic-test-only@127.0.0.1:54390/noti_school_test_identity2`;
+const url = (role: string) => `postgresql://noti_school_${role}:synthetic-test-only@127.0.0.1:${process.env.NOTI_TEST_DB_PORT ?? 54390}/noti_school_test_identity2`;
 function guard() { assert.equal(process.env.NOTI_TEST_ACK, 'disposable-noti-school', 'Explicit dedicated test acknowledgement required'); }
 
 test('combined pipeline schema retains stage-linked roots without blocking ordinary retention', async () => {

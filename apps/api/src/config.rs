@@ -15,9 +15,25 @@ impl EvidenceProvider {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Registration {
+    InviteOnly,
+    InstitutionDomains,
+}
+
 #[derive(Clone)]
 pub struct Config {
     pub origin: String,
+    // intent: service endpoints mirror packages/contracts/src/env.ts; fixed 3810/3811 unless NODE_ENV=test.
+    pub test_mode: bool,
+    pub bind: String,
+    pub internal_host: String,
+    pub auth_url: String,
+    pub registration: Registration,
+    // Some(secret) only for TRUSTED_PROXY=cloudflare: CF-Connecting-IP is believed solely with
+    // X-Noti-Edge: <secret> from a loopback peer.
+    pub edge_secret: Option<String>,
     pub secret: Option<String>,
     pub database_url: Option<String>,
     pub web_dist: PathBuf,
@@ -74,9 +90,25 @@ impl Config {
         {
             return Err(Error("invalid_request"));
         }
+        let (bind, internal_host, auth_url) = endpoints(&get, env == "test")?;
+        if env == "test" && !["localhost", "127.0.0.1"].contains(&url.host_str().unwrap_or("")) {
+            return Err(Error("invalid_request"));
+        }
+        let registration = match get("REGISTRATION_MODE", "invite_only").as_str() {
+            "invite_only" => Registration::InviteOnly,
+            "institution_domains" => Registration::InstitutionDomains,
+            _ => return Err(Error("invalid_request")),
+        };
+        let edge_secret = match get("TRUSTED_PROXY", "none").as_str() {
+            "none" => None,
+            "cloudflare" => Some(
+                optional("EDGE_SECRET")
+                    .filter(|s| s.len() >= 32)
+                    .ok_or(Error("invalid_request"))?,
+            ),
+            _ => return Err(Error("invalid_request")),
+        };
         for (key, expected) in [
-            ("API_BIND_ADDRESS", "127.0.0.1:3810"),
-            ("AUTH_INTERNAL_URL", "http://127.0.0.1:3811"),
             ("AI_MONTHLY_BUDGET_USD", "50"),
             ("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"),
             ("EMBEDDING_DIMENSIONS", "1536"),
@@ -143,6 +175,15 @@ impl Config {
         let database_url = optional("DATABASE_URL");
         if let Some(raw) = &database_url {
             validate_database(raw)?;
+            // Test mode never touches the live database, even when its URL is otherwise valid.
+            if env == "test"
+                && !url::Url::parse(raw)
+                    .map_err(crate::error::invalid)?
+                    .path()
+                    .starts_with("/noti_school_test_")
+            {
+                return Err(Error("invalid_request"));
+            }
         }
         let openai_key = optional("OPENAI_API_KEY");
         let jev_key = optional("TYPESAFE_API_KEY");
@@ -162,6 +203,12 @@ impl Config {
         }
         Ok(Self {
             origin,
+            test_mode: env == "test",
+            bind,
+            internal_host,
+            auth_url,
+            registration,
+            edge_secret,
             secret,
             database_url,
             mode,
@@ -223,6 +270,38 @@ impl Config {
             .then_some(self.tinyfish_key.as_deref())
             .flatten()
     }
+}
+// Fixed loopback services (3810 API, 3811 identity); under NODE_ENV=test any other loopback port >= 1024,
+// exactly as parseEnvironment does. Returns (bind address, internal Host header, identity base URL).
+fn endpoints(get: &impl Fn(&str, &str) -> String, test: bool) -> Result<(String, String, String)> {
+    let bind = get("API_BIND_ADDRESS", "127.0.0.1:3810");
+    let auth_url = get("AUTH_INTERNAL_URL", "http://127.0.0.1:3811");
+    let api_url = get("API_INTERNAL_URL", "http://127.0.0.1:3810");
+    let port = |raw: &str| {
+        (raw.len() >= 4
+            && raw.len() <= 5
+            && raw.bytes().all(|b| b.is_ascii_digit())
+            && raw
+                .parse::<u32>()
+                .is_ok_and(|n| (1024..=65535).contains(&n)))
+        .then_some(())
+    };
+    let valid = if test {
+        bind.strip_prefix("127.0.0.1:").and_then(port).is_some()
+            && auth_url
+                .strip_prefix("http://127.0.0.1:")
+                .and_then(port)
+                .is_some()
+            && api_url == format!("http://{bind}")
+    } else {
+        bind == "127.0.0.1:3810"
+            && auth_url == "http://127.0.0.1:3811"
+            && api_url == "http://127.0.0.1:3810"
+    };
+    if !valid {
+        return Err(Error("invalid_request"));
+    }
+    Ok((bind.clone(), bind, auth_url))
 }
 pub fn validate_database(raw: &str) -> Result<()> {
     let u = url::Url::parse(raw).map_err(crate::error::invalid)?;
@@ -330,6 +409,114 @@ mod tests {
             live.jev_dependency(),
             EvidenceProvider::Jev,
             "configured Jev joins admission"
+        );
+    }
+
+    fn vars(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
+    }
+    #[test]
+    fn service_endpoints_are_fixed_outside_tests_and_loopback_inside() {
+        let c = Config::parse(&HashMap::new()).unwrap();
+        assert_eq!(
+            (
+                c.bind.as_str(),
+                c.internal_host.as_str(),
+                c.auth_url.as_str()
+            ),
+            ("127.0.0.1:3810", "127.0.0.1:3810", "http://127.0.0.1:3811")
+        );
+        assert!(!c.test_mode);
+        // Production-like defaults refuse any other port or address.
+        for (k, v) in [
+            ("API_BIND_ADDRESS", "127.0.0.1:3930"),
+            ("API_BIND_ADDRESS", "0.0.0.0:3810"),
+            ("AUTH_INTERNAL_URL", "http://127.0.0.1:3931"),
+            ("API_INTERNAL_URL", "http://127.0.0.1:3930"),
+        ] {
+            assert!(Config::parse(&vars(&[(k, v)])).is_err(), "{k}={v}");
+        }
+        let test = [
+            ("NODE_ENV", "test"),
+            ("API_BIND_ADDRESS", "127.0.0.1:3930"),
+            ("API_INTERNAL_URL", "http://127.0.0.1:3930"),
+            ("AUTH_INTERNAL_URL", "http://127.0.0.1:3931"),
+        ];
+        let c = Config::parse(&vars(&test)).unwrap();
+        assert_eq!(
+            (
+                c.bind.as_str(),
+                c.internal_host.as_str(),
+                c.auth_url.as_str(),
+                c.test_mode
+            ),
+            (
+                "127.0.0.1:3930",
+                "127.0.0.1:3930",
+                "http://127.0.0.1:3931",
+                true
+            )
+        );
+        let with = |k: &str, v: &str| {
+            let mut all = test.to_vec();
+            all.retain(|(key, _)| *key != k);
+            all.push((k, v));
+            Config::parse(&vars(&all))
+        };
+        for (k, v) in [
+            ("API_BIND_ADDRESS", "0.0.0.0:3930"),
+            ("API_BIND_ADDRESS", "127.0.0.1:80"),
+            ("API_BIND_ADDRESS", "127.0.0.1:99999"),
+            ("API_INTERNAL_URL", "http://127.0.0.1:3810"),
+            ("AUTH_INTERNAL_URL", "http://127.0.0.1:80"),
+            ("AUTH_INTERNAL_URL", "http://example.com:3931"),
+            ("APP_ORIGIN", "https://noti.school"),
+            (
+                "DATABASE_URL",
+                "postgresql://noti_school_api:x@127.0.0.1:5432/noti_school",
+            ),
+        ] {
+            assert!(with(k, v).is_err(), "{k}={v}");
+        }
+        assert!(
+            with(
+                "DATABASE_URL",
+                "postgresql://noti_school_api:x@127.0.0.1:5432/noti_school_test_saas"
+            )
+            .is_ok()
+        );
+    }
+    #[test]
+    fn registration_and_trusted_proxy_follow_the_environment_contract() {
+        let c = Config::parse(&HashMap::new()).unwrap();
+        assert_eq!(c.registration, Registration::InviteOnly);
+        assert!(c.edge_secret.is_none());
+        let on = Config::parse(&vars(&[("REGISTRATION_MODE", "institution_domains")])).unwrap();
+        assert_eq!(on.registration, Registration::InstitutionDomains);
+        assert!(Config::parse(&vars(&[("REGISTRATION_MODE", "open")])).is_err());
+        let secret = "e".repeat(32);
+        let proxied = Config::parse(&vars(&[
+            ("TRUSTED_PROXY", "cloudflare"),
+            ("EDGE_SECRET", &secret),
+        ]))
+        .unwrap();
+        assert_eq!(proxied.edge_secret.as_deref(), Some(secret.as_str()));
+        for pairs in [
+            vec![("TRUSTED_PROXY", "cloudflare")],
+            vec![("TRUSTED_PROXY", "cloudflare"), ("EDGE_SECRET", "short")],
+            vec![("TRUSTED_PROXY", "everyone")],
+        ] {
+            assert!(Config::parse(&vars(&pairs)).is_err(), "{pairs:?}");
+        }
+        // Without the cloudflare mode an EDGE_SECRET grants nothing.
+        assert!(
+            Config::parse(&vars(&[("EDGE_SECRET", &secret)]))
+                .unwrap()
+                .edge_secret
+                .is_none()
         );
     }
 }

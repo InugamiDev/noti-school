@@ -26,6 +26,13 @@ struct OrdinalCursor {
     ordinal: i32,
     id: Uuid,
 }
+// Text-key cursor for lists whose sort key is a text id (members by user_id, domains by name).
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KeyCursor {
+    scope: String,
+    key: String,
+}
 impl Page {
     pub fn limit(&self) -> Result<i64> {
         let n = self.limit.unwrap_or(20);
@@ -44,6 +51,17 @@ impl Page {
             return Err(Error("invalid_request"));
         }
         Ok((cursor.at, cursor.id))
+    }
+    // Last text key of the previous page ("" for the first page); ascending by key.
+    pub fn decode_key(&self, scope: &str, key: &str) -> Result<String> {
+        let Some(raw) = &self.cursor else {
+            return Ok(String::new());
+        };
+        let cursor: KeyCursor = decode_signed(raw, key)?;
+        if cursor.scope != scope || cursor.key.len() > 512 {
+            return Err(Error("invalid_request"));
+        }
+        Ok(cursor.key)
     }
     pub fn decode_ordinal(&self, scope: &str, key: &str) -> Result<(i32, Uuid)> {
         let Some(raw) = &self.cursor else {
@@ -76,6 +94,15 @@ pub fn encode(scope: &str, at: DateTime<Utc>, id: Uuid, key: &str) -> String {
             scope: scope.into(),
             at,
             id,
+        },
+        key,
+    )
+}
+pub fn encode_key(scope: &str, last: &str, key: &str) -> String {
+    encode_signed(
+        &KeyCursor {
+            scope: scope.into(),
+            key: last.into(),
         },
         key,
     )

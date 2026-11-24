@@ -13,6 +13,9 @@ export const Bootstrap = z.strictObject({
   role: z.enum(['admin', 'student']), output: z.string().min(1),
   expires_hours: z.number().int().min(1).max(168).default(24),
 });
+// intent: grant platform-operator rights (review institution requests, verify email domains) to an
+// existing, verified Better Auth identity. Never a boot hook; the address is only ever read, not stored.
+export const GrantOperator = z.strictObject({ email: z.email().max(254).transform(v => v.trim().toLowerCase()) });
 export const Price = z.strictObject({
   id: z.string().min(1).max(200), provider: z.enum(['openai', 'jev']),
   model: z.string().trim().min(1).max(200),
@@ -42,7 +45,7 @@ export async function bootstrap(client: pg.Client, input: unknown, secret: strin
     await client.query('BEGIN');
     const result = await client.query<{ id: string }>("INSERT INTO product.institutions(id,slug,name,coverage) VALUES($1,'hcmiu','HCMIU','none') ON CONFLICT(slug) DO NOTHING RETURNING id", [institution]);
     const id = result.rows[0]?.id ?? (await client.query<{ id: string }>("SELECT id FROM product.institutions WHERE slug='hcmiu'")).rows[0]!.id;
-    await client.query("INSERT INTO product.memberships(institution_id,user_id,role) VALUES($1,$2,'admin')", [id, issuer]);
+    await client.query("INSERT INTO product.memberships(institution_id,user_id,role,via) VALUES($1,$2,'admin','bootstrap')", [id, issuer]);
     await client.query("INSERT INTO product.invitations(id,institution_id,token_hash,email_hash,role,expires_at,created_by) VALUES($1,$2,$3,$4,$5,now()+$6*interval '1 hour',$7)", [
       invitation, id, createHash('sha256').update(token).digest('hex'),
       createHmac('sha256', secret).update(value.email).digest('hex'), value.role, value.expires_hours, issuer,
@@ -55,6 +58,27 @@ export async function bootstrap(client: pg.Client, input: unknown, secret: strin
     try { await client.query('ROLLBACK'); } finally { await unlink(output); }
     throw error;
   } finally { await file.close(); }
+}
+
+// status: implemented; next: coordinator names the first operator. `auth` is a read-only runtime
+// connection to the Better Auth schema; `product` must be the migration role (runtime roles can only
+// SELECT platform_operators). Idempotent: an existing operator is reported, not re-granted or re-audited.
+export async function grantOperator(auth: pg.Client, product: pg.Client, input: unknown) {
+  const { email } = GrantOperator.parse(input);
+  await auth.query('BEGIN READ ONLY');
+  let user: string;
+  try {
+    const found = await auth.query<{ id: string; verified: boolean }>('SELECT id, "emailVerified" AS verified FROM auth."user" WHERE lower(email) = $1', [email]);
+    if (found.rowCount !== 1 || !found.rows[0]!.verified) throw new Error('No single verified identity for that address');
+    user = found.rows[0]!.id;
+  } finally { await auth.query('ROLLBACK'); }
+  await product.query('BEGIN');
+  try {
+    const inserted = await product.query("INSERT INTO product.platform_operators(user_id,granted_by) VALUES($1,'operator-cli') ON CONFLICT(user_id) DO NOTHING RETURNING user_id", [user]);
+    if (inserted.rowCount === 1) await product.query("INSERT INTO product.audit_events(institution_id,actor,action,subject) VALUES(NULL,'operator-cli','operator_granted',$1)", [user]);
+    await product.query('COMMIT');
+    return { granted: inserted.rowCount === 1, already_operator: inserted.rowCount === 0 };
+  } catch (error) { await product.query('ROLLBACK'); throw error; }
 }
 
 export async function importPrices(client: pg.Client, input: unknown) {
@@ -93,6 +117,8 @@ export async function retainPersonalData(client: pg.Client, input: unknown) {
     const conversations = await client.query("WITH selected AS MATERIALIZED (SELECT id FROM product.conversations WHERE created_at < now()-$1*interval '1 day' ORDER BY created_at,id LIMIT $2 FOR UPDATE SKIP LOCKED) DELETE FROM product.conversations USING selected WHERE conversations.id=selected.id", [days, limit]);
     const feedback = await client.query("WITH selected AS MATERIALIZED (SELECT id FROM product.feedback WHERE created_at < now()-$1*interval '1 day' ORDER BY created_at,id LIMIT $2 FOR UPDATE SKIP LOCKED) DELETE FROM product.feedback USING selected WHERE feedback.id=selected.id", [days, limit]);
     const invitations = await client.query("WITH selected AS MATERIALIZED (SELECT id FROM product.invitations WHERE expires_at < now()-$1*interval '1 day' ORDER BY expires_at,id LIMIT $2 FOR UPDATE SKIP LOCKED) DELETE FROM product.invitations USING selected WHERE invitations.id=selected.id", [days, limit]);
+    // Expired, unredeemed invitations no longer need the stored address (it is erased on redeem/revoke too).
+    const addresses = await client.query("WITH selected AS MATERIALIZED (SELECT id FROM product.invitations WHERE email IS NOT NULL AND expires_at < now() ORDER BY expires_at,id LIMIT $1 FOR UPDATE SKIP LOCKED) UPDATE product.invitations SET email=NULL FROM selected WHERE invitations.id=selected.id", [limit]);
     // intent: retain recovery/dispatch fences while bounding terminal personal metadata.
     // status: implemented; next: operator schedules daily batches and reconciles exemptions.
     // A completed enqueue response is not a completed ingestion job, even before a paid stage.
@@ -124,23 +150,31 @@ export async function retainPersonalData(client: pg.Client, input: unknown) {
       AND (user_id<>('retained:'||operation_id::text) OR request_sha256<>repeat('0',64) OR response IS DISTINCT FROM '{}'::jsonb)`, [operations]);
     const issuers = await client.query("WITH selected AS MATERIALIZED (SELECT p.ctid FROM product.memberships p WHERE p.user_id LIKE 'operator:%' AND NOT EXISTS(SELECT 1 FROM product.invitations i WHERE i.created_by=p.user_id) LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM product.memberships m USING selected WHERE m.ctid=selected.ctid", [limit]);
     await client.query('COMMIT');
-    return { conversations: conversations.rowCount, feedback: feedback.rowCount, invitations: invitations.rowCount, idempotency: idempotency.rowCount, issuers: issuers.rowCount,
+    return { addresses: addresses.rowCount, conversations: conversations.rowCount, feedback: feedback.rowCount, invitations: invitations.rowCount, idempotency: idempotency.rowCount, issuers: issuers.rowCount,
       pseudonymized: pseudonymized.rowCount, stages: stages.rowCount };
   } catch (error) { await client.query('ROLLBACK'); throw error; }
 }
 
 export async function operator(argv: string[], env: NodeJS.ProcessEnv) {
   const [command, inputFile] = argv;
-  if (!['bootstrap', 'prices', 'retention'].includes(command ?? '') || !inputFile || argv.length !== 2) throw new Error('Usage: operator bootstrap|prices|retention /private/input.json');
+  if (!['bootstrap', 'prices', 'retention', 'grant-operator'].includes(command ?? '') || !inputFile || argv.length !== 2) throw new Error('Usage: operator bootstrap|prices|retention|grant-operator /private/input.json');
   if (env.NOTI_OPERATOR_ACK !== 'dedicated-noti-school') throw new Error('Dedicated operator acknowledgement required');
   const testOnly = env.NOTI_TEST_ACK === 'disposable-noti-school';
   if (command === 'prices' && env.NOTI_PRICING_ACK !== 'reviewed-dated-prices') throw new Error('Reviewed dated pricing acknowledgement required');
-  const client = command === 'prices' ? await guardedDatabase(env.NOTI_MIGRATION_URL, 'migrator', testOnly)
+  // prices and grant-operator write tables the runtime role cannot (immutable prices, platform_operators).
+  const client = command === 'prices' || command === 'grant-operator' ? await guardedDatabase(env.NOTI_MIGRATION_URL, 'migrator', testOnly)
     : await guardedRuntimeDatabase(env.DATABASE_URL, env.NOTI_MIGRATION_URL, 'api', testOnly);
   try {
     const input = JSON.parse(await readFile(inputFile, 'utf8')) as unknown;
     if (command === 'bootstrap') return await bootstrap(client, input, env.INTERNAL_AUTH_SECRET ?? '');
     if (command === 'prices') return await importPrices(client, input);
+    if (command === 'grant-operator') {
+      // Read-only identity lookup on the same database, with its own guard (as retention does).
+      const productTarget = new URL(env.NOTI_MIGRATION_URL!), authTarget = new URL(env.AUTH_DATABASE_URL ?? '');
+      if (productTarget.host !== authTarget.host || productTarget.pathname !== authTarget.pathname) throw new Error('Identity and product databases differ');
+      const auth = await guardedRuntimeDatabase(env.AUTH_DATABASE_URL, env.NOTI_AUTH_MIGRATION_URL, 'auth', testOnly);
+      try { return await grantOperator(auth, client, input); } finally { await auth.end(); }
+    }
     // Validate both targets before any deletes. The two bounded transactions can be safely rerun.
     const productTarget = new URL(env.DATABASE_URL!);
     const authTarget = new URL(env.AUTH_DATABASE_URL!);
