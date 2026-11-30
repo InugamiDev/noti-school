@@ -396,6 +396,19 @@ impl ProviderHttp {
 mod tests {
     use super::*;
     use axum::{Json, Router, routing::post};
+    // The largest batch the API dispatches (40 inputs) must fit its response cap at full float precision.
+    #[test]
+    fn worst_case_embedding_batch_fits_its_response_cap() {
+        let vector: Vec<f32> = (0..1536)
+            .map(|n| -0.012_345_678_f32 * (n as f32 + 1.0) / 1536.0)
+            .collect();
+        let data: Vec<_> = (0..40)
+            .map(|index| serde_json::json!({"object":"embedding","index":index,"embedding":vector}))
+            .collect();
+        let body = serde_json::to_vec(&serde_json::json!({"object":"list","data":data,"model":"text-embedding-3-small","usage":{"prompt_tokens":8000,"total_tokens":8000}})).unwrap();
+        assert!(body.len() > 512 * 1024, "the old cap is the failure being fixed");
+        assert!(body.len() < EMBEDDING_BATCH_RESPONSE_BYTES);
+    }
     #[tokio::test]
     async fn mocked_jev_http_contract() {
         let app=Router::new().route("/v1/systemone",post(|Json(b):Json<Value>|async move{
