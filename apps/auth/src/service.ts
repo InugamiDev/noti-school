@@ -176,7 +176,7 @@ export function createService(deps: {
         if (!validSession(current)) { knownSessions.forget(token); invalidLookups.allow('invalid'); return errorResponse(401, 'unauthenticated'); }
         knownSessions.renew(token);
         return Response.json(Session.parse({ user_id: current.user.id, session_id: current.session.id,
-          email_verified: true, expires_at: current.session.expiresAt.toISOString() }), { headers: { 'cache-control': 'no-store' } });
+          email_verified: true, expires_at: current.session.expiresAt.toISOString(), email: current.user.email }), { headers: { 'cache-control': 'no-store' } });
       }
       const current = await readSession(request.headers);
       let identity: string, kind: string;

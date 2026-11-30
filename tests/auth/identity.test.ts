@@ -26,7 +26,7 @@ test('password signup checks invitation twice without consumption, verifies once
   }));
   const session = await internal();
   assert.equal(session.status, 200); const wire = Session.parse(await session.json());
-  assert.notEqual(wire.user_id, 'spoof'); assert.equal(Object.keys(wire).length, 4);
+  assert.notEqual(wire.user_id, 'spoof'); assert.deepEqual(Object.keys(wire).sort(), ['email', 'email_verified', 'expires_at', 'session_id', 'user_id']);
   for (const token of ['invite-one', 'invite-two']) {
     const redeem = await f.request('/invitations/redeem', { token }, { cookie, 'x-noti-csrf': '1' });
     assert.equal(redeem.status, 200, await redeem.clone().text());

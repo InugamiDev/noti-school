@@ -16,6 +16,9 @@ pub struct Session {
     pub session_id: String,
     pub email_verified: bool,
     pub expires_at: DateTime<Utc>,
+    // The signed-in address (identity adds it from 2026-12-01); absent from older identity builds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

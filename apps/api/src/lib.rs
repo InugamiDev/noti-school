@@ -469,7 +469,7 @@ async fn me(State(s): State<AppState>, h: axum::http::HeaderMap) -> Result<Json<
     let memberships:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('institution_id',institution_id,'role',role) FROM product.memberships WHERE user_id=$1 AND revoked_at IS NULL ORDER BY institution_id").bind(&identity.user_id).fetch_all(s.pool()?).await?;
     let operator = saas::is_operator(&s, &identity.user_id).await?;
     Ok(Json(
-        json!({"identity":identity,"memberships":memberships,"operator":operator}),
+        json!({"email":identity.email.clone(),"identity":identity,"memberships":memberships,"operator":operator}),
     ))
 }
 async fn institutions(

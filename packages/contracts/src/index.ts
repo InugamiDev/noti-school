@@ -27,7 +27,8 @@ export const AccountDelete = object({ user_id: text.max(256) });
 export const AccountDeleted = object({ deleted: z.literal(true) });
 export const Institution = object({ id, slug: text, name: text, kind: z.enum(['school', 'personal']), domains: z.array(text.max(253)).max(20), coverage: z.enum(['none', 'synthetic_demo', 'approved_sources', 'web_discovery']) });
 export const Membership = object({ institution_id: id, role: z.enum(['student', 'admin']) });
-export const Session = object({ user_id: text, session_id: text, email_verified: z.literal(true), expires_at: time });
+// email (2026-12-01): the signed-in address, so the account card can name it. Optional for older identity builds.
+export const Session = object({ user_id: text, session_id: text, email_verified: z.literal(true), expires_at: time, email: z.email().max(254).optional() });
 export const Me = object({ identity: Session, memberships: z.array(Membership), operator: z.boolean().default(false), email: z.email().nullable().default(null) });
 export const PageQuery = object({ cursor: z.string().max(1024).optional(), limit: z.coerce.number().int().min(1).max(100).default(20) });
 export const Locator = object({ page: z.number().int().positive().nullable(), section: z.string().max(500).nullable(), start_char: z.number().int().nonnegative(), end_char: z.number().int().positive() });

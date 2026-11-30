@@ -324,6 +324,10 @@ export default function Auth(props: {
       ...(invitationToken ? { headers: { 'X-Noti-Invitation': invitationToken } } : {}),
     });
   const callbackURL = () => location.origin + '/#/auth';
+  // intent: the verification link opens a new tab without the in-memory invitation; carrying the token
+  // in the link (mailed to the invited address only) lets that tab add the institution once signed in.
+  // status: done | confidence: high (found by the live QA run 2026-12-01: verified invitees joined nothing)
+  const verifyCallbackURL = (token: string) => token ? `${callbackURL().replace('#/auth', '#/auth?invitation=')}${encodeURIComponent(token)}` : callbackURL();
   const refreshed = async () => {
     try { await props.refresh(); } catch { /* The session read reports its own failure. */ }
   };
@@ -360,7 +364,7 @@ export default function Auth(props: {
   }, signInProblem);
   const signUp = (email: string, password: string, token: string) => run(async () => {
     // Better Auth requires a display name; the form asks only for what sign-in needs.
-    await call('sign-up/email', { email, password, name: email.split('@')[0] || email, callbackURL: callbackURL() }, nativeSuccess, token);
+    await call('sign-up/email', { email, password, name: email.split('@')[0] || email, callbackURL: verifyCallbackURL(token) }, nativeSuccess, token);
     if (disposed) return;
     // The offer belongs to the passkey section, which exists only while passkeys are available.
     setPasskeyOffer(identityReady() && ready('passkey'));

@@ -28,3 +28,4 @@ backups/
 *.docx
 *.pdf
 !tests/fixtures/public/**
+tests/live/artifacts/
