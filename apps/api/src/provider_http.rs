@@ -14,6 +14,8 @@ pub struct ProviderHttp {
     #[cfg(test)]
     pub(crate) endpoint: Option<String>,
 }
+// 40 vectors x 1536 floats as JSON text (~30 KB each) plus envelope, with headroom.
+const EMBEDDING_BATCH_RESPONSE_BYTES: usize = 3 * 1024 * 1024;
 impl ProviderHttp {
     pub fn new() -> Result<Self> {
         Ok(Self {
@@ -184,11 +186,12 @@ impl ProviderHttp {
             return Err(Self::unsent(attempt, Error("invalid_request")).await);
         }
         let bytes = match self
-            .exchange(
+            .exchange_capped(
                 "https://api.openai.com/v1/embeddings",
                 key,
                 &body,
                 Duration::from_secs(30),
+                EMBEDDING_BATCH_RESPONSE_BYTES,
             )
             .await
         {
@@ -319,6 +322,21 @@ impl ProviderHttp {
         body: &Value,
         timeout: Duration,
     ) -> Result<Vec<u8>> {
+        self.exchange_capped(url, key, body, timeout, 512 * 1024)
+            .await
+    }
+    // intent: a 40-input float embedding batch is about 1.2 MB of JSON (1536 floats each), so the shared
+    // 512 KiB response cap failed every larger web discovery with 413 (live QA 2026-12-01). Each call
+    // states its own ceiling; embedding batches get room for their 40-vector maximum.
+    // status: done | confidence: high
+    async fn exchange_capped(
+        &self,
+        url: &str,
+        key: &str,
+        body: &Value,
+        timeout: Duration,
+        max: usize,
+    ) -> Result<Vec<u8>> {
         let provider = if url.contains("typesafe") {
             "jev"
         } else {
@@ -361,7 +379,7 @@ impl ProviderHttp {
             if !response.status().is_success() {
                 return Err(Error("provider_unavailable"));
             }
-            crate::http::limited_body(response, 512 * 1024).await
+            crate::http::limited_body(response, max).await
         }
         .await;
         // Successful HTTP alone does not clear failures; validated provider output does.

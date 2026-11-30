@@ -69,12 +69,12 @@ test('admin sees every admin tab load without an error', async ({ page }) => {
   await page.goto('/#/admin');
   const tabs = page.getByRole('tablist', { name: 'Manage this institution' });
   await expect(tabs).toBeVisible();
-  for (const name of ['Collection', 'Members', 'Invitations', 'Email domains']) {
+  for (const name of ['Collection', 'People', 'Email domains']) {
     await tabs.getByRole('tab', { name, exact: true }).click();
     await expect(tabs.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.notice-error, [role="alert"]')).toHaveCount(0);
   }
-  await tabs.getByRole('tab', { name: 'Members', exact: true }).click();
+  await tabs.getByRole('tab', { name: 'People', exact: true }).click();
   await expect(page.getByText(accounts.admin.email)).toBeVisible();
 });
 
