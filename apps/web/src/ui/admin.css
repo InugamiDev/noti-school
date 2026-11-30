@@ -960,7 +960,8 @@ button.admin-quiet {
 .admin-message[data-tone='problem']:not(:empty) {
   background: var(--vermilion-soft);
 }
-/* Operator: the filter is one quiet row; each request is a small dossier, facts first, decision last. */
+/* Operator: the filter is one quiet row; each request is a ruled dossier, facts first as a mono-labelled
+   ledger, decision last. Registrar: no inner cards, Linear-like density. status: done | confidence: high */
 .operator-filter {
   margin: 0 0 16px;
 }
@@ -978,11 +979,16 @@ button.admin-quiet {
 }
 .people-row.operator-request {
   align-items: flex-start;
-  gap: 14px 16px;
-  padding: 18px;
+  gap: 12px 16px;
+  padding: 16px 0 18px;
+}
+.people-row.operator-request:hover {
+  background: transparent;
 }
 .operator-request .people-name {
-  font-size: 17px;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
 }
 /* The shared dl is a two-column ledger with right-aligned values; facts read as label then value. */
 .operator-facts {
@@ -993,6 +999,9 @@ button.admin-quiet {
   line-height: 1.5;
 }
 .operator-facts dt {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 21px;
   color: var(--muted);
 }
 .operator-facts dd {
@@ -1020,8 +1029,8 @@ button.admin-quiet {
   align-items: start;
   gap: 14px 16px;
   max-width: none;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  border-top: 1px dashed var(--rule-strong);
 }
 .operator-decision > .actions {
   margin-top: 2px;
