@@ -306,7 +306,11 @@ pub async fn candidates(
     vector: &[f32],
     web_seeds: &[Uuid],
 ) -> Result<Vec<Value>> {
-    let lexical: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT c.id {CURRENT} AND c.lexical @@ plainto_tsquery('simple',$3) ORDER BY ts_rank_cd(c.lexical,plainto_tsquery('simple',$3)) DESC,c.id LIMIT 24")))
+    // intent: any-word lexical match ranked by overlap. plainto_tsquery ANDs every word, so a long
+    // Vietnamese question (one lexeme per syllable) matched no passage and retrieval fell back to
+    // embeddings alone (live QA 2026-12-01). Lexemes come from the parser and are quoted, never spliced.
+    // status: done | confidence: medium (ranking quality still needs the labelled EN/VI evaluation)
+    let lexical: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("WITH q AS (SELECT to_tsquery('simple',(SELECT string_agg(quote_literal(l),' | ') FROM unnest(tsvector_to_array(to_tsvector('simple',$3))) l)) AS q) SELECT c.id {CURRENT} AND c.lexical @@ (SELECT q FROM q) ORDER BY ts_rank_cd(c.lexical,(SELECT q FROM q),2) DESC,c.id LIMIT 24")))
         .bind(i).bind(user).bind(question).fetch_all(s.pool()?).await?;
     let semantic: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT c.id {CURRENT} AND c.embedding_model='text-embedding-3-small' AND c.embedding IS NOT NULL ORDER BY c.embedding <=> $3::public.vector,c.id LIMIT 24")))
         .bind(i).bind(user).bind(vector_literal(vector)).fetch_all(s.pool()?).await?;
