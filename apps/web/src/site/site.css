@@ -1,11 +1,11 @@
-/* intent: scoped product website composition in soft clay; status: implemented. */
-/* Tinted clay slabs separate the story without lines. */
+/* intent: the product website's inner pages in Registrar: paper, hairline rules, 8px framed panels,
+   squared controls, no shadows. status: done | confidence: high */
 .site-about-statement {
-  margin: 0 clamp(12px, 2.5vw, 36px);
-  border-radius: clamp(28px, 4vw, 48px);
-  padding-left: max(5%, calc((100% - var(--site-width)) / 2));
-  padding-right: max(5%, calc((100% - var(--site-width)) / 2));
-  box-shadow: var(--clay);
+  max-width: calc(var(--measure) - 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 40px clamp(20px, 4vw, 48px) 44px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
 }
 .site-page-heading {
   padding: 72px max(6%, calc((100% - 1160px) / 2)) 56px;
@@ -15,7 +15,7 @@
   line-height: 1.05;
   max-width: 850px;
   margin: 20px 0 24px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.015em;
 }
 .site-page-heading > p {
   max-width: 690px;
@@ -30,7 +30,7 @@
   grid-template-columns: 0.8fr 1.2fr;
   gap: 70px;
   padding: 40px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
 }
 .site-reading-section:last-child {
   border-bottom: 0;
@@ -57,18 +57,18 @@
   gap: 90px;
 }
 .site-student-guide > div > svg {
-  color: var(--cyan);
+  color: var(--accent);
 }
 .site-question-notes {
   padding: 32px;
-  border-radius: 32px;
-  background: var(--raised);
-  box-shadow: var(--clay);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
 }
 .site-question-notes > p {
   font-size: 22px;
   color: var(--ink);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
   padding: 16px 0 24px;
 }
 .site-access {
@@ -82,10 +82,10 @@
 }
 .site-access dl > div {
   padding: 24px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
 }
 .site-access dt {
-  color: var(--cyan);
+  color: var(--ink);
   font-weight: 620;
   margin-bottom: 12px;
 }
@@ -97,12 +97,12 @@
   text-align: left;
 }
 .site-access dd a {
-  color: var(--cyan);
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .site-about-statement {
-  background: var(--butter-soft);
+  background: var(--paper-deep);
 }
 .site-about-statement > svg {
   color: var(--action-deep);
@@ -127,10 +127,10 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 4px 8px 4px 18px;
-  border-radius: var(--r-pill);
+  padding: 4px 8px 4px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-ctl);
   background: var(--surface);
-  box-shadow: var(--clay-well);
 }
 .site-search input {
   min-height: 44px;
@@ -142,7 +142,7 @@
   outline-offset: 0;
 }
 .site-search > svg {
-  color: var(--cyan);
+  color: var(--accent);
   flex-shrink: 0;
 }
 .site-help-categories {
@@ -170,9 +170,9 @@
 }
 .site-contact-prep {
   padding: 28px;
-  border-radius: 32px;
-  background: var(--raised);
-  box-shadow: var(--clay);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
 }
 .site-contact-prep .select-label {
   font-size: 16px;
@@ -183,8 +183,9 @@
 }
 .site-draft-notice {
   padding: 14px 20px;
-  border-radius: var(--r-md);
-  background: var(--vermilion-soft);
+  border-left: 3px solid var(--error);
+  border-radius: var(--r-chip);
+  background: var(--error-tint);
   margin: 32px 0 0;
 }
 .site-changelog {
@@ -195,7 +196,7 @@
   grid-template-columns: 0.8fr 1.2fr;
   gap: 70px;
   padding: 28px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
 }
 .site-changelog h2 {
   font-size: 25px;
@@ -226,10 +227,9 @@
 }
 @media (max-width: 700px) {
   .site-about-statement {
-    margin: 0 10px;
-    border-radius: 30px;
-    padding-left: 22px;
-    padding-right: 22px;
+    margin: 0;
+    padding-left: 20px;
+    padding-right: 20px;
   }
   .site-student-guide,
 .site-access,
@@ -260,14 +260,12 @@
   }
   .site-question-notes {
     padding: 24px;
-    border-radius: 26px;
   }
   .site-question-notes > p {
     font-size: 19px;
   }
   .site-contact-prep {
     padding: 20px;
-    border-radius: 26px;
   }
   .site-contact-guidance {
     min-height: 0;
@@ -305,7 +303,7 @@
   justify-items: start;
 }
 .site-request-intro > svg {
-  color: var(--cyan);
+  color: var(--accent);
 }
 .site-request-intro h2 {
   margin: 0;
@@ -317,9 +315,9 @@
 .site-request-form,
 .site-request-done {
   padding: clamp(20px, 3vw, 32px);
-  border-radius: 32px;
-  background: var(--raised);
-  box-shadow: var(--clay);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
 }
 .site-request-form {
   display: grid;
@@ -349,14 +347,14 @@
   resize: vertical;
 }
 .site-request-field [aria-invalid='true'] {
-  outline: 2px solid var(--vermilion);
+  outline: 2px solid var(--error);
   outline-offset: 1px;
 }
 .site-request-error {
   margin: 0;
   padding: 8px 12px;
   border-radius: var(--r-sm);
-  background: var(--vermilion-soft);
+  background: var(--error-tint);
   color: var(--ink);
   font-size: 14px;
   line-height: 1.5;
@@ -376,7 +374,7 @@
   justify-items: start;
 }
 .site-request-done > svg {
-  color: var(--cyan);
+  color: var(--accent);
 }
 .site-request-done h3 {
   margin: 0;

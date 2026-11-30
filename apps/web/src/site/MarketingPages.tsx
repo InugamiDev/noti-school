@@ -83,9 +83,12 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
   // Access wording follows the registration mode the server reports (see access.ts).
   const access = (invite: Parameters<typeof t>[1], domains: Parameters<typeof t>[1]) => t(props.lang, byRegistration(props, invite, domains));
   return (
+    // The page copy is English for now; parts already translated carry lang={props.lang} themselves,
+    // so assistive technology reads each part in its own language.
     <article
       class={`site-content site-page site-page-${props.route.slice(1)}`}
       data-site-page={props.route.slice(1)}
+      lang="en"
     >
       <div class="site-page-heading">
         <span class="site-label">{intro()[0]}</span>

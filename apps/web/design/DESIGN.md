@@ -78,6 +78,17 @@ Flat. Hairline rules and 1px borders separate things. The only shadow is a soft 
 - Loading: a hairline ring beside announced status text (`ui/Loader.tsx`) and skeletons shaped like the lines and rows that replace them.
 - Language: EN | VI as text in the header, the mobile menu and the footer (`LangSwitch`), group name "Site language". The page and its state are kept; the choice is remembered.
 
+## Patterns
+
+- Structured answer: a status line with its icon and a "Why this answer" disclosure (open by default when support is not high: the worded confidence, how many passages were used, the standing limit), then Short answer, What the sources say (up to three quoted passages, numbered, each with "View in context"), Conditions and limits. Not found is a first class answer with next steps.
+- Citation chips: numbered mono squares, keyboard reachable, named "Open source citation N: document, version, page or section".
+- Split reader: the source column sits beside the answer; a citation opens the reader at its top, on the cited passage. On phones it is a sheet over the answer.
+- Worded confidence: High, Medium or Low in words, with a three bar glyph and the number as support. Never colour alone.
+- Sign in, sign up and invitation: one split frame, the form card left and the welcome with a labelled fictional example citation right; on phones the card comes first and the example is dropped.
+- History: ruled rows grouped Today, This week, Earlier; each row names the question, a snippet, the first cited document and the date.
+- People: one screen in one frame, the invite bar over Invitations, then Members, as dense ruled tables with actions on the right.
+- States: skeletons shaped like what replaces them, empty states (dashed frame) that teach the one action that fills the screen, no-results states that say why and offer to clear.
+
 ## Motion
 
 120 to 180ms fades with a 4px settle (`--dur-xs`, `--dur-sm`, `--dur-md`, mirrored in `ui/motion.ts`). Nothing loops except the loader, pages do not animate on scroll, and there is no pause control because there is no continuous motion. `prefers-reduced-motion` sets `data-motion="off"` on the app shell and removes every animation and transition; the layout is identical without them. The one signature motion: opening a citation brings the source in beside the answer and the cited passage settles with a brief highlight.
