@@ -88,6 +88,12 @@ test('signed-in question gets an answer or an honest unavailable state, never a 
   await signIn(page, accounts.student);
   await page.goto('/#/');
   await page.getByRole('textbox', { name: /^(Your question|Câu hỏi của bạn)$/ }).fill('When does semester 1 of 2026-2027 start?');
+  // AI_MODE=disabled: the composer says so plainly and offers the sources instead of a dead button.
+  const disabled = page.getByText('Answers are not enabled yet', { exact: false });
+  if (await disabled.isVisible()) {
+    await expect(page.getByRole('link', { name: 'Browse sources' })).toBeVisible();
+    return;
+  }
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/answer/);
   // Either a cited answer, an "insufficient evidence" reply, or a visible unavailable state.
