@@ -352,6 +352,7 @@ const strings = {
   navContact: { en: 'Contact', vi: 'Liên hệ' },
   navSources: { en: 'Sources', vi: 'Nguồn' },
   navHistory: { en: 'History', vi: 'Lịch sử' },
+  navWorkspace: { en: 'Workspace', vi: 'Không gian làm việc' },
   navAccount: { en: 'Account', vi: 'Tài khoản' },
   navExplore: { en: 'Explore', vi: 'Khám phá' },
   navProductLabel: { en: 'Product navigation', vi: 'Điều hướng sản phẩm' },

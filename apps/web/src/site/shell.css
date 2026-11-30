@@ -208,7 +208,7 @@
     background: var(--paper);
     animation: fade-in var(--dur-xs) var(--ease-out);
   }
-  .site-mobile > div {
+  .site-mobile > div:not(.lang-switch) {
     display: grid;
   }
   .site-mobile > div > span {
@@ -247,6 +247,29 @@
   .site-header nav a.site-account {
     margin-left: 4px;
     padding: 0 12px;
+  }
+}
+/* Sources and History are app links; outside phone width they stay in the bar. */
+.site-header .site-mobile > .site-mobile-work {
+  display: none;
+}
+@media (max-width: 600px) {
+  .site-header .site-workspace > a.site-work {
+    display: none;
+  }
+  .site-header .site-mobile > .site-mobile-work {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .site-mobile-work > span {
+    grid-column: 1 / -1;
+  }
+  .wordmark > span {
+    display: inline;
   }
 }
 @media (max-width: 360px) {

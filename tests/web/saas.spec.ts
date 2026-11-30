@@ -214,7 +214,10 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
   await expect(page.locator('form').getByRole('button', { name: 'Tạo tài khoản', exact: true })).toBeEnabled();
   // The document language follows the choice, and so does the site chrome around the card.
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('vi');
+  // At phone width Sources sits in the menu, opened by a button named in Vietnamese.
+  if (size.width <= 600) await page.locator('header.site-header').getByRole('button', { name: 'Mở menu điều hướng', exact: true }).click();
   await expect(page.locator('header.site-header').getByRole('link', { name: 'Nguồn', exact: true })).toBeVisible();
+  if (size.width <= 600) await page.keyboard.press('Escape');
   expect(await page.locator('section.auth').innerText()).not.toMatch(/[–—]/);
   expect(await noOverflow(page)).toBe(true);
   expect(await smallTargets(card(page))).toEqual([]);

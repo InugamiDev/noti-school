@@ -863,15 +863,15 @@ export default function App() {
                 <div class="suggestions" hidden={!!answerState()}>
                   <span lang={language()}>{t(language(), 'heroSuggestions')}</span>
                   <For
-                    each={[
-                      'Where can I find the student handbook?',
-                      'How do I find the right course form?',
-                      'Tôi có thể tìm quy chế học vụ ở đâu?',
-                    ]}
+                    each={
+                      language() === 'vi'
+                        ? ['Tôi có thể tìm sổ tay sinh viên ở đâu?', 'Làm sao để tìm đúng biểu mẫu đăng ký môn học?', 'Tôi có thể tìm quy chế học vụ ở đâu?']
+                        : ['Where can I find the student handbook?', 'How do I find the right course form?', 'Where are the academic regulations?']
+                    }
                   >
                     {(question) => (
                       <button
-                        lang={detectLanguage(question) ?? 'en'}
+                        lang={language()}
                         onClick={() => {
                           updateDraft(draft() ? `${draft()}\n${question}` : question);
                           composer.focus();

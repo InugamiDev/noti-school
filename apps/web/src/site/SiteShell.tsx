@@ -183,10 +183,10 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
         </div>
       </nav>
       <nav class="site-workspace" aria-label={label('navMainLabel')}>
-        <a href="#/sources" aria-current={props.route.startsWith('/sources') ? 'page' : undefined}>
+        <a class="site-work" href="#/sources" aria-current={props.route.startsWith('/sources') ? 'page' : undefined}>
           {label('navSources')}
         </a>
-        <a href="#/history" aria-current={props.route.startsWith('/history') ? 'page' : undefined}>
+        <a class="site-work" href="#/history" aria-current={props.route.startsWith('/history') ? 'page' : undefined}>
           {label('navHistory')}
         </a>
         <LangSwitch lang={props.lang} setLang={props.setLang} />
@@ -215,6 +215,16 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
       </nav>
       <Show when={open()}>
         <nav id="site-mobile-navigation" class="site-mobile" aria-label={label('navSiteLabel')}>
+          {/* At phone width Sources and History leave the bar and live here, so the bar keeps room. */}
+          <div class="site-mobile-work">
+            <span>{label('navWorkspace')}</span>
+            <a href="#/sources" onClick={close} aria-current={props.route.startsWith('/sources') ? 'page' : undefined}>
+              {label('navSources')}
+            </a>
+            <a href="#/history" onClick={close} aria-current={props.route.startsWith('/history') ? 'page' : undefined}>
+              {label('navHistory')}
+            </a>
+          </div>
           <div>
             <span>{label('navExplore')}</span>
             <For each={productLinks}>
