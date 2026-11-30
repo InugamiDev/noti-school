@@ -325,6 +325,7 @@ const strings = {
   // Site shell: header, footer and skip link.
   skipToContent: { en: 'Skip to content', vi: 'Chuyển đến nội dung chính' },
   siteLanguage: { en: 'English or Vietnamese', vi: 'Tiếng Anh hoặc tiếng Việt' },
+  heroExample: { en: 'An example answer beside its cited page', vi: 'Một câu trả lời ví dụ bên cạnh trang được trích' },
   heroScope: { en: 'Searching in', vi: 'Tìm trong' },
   navHome: { en: 'noti.school home', vi: 'Trang chủ noti.school' },
   navProduct: { en: 'Product', vi: 'Sản phẩm' },

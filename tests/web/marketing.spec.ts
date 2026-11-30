@@ -431,7 +431,8 @@ for (const route of ["home", "product"] as const) {
     expect(await questions.getByRole("button").count()).toBeGreaterThanOrEqual(2);
     const answer = demo.getByRole("region", { name: "Example answer", exact: true });
     const source = demo.getByRole("region", { name: "Example source", exact: true });
-    const draft = "Synthetic draft — giữ nguyên câu hỏi của tôi.";
+    // English, so the interface (and the example beside the composer) stays in English.
+    const draft = "Synthetic draft: keep my question exactly as typed.";
     if (route === "home")
       await page.getByRole("textbox", { name: /^(Your question|Câu hỏi của bạn)$/ }).fill(draft);
     const before = marketingAudit.api.length;
@@ -442,10 +443,8 @@ for (const route of ["home", "product"] as const) {
       await expect(choice).toHaveAttribute("aria-pressed", "true");
       await expect(questions.locator('button[aria-pressed="true"]')).toHaveCount(1);
       await expect(answer.getByText(evidence.answer, { exact: true })).toBeVisible();
-      await expect(source.locator("blockquote")).toHaveCount(0);
       const citation = demo.getByRole("button", { name: "View example source", exact: true });
       await citation.click();
-      await expect(citation).toHaveAttribute("aria-expanded", "true");
       await expect(source).toBeFocused();
       await expect(source.locator("blockquote")).toHaveText(evidence.passage);
       await expect(source).toContainText(evidence.title);

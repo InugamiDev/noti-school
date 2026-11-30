@@ -1,0 +1,684 @@
+/* Marketing surface in Registrar: ruled bands on paper, set like the sections of a document.
+   Shared by the home page and the public pages. status: done | confidence: high */
+.home-top {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 56px var(--gutter) 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 40px 56px;
+  align-items: start;
+}
+.home-top .hero {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  display: block;
+}
+.home-top .hero h1 {
+  font-size: 46px;
+}
+.hero-example {
+  min-width: 0;
+}
+
+.site-content {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+.site-content h2 {
+  margin: 0 0 12px;
+  font-size: 32px;
+  line-height: 1.2;
+}
+.site-content h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.site-content p {
+  color: var(--ink-soft);
+}
+.site-band {
+  padding: 56px 0;
+  border-top: 1px solid var(--rule);
+}
+.site-label,
+.site-content .section-number {
+  display: block;
+  margin-bottom: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--accent);
+}
+.site-fine {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.site-section-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px 56px;
+  align-items: end;
+  margin-bottom: 32px;
+}
+.site-section-heading h2 {
+  margin: 0;
+}
+.site-section-heading > p {
+  margin: 0;
+  font-size: 17px;
+}
+.site-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.site-inline-link:hover {
+  color: var(--accent-hover);
+}
+.site-inline-link svg {
+  transition: transform var(--dur-sm) var(--ease-out);
+}
+.site-inline-link:hover svg {
+  transform: translateX(3px);
+}
+.site-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+.site-fade {
+  animation: fade-in var(--dur-md) var(--ease-out);
+}
+
+/* The example: an answer with its numbered citation beside the cited page. */
+.site-example {
+  overflow: hidden;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.site-example-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-deep);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.site-example-label > span:first-child {
+  color: var(--accent);
+}
+.site-example-questions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--rule);
+}
+.site-example-questions button {
+  min-height: 48px;
+  padding: 8px 16px;
+  justify-content: flex-start;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.site-example-questions button + button {
+  border-left: 1px solid var(--rule);
+}
+.site-example-questions button:hover {
+  color: var(--ink);
+}
+.site-example-questions button[aria-pressed='true'] {
+  border-bottom-color: var(--accent);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+}
+.site-evidence-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.site-example-answer {
+  padding: 18px 20px 20px;
+}
+.site-example-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.site-example-head .site-label {
+  margin: 0;
+  color: var(--muted);
+}
+.evidence-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--evidence);
+}
+.site-example-answer h3 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1.3;
+}
+.site-example-answer p {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.cite-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: var(--r-chip);
+  background: var(--evidence);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+.site-citation {
+  width: 100%;
+  margin-top: 16px;
+  padding: 9px 12px;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+  font-weight: 500;
+}
+.site-citation:hover {
+  border-color: var(--evidence);
+}
+.site-citation-text {
+  flex: 1;
+  min-width: 0;
+}
+.site-citation-text small {
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.site-citation > svg {
+  color: var(--evidence);
+}
+/* The cited page: paper inside the white card, with the passage marked. */
+.site-example-source {
+  margin: 0 20px 20px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-chip);
+  background: var(--paper);
+}
+.site-example-source:focus {
+  outline: none;
+}
+.site-example-source:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.page-head h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 16px;
+}
+.page-head span,
+.site-source-locator {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.site-content .site-source-locator,
+.site-source-locator {
+  margin: 4px 0 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+}
+.page-lines i {
+  display: block;
+  height: 7px;
+  margin: 11px 0;
+  border-radius: 2px;
+  background: var(--rule);
+}
+.page-passage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.page-passage blockquote {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--evidence);
+  background: var(--evidence-tint);
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.site-example-note,
+.site-content .site-example-note {
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--muted);
+}
+/* On a wide page the answer and its page sit side by side. */
+.site-example-wide .site-evidence-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.site-example-wide .site-example-source {
+  margin: 20px 20px 20px 0;
+}
+
+/* How it works: numbered clauses under an ink rule. */
+.story-steps {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 32px;
+  border-top: 1px solid var(--ink);
+}
+.story-steps li {
+  padding-top: 16px;
+}
+.story-number,
+.site-row-number {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+}
+.story-steps p {
+  margin: 0;
+  font-size: 15px;
+}
+
+/* Collection: an index of document kinds beside what the library holds now. */
+.site-collection-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 32px 56px;
+  align-items: start;
+}
+.site-document-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+.site-document-rows li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 0 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.site-row-number {
+  grid-row: span 2;
+  margin: 3px 0 0;
+}
+.site-document-rows h3,
+.site-document-rows p {
+  margin: 0;
+}
+.site-document-rows p {
+  font-size: 15px;
+}
+.site-collection-live {
+  padding: 16px 20px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.site-collection-live .site-label {
+  color: var(--muted);
+}
+.collection-rows p {
+  font-size: 14px;
+}
+.collection-rows .list-row > span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Audiences: two columns divided by a rule. */
+.site-audiences {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 56px;
+}
+.site-audiences > div + div {
+  padding-left: 56px;
+  border-left: 1px solid var(--rule);
+}
+.site-audiences h2 {
+  font-size: 28px;
+}
+
+/* Approval stages: numbered tabs beside the stage they describe. */
+.site-workflow {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 0 40px;
+  align-items: start;
+}
+.site-process-controls {
+  display: grid;
+  border-top: 1px solid var(--ink);
+}
+.site-process-controls button {
+  min-height: 52px;
+  padding: 8px 12px 8px 0;
+  justify-content: flex-start;
+  gap: 14px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: left;
+}
+.site-process-controls button span {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.site-process-controls button:hover {
+  color: var(--ink);
+}
+.site-process-controls button[aria-pressed='true'] {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding-left: 14px;
+}
+.site-process-controls button[aria-pressed='true'] span {
+  color: var(--accent);
+}
+.site-process-preview {
+  min-height: 228px;
+  padding: 24px 28px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.site-process-preview h3 {
+  margin-bottom: 10px;
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.3;
+}
+.site-content .site-process-detail {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Trust: three clauses. */
+.site-trust-band > h2 {
+  max-width: 720px;
+  margin-bottom: 28px;
+}
+.site-trust-rows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 32px;
+  margin-bottom: 12px;
+}
+.site-trust-rows > div {
+  padding-top: 14px;
+  border-top: 1px solid var(--ink);
+}
+.site-trust-rows p {
+  font-size: 15px;
+}
+
+/* Pilot and FAQ: a heading column beside its content. */
+.site-pilot-band,
+.site-faq-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 16px 56px;
+  align-items: start;
+}
+.site-pilot-band > div:last-child > p {
+  margin-top: 0;
+  font-size: 17px;
+}
+.site-faq {
+  border-top: 1px solid var(--ink);
+}
+.site-faq details {
+  border-bottom: 1px solid var(--rule);
+}
+.site-faq summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 10px 36px 10px 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  border-radius: var(--r-chip);
+}
+.site-faq summary::-webkit-details-marker {
+  display: none;
+}
+.site-faq summary::after {
+  content: '+';
+  position: absolute;
+  right: 8px;
+  font-family: var(--mono);
+  font-size: 18px;
+  color: var(--accent);
+}
+.site-faq details[open] summary::after {
+  content: '\2212';
+}
+.site-faq details p {
+  margin: 0 0 4px;
+  max-width: 62ch;
+  font-size: 15px;
+}
+.site-faq details > a {
+  margin-bottom: 8px;
+}
+
+/* Closing: the next action on an ink rule. */
+.site-closing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px 40px;
+  border-top-color: var(--ink);
+}
+.site-closing h2 {
+  margin: 0;
+}
+
+@media (max-width: 1099px) {
+  .home-top {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 40px;
+  }
+  .home-top .hero-content {
+    max-width: 720px;
+  }
+  .hero-example {
+    max-width: 720px;
+  }
+}
+@media (max-width: 900px) {
+  .site-section-heading,
+  .site-collection-grid,
+  .site-pilot-band,
+  .site-faq-band,
+  .site-workflow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site-example-wide .site-evidence-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site-example-wide .site-example-source {
+    margin: 0 20px 20px;
+  }
+  .story-steps {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 24px;
+  }
+  .site-trust-rows {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .site-process-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-bottom: 16px;
+  }
+  .site-process-controls button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 8px 8px 0;
+    font-size: 14px;
+  }
+  .site-process-controls button[aria-pressed='true'] {
+    box-shadow: inset 0 -3px 0 var(--accent);
+    padding-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .home-top {
+    padding: 28px var(--gutter) 40px;
+    gap: 32px;
+  }
+  .home-top .hero h1 {
+    font-size: 34px;
+  }
+  .site-band {
+    padding: 40px 0;
+  }
+  .site-content h2 {
+    font-size: 26px;
+  }
+  .site-audiences {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .site-audiences > div + div {
+    padding: 32px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .site-audiences h2 {
+    font-size: 24px;
+  }
+  .site-process-preview {
+    padding: 20px;
+  }
+}
+@media (max-width: 560px) {
+  .story-steps {
+    grid-template-columns: 1fr;
+  }
+  .site-example-questions {
+    grid-template-columns: 1fr;
+  }
+  .site-example-questions button + button {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .site-example-answer {
+    padding: 16px;
+  }
+  .site-example-source,
+  .site-example-wide .site-example-source {
+    margin: 0 16px 16px;
+    padding: 14px;
+  }
+  .site-process-controls {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 360px) {
+  .home-top .hero h1 {
+    font-size: 30px;
+  }
+}
+@media (max-height: 700px) {
+  .home-top {
+    padding-top: 20px;
+  }
+  .home-top .hero h1 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .suggestions button:nth-of-type(3) {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  .home-top {
+    padding-top: 36px;
+  }
+  .home-top .hero h1 {
+    font-size: 40px;
+  }
+}

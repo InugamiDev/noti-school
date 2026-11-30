@@ -15,7 +15,7 @@ for (const [width, height] of [[1440, 900], [1920, 1080], [1583, 805], [1366, 76
     await page.goto('/');
     await expect(page.locator('.hero h1')).toBeVisible();
     const measured = await page.evaluate(() => {
-      const hint = document.querySelector('.section-number')!.getBoundingClientRect();
+      const hint = document.querySelector('.site-example-label')!.getBoundingClientRect();
       const prompt = document.querySelector('.composer')!.getBoundingClientRect();
       return { hintBottom: hint.bottom, overflow: document.documentElement.scrollWidth > innerWidth,
         prompt: { left: prompt.left, right: prompt.right, bottom: prompt.bottom } };

@@ -378,6 +378,21 @@ main:focus {
     transform: translateY(4px);
   }
 }
+/* The signature motion: a cited passage settles into place with a brief highlight. */
+@keyframes passage-settle {
+  0% {
+    background: #b5dccd;
+    opacity: 0.6;
+    transform: translateY(4px);
+  }
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.settle {
+  animation: passage-settle 700ms var(--ease-out);
+}
 @keyframes fade-in {
   from {
     opacity: 0;

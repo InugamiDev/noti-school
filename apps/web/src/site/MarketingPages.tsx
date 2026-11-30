@@ -97,7 +97,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
       <Switch>
         <Match when={props.route === '/product'}>
           <Band motion={props.motion} class="site-product-example">
-            <ProductExample />
+            <div class="site-example-wide"><ProductExample lang={props.lang} /></div>
           </Band>
           <Band motion={props.motion} class="site-reading">
             <TextSection title="From question to context">
@@ -141,7 +141,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
                 pages.
               </p>
             </div>
-            <DocumentRows />
+            <DocumentRows lang={props.lang} />
           </Band>
         </Match>
         <Match when={props.route === '/students'}>
@@ -217,7 +217,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
                 reviewable slice of university information.
               </p>
             </div>
-            <Workflow />
+            <Workflow lang={props.lang} />
           </Band>
           <Band motion={props.motion} class="site-reading">
             <TextSection title="Define a pilot worth learning from">
@@ -543,7 +543,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
           </Band>
         </Match>
       </Switch>
-      <Closing motion={props.motion} />
+      <Closing lang={props.lang} />
     </article>
   );
 }

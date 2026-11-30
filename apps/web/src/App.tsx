@@ -47,6 +47,7 @@ import { t, type StringKey } from './ui/i18n';
 import type { Lang } from './ui/format';
 import MarketingPages from './site/MarketingPages';
 import { HomeSections } from './site/Sections';
+import ProductExample from './site/ProductExample';
 import './site/site.css';
 import { pageSuffix } from './Pagination';
 import AnswerView from './AnswerView';
@@ -783,6 +784,7 @@ export default function App() {
       <main id="main" tabIndex={-1}>
         <Show when={route() === '/'}>
           <div class="site-home" data-site-page="home">
+            <div class="home-top">
             <section class="hero">
               <div class="hero-content">
                 <h1 tabIndex={-1} lang={language()}>
@@ -883,9 +885,11 @@ export default function App() {
                 </div>
               </div>
             </section>
-            <Show when={route() === '/'}>
-              <HomeSections motion={siteMotion()} institution={institution()} lang={language()} registration={registration()} methods={methods()} />
-            </Show>
+            <section class="hero-example" aria-label={t(language(), 'heroExample')}>
+              <ProductExample lang={language()} />
+            </section>
+            </div>
+            <HomeSections motion={siteMotion()} institution={institution()} lang={language()} registration={registration()} methods={methods()} />
           </div>
         </Show>
         <Show

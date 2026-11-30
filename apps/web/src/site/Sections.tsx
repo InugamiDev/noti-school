@@ -1,23 +1,122 @@
 import { createSignal, For, Show } from 'solid-js';
-import {
-  ArrowRight,
-  BookOpen,
-  FileText,
-  Languages,
-  Library,
-  ListChecks,
-} from 'lucide-solid';
+import { ArrowRight } from 'lucide-solid';
 import { Band } from './Band';
-import ProductExample from './ProductExample';
+import './home.css';
 import CollectionPreview from '../CollectionPreview';
 import { t, type StringKey } from '../ui/i18n';
 import type { Lang } from '../ui/format';
 import { byRegistration, methodsLine, type Access } from './access';
 
-type Question = { category: string; question: string; answer: string; href: string; action: string; lang?: Lang };
+/** Picks the copy for the page language; marketing copy lives beside its markup, in both languages. */
+export const tr = (lang: Lang, en: string, vi: string) => (lang === 'vi' ? vi : en);
+type Pair = readonly [en: string, vi: string];
+const pick = (lang: Lang, pair: Pair) => pair[lang === 'vi' ? 1 : 0];
 
-// Where answers come from is the one help answer kept in both languages: it is the promise the
-// product makes about evidence, so a Vietnamese reader gets it in Vietnamese.
+type Question = { category: string; question: string; answer: string; href: string; action: string; lang?: Lang };
+type Entry = { category: string; question: Pair; answer: Pair; href: string; action: Pair };
+
+const entries: readonly Entry[] = [
+  {
+    category: 'Answers',
+    question: ['Can I ask in Vietnamese?', 'Tôi hỏi bằng tiếng Việt được không?'],
+    answer: [
+      'Yes. Choose Tiếng Việt in the question composer, or English. You can switch for any question.',
+      'Được. Hãy chọn Tiếng Việt hoặc English trong ô đặt câu hỏi. Bạn có thể đổi ngôn ngữ cho từng câu hỏi.',
+    ],
+    href: '#/',
+    action: ['Go to the question composer', 'Đến ô đặt câu hỏi'],
+  },
+  {
+    category: 'Sources',
+    question: ['Does noti.school have all HCMIU documents?', 'noti.school có đủ mọi tài liệu của HCMIU không?'],
+    answer: [
+      'Not yet. The collection grows as documents are reviewed and published. The source library shows every document available to your account, with its version.',
+      'Chưa. Bộ sưu tập lớn dần khi tài liệu được duyệt và công bố. Thư viện tài liệu liệt kê mọi tài liệu tài khoản của bạn xem được, kèm phiên bản.',
+    ],
+    href: '#/sources',
+    action: ['Check source availability', 'Xem những tài liệu đang có'],
+  },
+  {
+    category: 'Answers',
+    question: ['What if there is no supported answer?', 'Nếu không có câu trả lời đủ căn cứ thì sao?'],
+    answer: [
+      'noti.school tells you so instead of guessing. Try a more specific question, browse the source library, or ask the responsible university office.',
+      'noti.school sẽ nói rõ điều đó thay vì đoán. Hãy thử hỏi cụ thể hơn, xem thư viện tài liệu, hoặc hỏi phòng ban phụ trách của trường.',
+    ],
+    href: '#/sources',
+    action: ['Look for a source', 'Tìm một tài liệu'],
+  },
+  {
+    category: 'Sources',
+    question: ['Can I report an incorrect answer?', 'Tôi có thể báo một câu trả lời sai không?'],
+    answer: [
+      'Use the feedback action on an answer. Identify the claim and the relevant source passage. Avoid including student IDs, personal records or other sensitive information in a report.',
+      'Hãy dùng nút báo lỗi ở câu trả lời. Nêu rõ nội dung sai và đoạn nguồn liên quan. Đừng đưa mã số sinh viên, hồ sơ cá nhân hay thông tin nhạy cảm khác vào báo cáo.',
+    ],
+    href: '#/history',
+    action: ['Find a previous answer', 'Tìm một câu trả lời trước đây'],
+  },
+  {
+    category: 'Pilot',
+    question: ['Is this an official university service?', 'Đây có phải dịch vụ chính thức của trường không?'],
+    answer: [
+      'No. noti.school is an independent service and is not affiliated with any university. For important decisions, confirm with the original document and the responsible office.',
+      'Không. noti.school là dịch vụ độc lập và không trực thuộc trường đại học nào. Với những quyết định quan trọng, hãy đối chiếu với văn bản gốc và phòng ban phụ trách.',
+    ],
+    href: '#/about',
+    action: ['About the project', 'Về dự án'],
+  },
+  {
+    category: 'Accounts',
+    question: ['Why can’t I sign in or reset my password?', 'Vì sao tôi không đăng nhập hoặc đặt lại mật khẩu được?'],
+    answer: [
+      'The account page shows when sign-in or email is temporarily unavailable. Your question draft stays in this tab, so you can come back to it. Contact us if it keeps happening.',
+      'Trang tài khoản cho biết khi việc đăng nhập hoặc gửi email tạm thời chưa dùng được. Bản nháp câu hỏi vẫn nằm trong thẻ này để bạn quay lại. Hãy liên hệ nếu tình trạng này kéo dài.',
+    ],
+    href: '#/contact',
+    action: ['Get access help', 'Nhờ hỗ trợ truy cập'],
+  },
+  {
+    category: 'Answers',
+    question: ['Why did my answer stop or become unavailable?', 'Vì sao câu trả lời bị dừng hoặc không dùng được?'],
+    answer: [
+      'A stopped request may still finish in the background. Ask the same question again and noti.school picks up the same request instead of starting over.',
+      'Một yêu cầu đã dừng vẫn có thể hoàn tất ở phía sau. Hãy hỏi lại đúng câu đó, noti.school sẽ tiếp tục yêu cầu cũ thay vì bắt đầu lại.',
+    ],
+    href: '#/answer',
+    action: ['Return to the answer workspace', 'Quay lại trang trả lời'],
+  },
+  {
+    category: 'Sources',
+    question: ['Why can’t I open a source?', 'Vì sao tôi không mở được một tài liệu?'],
+    answer: [
+      'The document may be restricted to a different institution or account, or a version may no longer be current. Sign in with the right account and check the library. A citation does not grant access to a restricted document.',
+      'Tài liệu có thể chỉ dành cho trường hoặc tài khoản khác, hoặc phiên bản đó không còn hiện hành. Hãy đăng nhập đúng tài khoản và xem trong thư viện. Một trích dẫn không cấp quyền xem tài liệu bị giới hạn.',
+    ],
+    href: '#/sources',
+    action: ['Open the source library', 'Mở thư viện tài liệu'],
+  },
+  {
+    category: 'Pilot',
+    question: ['Can my institution contribute documents?', 'Trường của tôi có thể đóng góp tài liệu không?'],
+    answer: [
+      'Start by discussing scope, ownership and who can approve updates. A proposed document is not shown as an approved source until it has been reviewed and published into the collection.',
+      'Hãy bắt đầu bằng việc trao đổi về phạm vi, đơn vị quản lý và người được duyệt cập nhật. Tài liệu đề xuất chỉ được hiển thị là nguồn đã duyệt sau khi được xem xét và công bố vào bộ sưu tập.',
+    ],
+    href: '#/universities',
+    action: ['Explore institutional participation', 'Tìm hiểu cách trường tham gia'],
+  },
+];
+const read = (lang: Lang, entry: Entry): Question => ({
+  category: entry.category,
+  question: pick(lang, entry.question),
+  answer: pick(lang, entry.answer),
+  href: entry.href,
+  action: pick(lang, entry.action),
+  lang,
+});
+
+// Where answers come from: the promise the product makes about evidence.
 const evidenceQuestion = (lang: Lang): Question => ({
   category: 'Answers',
   question: t(lang, 'faqEvidenceQuestion'),
@@ -37,88 +136,13 @@ const joinQuestion = (lang: Lang, access: Access): Question => ({
   lang,
 });
 
-const englishQuestions: readonly Question[] = [
-  {
-    category: 'Answers',
-    question: 'Can I ask in Vietnamese?',
-    answer:
-      'Yes. Choose Tiếng Việt in the question composer, or English. You can switch for any question.',
-    href: '#/',
-    action: 'Go to the question composer',
-  },
-  {
-    category: 'Sources',
-    question: 'Does noti.school have all HCMIU documents?',
-    answer:
-      'Not yet. The collection grows as documents are reviewed and published. The source library shows every document available to your account, with its version.',
-    href: '#/sources',
-    action: 'Check source availability',
-  },
-  {
-    category: 'Answers',
-    question: 'What if there is no supported answer?',
-    answer:
-      'noti.school tells you so instead of guessing. Try a more specific question, browse the source library, or ask the responsible university office.',
-    href: '#/sources',
-    action: 'Look for a source',
-  },
-  {
-    category: 'Sources',
-    question: 'Can I report an incorrect answer?',
-    answer:
-      'Use the feedback action on an answer. Identify the claim and the relevant source passage. Avoid including student IDs, personal records or other sensitive information in a report.',
-    href: '#/history',
-    action: 'Find a previous answer',
-  },
-  {
-    category: 'Pilot',
-    question: 'Is this an official university service?',
-    answer:
-      'No. noti.school is an independent service and is not affiliated with any university. For important decisions, confirm with the original document and the responsible office.',
-    href: '#/about',
-    action: 'About the project',
-  },
-  {
-    category: 'Accounts',
-    question: 'Why can’t I sign in or reset my password?',
-    answer:
-      'The account page shows when sign-in or email is temporarily unavailable. Your question draft stays in this tab, so you can come back to it. Contact us if it keeps happening.',
-    href: '#/contact',
-    action: 'Get access help',
-  },
-  {
-    category: 'Answers',
-    question: 'Why did my answer stop or become unavailable?',
-    answer:
-      'A stopped request may still finish in the background. Ask the same question again and noti.school picks up the same request instead of starting over.',
-    href: '#/answer',
-    action: 'Return to the answer workspace',
-  },
-  {
-    category: 'Sources',
-    question: 'Why can’t I open a source?',
-    answer:
-      'The document may be restricted to a different institution or account, or a version may no longer be current. Sign in with the right account and check the library. A citation does not grant access to a restricted document.',
-    href: '#/sources',
-    action: 'Open the source library',
-  },
-  {
-    category: 'Pilot',
-    question: 'Can my institution contribute documents?',
-    answer:
-      'Start by discussing scope, ownership and who can approve updates. A proposed document is not shown as an approved source until it has been reviewed and published into the collection.',
-    href: '#/universities',
-    action: 'Explore institutional participation',
-  },
-];
-
 /** Help answers for a reader, with the evidence answer first after the language question. */
 export const questions = (lang: Lang, access: Access): readonly Question[] => [
-  englishQuestions[0]!,
+  read(lang, entries[0]!),
   evidenceQuestion(lang),
-  ...englishQuestions.slice(1, 3),
+  ...entries.slice(1, 3).map((entry) => read(lang, entry)),
   joinQuestion(lang, access),
-  ...englishQuestions.slice(3),
+  ...entries.slice(3).map((entry) => read(lang, entry)),
 ];
 
 export function FAQ(props: { compact?: boolean; lang: Lang; access: Access }) {
@@ -140,48 +164,56 @@ export function FAQ(props: { compact?: boolean; lang: Lang; access: Access }) {
   );
 }
 
-const stages = [
+const stages: readonly { label: Pair; title: Pair; body: Pair; detail: Pair }[] = [
   {
-    label: 'Collect',
-    title: 'Start with documents you can stand behind.',
-    body: 'Identify the handbooks, course information and procedures students actually ask about. Establish who owns each source before proposing an upload or official URL.',
-    detail: 'Source owner · document scope · original location',
+    label: ['Collect', 'Thu thập'],
+    title: ['Start with documents you can stand behind.', 'Bắt đầu từ những tài liệu bạn chịu trách nhiệm được.'],
+    body: [
+      'Identify the handbooks, course information and procedures students actually ask about. Establish who owns each source before proposing an upload or official URL.',
+      'Xác định sổ tay, thông tin môn học và quy trình mà sinh viên thật sự hay hỏi. Làm rõ đơn vị quản lý từng nguồn trước khi đề xuất tải lên hoặc dùng một địa chỉ chính thức.',
+    ],
+    detail: ['Source owner · document scope · original location', 'Đơn vị quản lý · phạm vi tài liệu · nơi lưu bản gốc'],
   },
   {
-    label: 'Review',
-    title: 'Read what the system will read.',
-    body: 'Check extracted passages, page boundaries and version information. Unreadable scans and incomplete material need attention before a source can support an answer.',
-    detail: 'Readable text · version · effective dates',
+    label: ['Review', 'Xem xét'],
+    title: ['Read what the system will read.', 'Đọc đúng những gì hệ thống sẽ đọc.'],
+    body: [
+      'Check extracted passages, page boundaries and version information. Unreadable scans and incomplete material need attention before a source can support an answer.',
+      'Kiểm tra các đoạn đã trích, ranh giới trang và thông tin phiên bản. Bản quét khó đọc và tài liệu thiếu cần được xử lý trước khi một nguồn có thể làm căn cứ cho câu trả lời.',
+    ],
+    detail: ['Readable text · version · effective dates', 'Văn bản đọc được · phiên bản · ngày hiệu lực'],
   },
   {
-    label: 'Publish',
-    title: 'Make an approved version available.',
-    body: 'An authorized administrator approves the source and checks indexing status. A submitted file alone is not a published source, and a new version should not quietly inherit trust.',
-    detail: 'Approval · current version · indexing status',
+    label: ['Publish', 'Công bố'],
+    title: ['Make an approved version available.', 'Đưa phiên bản đã duyệt vào sử dụng.'],
+    body: [
+      'An authorized administrator approves the source and checks indexing status. A submitted file alone is not a published source, and a new version should not quietly inherit trust.',
+      'Quản trị viên có thẩm quyền duyệt nguồn và kiểm tra tình trạng lập chỉ mục. Một tệp vừa gửi lên chưa phải là nguồn đã công bố, và phiên bản mới không mặc nhiên được tin cậy như bản cũ.',
+    ],
+    detail: ['Approval · current version · indexing status', 'Phê duyệt · phiên bản hiện hành · tình trạng lập chỉ mục'],
   },
   {
-    label: 'Improve',
-    title: 'Use questions to find information gaps.',
-    body: 'Review reported answers, outdated sources and ingestion failures. Correct the source or its metadata, then review the update before making it available to students.',
-    detail: 'Student feedback · source correction · renewed review',
+    label: ['Improve', 'Cải thiện'],
+    title: ['Use questions to find information gaps.', 'Dùng câu hỏi để tìm chỗ còn thiếu thông tin.'],
+    body: [
+      'Review reported answers, outdated sources and ingestion failures. Correct the source or its metadata, then review the update before making it available to students.',
+      'Xem lại các câu trả lời bị báo lỗi, nguồn đã cũ và lỗi khi nhập tài liệu. Sửa nguồn hoặc thông tin mô tả, rồi xem xét bản cập nhật trước khi đưa đến sinh viên.',
+    ],
+    detail: ['Student feedback · source correction · renewed review', 'Phản hồi của sinh viên · sửa nguồn · xem xét lại'],
   },
-] as const;
+];
 
-export function Workflow() {
+export function Workflow(props: { lang?: Lang }) {
+  const lang = () => props.lang ?? 'en';
   const [stage, setStage] = createSignal(0);
   return (
-    <div class="site-workflow">
-      <div class="site-process-controls" role="group" aria-label="Document approval stages">
+    <div class="site-workflow" lang={lang()}>
+      <div class="site-process-controls" role="group" aria-label={tr(lang(), 'Document approval stages', 'Các bước duyệt tài liệu')}>
         <For each={stages}>
           {(item, index) => (
-            <button
-              aria-pressed={stage() === index()}
-              aria-controls="workflow-preview"
-              onClick={() => setStage(index())}
-            >
+            <button aria-pressed={stage() === index()} aria-controls="workflow-preview" onClick={() => setStage(index())}>
               <span aria-hidden="true">0{index() + 1}</span>
-              {item.label}
-              <ArrowRight size={18} />
+              {pick(lang(), item.label)}
             </button>
           )}
         </For>
@@ -190,10 +222,10 @@ export function Workflow() {
         <Show when={stages[stage()]} keyed>
           {(item) => (
             <div class="site-fade">
-              <span class="site-label">{item.label}</span>
-              <h3>{item.title}</h3>
-              <p>{item.body}</p>
-              <p class="site-process-detail">{item.detail}</p>
+              <span class="site-label">{pick(lang(), item.label)}</span>
+              <h3>{pick(lang(), item.title)}</h3>
+              <p>{pick(lang(), item.body)}</p>
+              <p class="site-process-detail">{pick(lang(), item.detail)}</p>
             </div>
           )}
         </Show>
@@ -202,41 +234,40 @@ export function Workflow() {
   );
 }
 
-export function DocumentRows() {
-  const rows = [
-    {
-      icon: BookOpen,
-      title: 'Handbooks & regulations',
-      detail: 'Find a rule in context, with its section and version.',
-    },
-    {
-      icon: Library,
-      title: 'Course information',
-      detail: 'Connect a course question to the document that describes it.',
-    },
-    {
-      icon: FileText,
-      title: 'Forms & procedures',
-      detail: 'Locate the relevant form and read the steps around it.',
-    },
-    {
-      icon: ListChecks,
-      title: 'FAQs & guidance',
-      detail: 'Return to the original explanation when an answer needs context.',
-    },
-  ];
+const documentKinds: readonly { title: Pair; detail: Pair }[] = [
+  {
+    title: ['Handbooks & regulations', 'Sổ tay và quy chế'],
+    detail: ['Find a rule in context, with its section and version.', 'Tìm một quy định trong đúng ngữ cảnh, kèm mục và phiên bản.'],
+  },
+  {
+    title: ['Course information', 'Thông tin môn học'],
+    detail: ['Connect a course question to the document that describes it.', 'Nối câu hỏi về môn học với tài liệu mô tả môn đó.'],
+  },
+  {
+    title: ['Forms & procedures', 'Biểu mẫu và quy trình'],
+    detail: ['Locate the relevant form and read the steps around it.', 'Tìm đúng biểu mẫu và đọc các bước liên quan.'],
+  },
+  {
+    title: ['FAQs & guidance', 'Hỏi đáp và hướng dẫn'],
+    detail: ['Return to the original explanation when an answer needs context.', 'Xem lại lời giải thích gốc khi câu trả lời cần thêm ngữ cảnh.'],
+  },
+];
+
+/** The kinds of document a collection holds, as a numbered index. */
+export function DocumentRows(props: { lang?: Lang }) {
+  const lang = () => props.lang ?? 'en';
   return (
-    <div class="site-document-rows">
-      <For each={rows}>
-        {(item) => (
-          <div>
-            <item.icon size={23} />
-            <h3>{item.title}</h3>
-            <p>{item.detail}</p>
-          </div>
+    <ol class="site-document-rows" lang={lang()}>
+      <For each={documentKinds}>
+        {(item, index) => (
+          <li>
+            <span class="site-row-number" aria-hidden="true">0{index() + 1}</span>
+            <h3>{pick(lang(), item.title)}</h3>
+            <p>{pick(lang(), item.detail)}</p>
+          </li>
         )}
       </For>
-    </div>
+    </ol>
   );
 }
 
@@ -274,19 +305,20 @@ export function Steps(props: { lang: Lang }) {
   );
 }
 
-export function Closing(props: { motion: boolean }) {
+export function Closing(props: { motion?: boolean; lang?: Lang }) {
+  const lang = () => props.lang ?? 'en';
   return (
-    <Band motion={props.motion} class="site-closing">
-      <div>
-        <span class="site-label">Your next question</span>
-        <h2>Start with what you need to know.</h2>
+    <Band class="site-closing">
+      <div lang={lang()}>
+        <span class="site-label">{tr(lang(), 'Your next question', 'Câu hỏi tiếp theo của bạn')}</span>
+        <h2>{tr(lang(), 'Start with what you need to know.', 'Bắt đầu từ điều bạn cần biết.')}</h2>
       </div>
-      <div class="site-actions">
+      <div class="site-actions" lang={lang()}>
         <a class="primary" href="#/">
-          Ask a question <ArrowRight size={18} />
+          {tr(lang(), 'Ask a question', 'Đặt câu hỏi')} <ArrowRight size={18} />
         </a>
-        <a href="#/contact">
-          Discuss an institutional pilot <ArrowRight size={17} />
+        <a class="site-inline-link" href="#/contact">
+          {tr(lang(), 'Discuss an institutional pilot', 'Trao đổi về chương trình thử nghiệm cho trường')} <ArrowRight size={17} />
         </a>
       </div>
     </Band>
@@ -294,152 +326,140 @@ export function Closing(props: { motion: boolean }) {
 }
 
 export function HomeSections(props: { motion: boolean; institution: string; lang: Lang } & Access) {
+  const l = (en: string, vi: string) => tr(props.lang, en, vi);
   return (
-    <div class="site-content">
-      <Band motion={props.motion} class="site-example-band">
-        <div class="site-section-heading">
-          <div>
-            <span class="section-number">Answer & evidence</span>
-            <h2>
-              An answer is a beginning.
-              <br />
-              The source takes you further.
-            </h2>
-          </div>
-          <p>Read the passage, check the version and decide what the evidence actually supports.</p>
-        </div>
-        <ProductExample />
-      </Band>
+    <div class="site-content" lang={props.lang}>
       <Steps lang={props.lang} />
-      <Band motion={props.motion}>
+      <Band class="site-collection-band">
         <div class="site-section-heading">
           <div>
-            <span class="site-label">The collection</span>
-            <h2>
-              Less searching.
-              <br />
-              More understanding.
-            </h2>
+            <span class="site-label">{l('The collection', 'Bộ sưu tập')}</span>
+            <h2>{l('Less searching. More understanding.', 'Bớt tìm kiếm. Hiểu rõ hơn.')}</h2>
           </div>
           <p>
-            Built for the documents university life runs on, from handbooks to the forms you
-            need this week.
+            {l(
+              'Built for the documents university life runs on, from handbooks to the forms you need this week.',
+              'Dành cho những tài liệu gắn với đời sống đại học, từ sổ tay đến biểu mẫu bạn cần trong tuần này.',
+            )}
           </p>
         </div>
-        <DocumentRows />
-        <div class="site-collection-note">
-          <a class="site-inline-link" href="#/sources">
-            Explore sources <ArrowRight size={18} />
-          </a>
+        <div class="site-collection-grid">
+          <DocumentRows lang={props.lang} />
+          <div class="site-collection-live">
+            <span class="site-label">{l('In the library now', 'Đang có trong thư viện')}</span>
+            <CollectionPreview institution={props.institution} />
+            <a class="site-inline-link" href="#/sources">
+              {l('Explore sources', 'Xem thư viện tài liệu')} <ArrowRight size={18} />
+            </a>
+          </div>
         </div>
-        <CollectionPreview institution={props.institution} />
       </Band>
-      <Band motion={props.motion} class="site-audiences">
+      <Band class="site-audiences">
         <div>
-          <Languages size={25} />
-          <span class="site-label">For students</span>
-          <h2>
-            Your question.
-            <br />
-            Your next step.
-          </h2>
+          <span class="site-label">{l('For students', 'Dành cho sinh viên')}</span>
+          <h2>{l('Your question. Your next step.', 'Câu hỏi của bạn. Bước tiếp theo của bạn.')}</h2>
           <p>
-            Ask in English or Vietnamese, inspect the passage behind the answer and carry a clearer
-            question to the right office.
+            {l(
+              'Ask in English or Vietnamese, inspect the passage behind the answer and carry a clearer question to the right office.',
+              'Hỏi bằng tiếng Anh hoặc tiếng Việt, xem đoạn văn làm căn cứ cho câu trả lời và mang một câu hỏi rõ hơn đến đúng phòng ban.',
+            )}
           </p>
           <a class="site-inline-link" href="#/students">
-            Explore the student experience <ArrowRight size={18} />
+            {l('Explore the student experience', 'Xem trải nghiệm của sinh viên')} <ArrowRight size={18} />
           </a>
         </div>
         <div>
-          <Library size={25} />
-          <span class="site-label">For universities</span>
-          <h2>
-            Reconnect with
-            <br />
-            your students.
-          </h2>
+          <span class="site-label">{l('For universities', 'Dành cho trường đại học')}</span>
+          <h2>{l('Reconnect with your students.', 'Kết nối lại với sinh viên của bạn.')}</h2>
           <p>
-            Give institutional knowledge a path from reviewed documents to the questions students
-            are asking. Pages from the web stay labelled as web pages.
+            {l(
+              'Give institutional knowledge a path from reviewed documents to the questions students are asking. Pages from the web stay labelled as web pages.',
+              'Mở đường cho tri thức của trường đi từ tài liệu đã duyệt đến những câu hỏi sinh viên đang đặt ra. Trang lấy từ web luôn được ghi nhãn là trang web.',
+            )}
           </p>
           <a class="site-inline-link" href="#/universities">
-            Explore the institutional pilot <ArrowRight size={18} />
+            {l('Explore the institutional pilot', 'Xem chương trình thử nghiệm cho trường')} <ArrowRight size={18} />
           </a>
         </div>
       </Band>
-      <Band motion={props.motion}>
+      <Band>
         <div class="site-section-heading">
           <div>
-            <span class="site-label">A considered collection</span>
-            <h2>
-              Useful answers start
-              <br />
-              before the question.
-            </h2>
+            <span class="site-label">{l('A considered collection', 'Một bộ sưu tập có chọn lọc')}</span>
+            <h2>{l('Useful answers start before the question.', 'Câu trả lời hữu ích bắt đầu từ trước khi có câu hỏi.')}</h2>
           </div>
-          <p>Source ownership and human review stay part of the process. Explore each stage.</p>
+          <p>
+            {l(
+              'Source ownership and human review stay part of the process. Explore each stage.',
+              'Việc xác định đơn vị quản lý nguồn và khâu xem xét của con người luôn nằm trong quy trình. Hãy xem từng bước.',
+            )}
+          </p>
         </div>
-        <Workflow />
+        <Workflow lang={props.lang} />
       </Band>
-      <Band motion={props.motion} class="site-trust-band">
-        <h2>
-          Know what an answer can tell you,
-          <br />
-          and what it cannot.
-        </h2>
+      <Band class="site-trust-band">
+        <h2>{l('Know what an answer can tell you, and what it cannot.', 'Biết câu trả lời nói được gì, và không nói được gì.')}</h2>
         <div class="site-trust-rows">
           <div>
-            <h3>Trace a claim</h3>
-            <p>Open its source passage, document version and page or section locator.</p>
-          </div>
-          <div>
-            <h3>Keep the limits visible</h3>
+            <h3>{l('Trace a claim', 'Lần theo một nhận định')}</h3>
             <p>
-              Missing or conflicting evidence needs a clear limitation. An unavailable service must
-              not become a made-up answer.
+              {l(
+                'Open its source passage, document version and page or section locator.',
+                'Mở đoạn nguồn, phiên bản tài liệu và vị trí trang hoặc mục của nhận định đó.',
+              )}
             </p>
           </div>
           <div>
-            <h3>Stay within your access</h3>
+            <h3>{l('Keep the limits visible', 'Giữ cho giới hạn luôn rõ ràng')}</h3>
             <p>
-              Source visibility follows your institution and account. Feedback gives you a way to
-              flag a questionable claim.
+              {l(
+                'Missing or conflicting evidence needs a clear limitation. An unavailable service must not become a made-up answer.',
+                'Khi căn cứ còn thiếu hoặc mâu thuẫn, giới hạn phải được nêu rõ. Dịch vụ tạm ngừng không được biến thành một câu trả lời bịa.',
+              )}
             </p>
           </div>
-          <a class="site-inline-link" href="#/security">
-            Read about trust and security <ArrowRight size={17} />
-          </a>
+          <div>
+            <h3>{l('Stay within your access', 'Trong đúng phạm vi truy cập của bạn')}</h3>
+            <p>
+              {l(
+                'Source visibility follows your institution and account. Feedback gives you a way to flag a questionable claim.',
+                'Bạn xem được nguồn nào tùy theo trường và tài khoản của bạn. Tính năng phản hồi giúp bạn báo một nhận định đáng ngờ.',
+              )}
+            </p>
+          </div>
         </div>
+        <a class="site-inline-link" href="#/security">
+          {l('Read about trust and security', 'Đọc về độ tin cậy và bảo mật')} <ArrowRight size={17} />
+        </a>
       </Band>
-      <Band motion={props.motion} class="site-pilot-band">
-        <span class="site-label">Current pilot</span>
-        <h2>
-          Small enough to learn.
-          <br />
-          Careful enough to question.
-        </h2>
-        <p lang={props.lang}>{t(props.lang, byRegistration(props, 'accessHomeInvite', 'accessHomeDomains'))}</p>
-        <div class="site-actions">
-          <a class="site-inline-link" href="#/pricing">
-            Pilot access & pricing <ArrowRight size={18} />
-          </a>
-          <a class="site-inline-link" href="#/contact">
-            Get in touch <ArrowRight size={18} />
-          </a>
-        </div>
-      </Band>
-      <Band motion={props.motion} class="site-faq-band">
+      <Band class="site-pilot-band">
         <div>
-          <span class="site-label">Before you ask</span>
-          <h2>A few useful answers.</h2>
+          <span class="site-label">{l('Current pilot', 'Chương trình thử nghiệm hiện tại')}</span>
+          <h2>{l('Small enough to learn. Careful enough to question.', 'Đủ nhỏ để học hỏi. Đủ thận trọng để tự chất vấn.')}</h2>
+        </div>
+        <div>
+          <p>{t(props.lang, byRegistration(props, 'accessHomeInvite', 'accessHomeDomains'))}</p>
+          <div class="site-actions">
+            <a class="site-inline-link" href="#/pricing">
+              {l('Pilot access & pricing', 'Tham gia thử nghiệm và chi phí')} <ArrowRight size={18} />
+            </a>
+            <a class="site-inline-link" href="#/contact">
+              {l('Get in touch', 'Liên hệ')} <ArrowRight size={18} />
+            </a>
+          </div>
+        </div>
+      </Band>
+      <Band class="site-faq-band">
+        <div>
+          <span class="site-label">{l('Before you ask', 'Trước khi hỏi')}</span>
+          <h2>{l('A few useful answers.', 'Vài câu trả lời hữu ích.')}</h2>
           <a class="site-inline-link" href="#/help">
-            Visit Help <ArrowRight size={17} />
+            {l('Visit Help', 'Đến trang Trợ giúp')} <ArrowRight size={17} />
           </a>
         </div>
         <FAQ compact lang={props.lang} access={props} />
       </Band>
-      <Closing motion={props.motion} />
+      <Closing lang={props.lang} />
     </div>
   );
 }
