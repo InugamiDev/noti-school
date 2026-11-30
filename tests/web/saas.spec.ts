@@ -413,7 +413,7 @@ test('the chosen language sets the document language, localises the site chrome 
   await expect(header.getByRole('navigation', { name: 'Điều hướng sản phẩm' }).getByRole('link')).toHaveText(['Sản phẩm', 'Sinh viên', 'Trường đại học', 'Chi phí']);
   await expect(header.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link')).toHaveText(['Nguồn', 'Lịch sử', 'Đăng nhập']);
   await expect(page.getByRole('link', { name: 'Chuyển đến nội dung chính' })).toHaveCount(1);
-  await expect(page.locator('.promise')).toHaveText(/Câu hỏi về trường của bạn,\s*được trả lời kèm nguồn\./);
+  await expect(page.locator('.hero h1')).toHaveText(/Câu hỏi về trường của bạn,\s*được trả lời kèm nguồn\./);
   await expect(page.locator('.suggestions > span')).toHaveText('Bắt đầu bằng một câu hỏi');
   const footer = page.locator('footer.site-footer');
   await expect(footer).toContainText('Không trực thuộc trường đại học nào.');
@@ -491,14 +491,14 @@ test('"Answers are not enabled yet" is explained in the chosen language', async 
   await expect(state.getByRole('link', { name: 'Xem thư viện tài liệu' })).toBeVisible();
 });
 
-test('the composer shows a solid 2px cyan focus ring with at least 3:1 contrast', async ({ page }) => {
+test('the composer shows a solid 2px focus ring with at least 3:1 contrast', async ({ page }) => {
   await fixture(page, guest);
   await page.goto('/');
   const composer = page.locator('form.composer');
   await page.getByRole('textbox', { name: 'Your question' }).focus();
   const ring = await composer.evaluate((element) => {
     const style = getComputedStyle(element), root = getComputedStyle(document.documentElement);
-    return { style: style.outlineStyle, width: style.outlineWidth, colour: style.outlineColor, cyan: root.getPropertyValue('--cyan').trim(), page: root.getPropertyValue('--bg').trim() };
+    return { style: style.outlineStyle, width: style.outlineWidth, colour: style.outlineColor, cyan: root.getPropertyValue('--focus').trim(), page: root.getPropertyValue('--paper').trim() };
   });
   expect([ring.style, ring.width]).toEqual(['solid', '2px']);
   const channels = (value: string) => (value.startsWith('#') ? [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16)) : value.match(/\d+/g)!.slice(0, 3).map(Number));

@@ -1,8 +1,0 @@
-{
-  "source": "Rendered from apps/web/src/scene.ts (reduced-motion frame, 1680x1000 viewport) in headless Chromium / ANGLE SwiftShader",
-  "source_sha256": "16f9a2dd586eab9906d9481713c090b6ecbf20b0eb39fa589291634ae877411b",
-  "output_sha256": "bd2e814f69a2251060063d63d9eae5fc4abc19486e9701c06136474c6ef4625d",
-  "bytes": 18166,
-  "operation": "sharp 0.35.4, width 1680 without enlargement, WebP quality 78 effort 6",
-  "use": "Illustrative fallback only; not institutional evidence"
-}

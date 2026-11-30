@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import { ArrowUpRight, ChevronDown, Menu, X } from 'lucide-solid';
 import { fill, t, type StringKey } from '../ui/i18n';
 import type { Lang } from '../ui/format';
+import './shell.css';
 
 export const sitePages = {
   '/': [
@@ -76,8 +77,23 @@ const resourceLinks: readonly NavLink[] = [
 ];
 const linkText = (lang: Lang, label: NavLink[0]) => (label === 'GitHub' ? label : t(lang, label));
 
+/** EN | VI as text (no flags). The same page and state are kept; the choice is remembered by the app. */
+export function LangSwitch(props: { lang: Lang; setLang: (lang: Lang) => void }) {
+  return (
+    <div class="lang-switch" role="group" aria-label={t(props.lang, 'siteLanguage')}>
+      <For each={[['en', 'EN', 'English'], ['vi', 'VI', 'Tiếng Việt']] as const}>
+        {([code, short, name]) => (
+          <button type="button" lang={code} aria-label={name} title={name} aria-pressed={props.lang === code} onClick={() => props.setLang(code)}>
+            {short}
+          </button>
+        )}
+      </For>
+    </div>
+  );
+}
+
 // intent: preserve direct workspace entry while expanding product navigation; status: implemented.
-export function SiteHeader(props: { route: string; signedIn: boolean; app?: boolean; lang: Lang }) {
+export function SiteHeader(props: { route: string; signedIn: boolean; app?: boolean; lang: Lang; setLang: (lang: Lang) => void }) {
   const label = (key: StringKey) => t(props.lang, key);
   const [open, setOpen] = createSignal(false);
   const [resources, setResources] = createSignal(false);
@@ -132,6 +148,7 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
           <path d="M17 49V21M17 33q0-12 11-12t11 12v16" />
           <circle cx="51" cy="44.5" r="5.5" />
         </svg>
+        <span aria-hidden="true">noti.school</span>
       </a>
       <nav class="site-desktop" aria-label={label('navProductLabel')}>
         <For each={productLinks}>
@@ -172,7 +189,8 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
         <a href="#/history" aria-current={props.route.startsWith('/history') ? 'page' : undefined}>
           {label('navHistory')}
         </a>
-        {/* A signed-out visitor on the account page is already at sign-in, so the pill would point at itself. */}
+        <LangSwitch lang={props.lang} setLang={props.setLang} />
+        {/* A signed-out visitor on the account page is already at sign-in, so the entry would point at itself. */}
         <Show when={props.signedIn || !props.route.startsWith('/auth')}>
           <a
             class="site-account"
@@ -225,6 +243,7 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
               )}
             </For>
           </div>
+          <LangSwitch lang={props.lang} setLang={props.setLang} />
         </nav>
       </Show>
     </header>
@@ -261,7 +280,7 @@ const footerGroups: readonly { title: StringKey; links: readonly NavLink[] }[] =
 
 // Owner decision 2026-11-24: no footer motion or style switches. The hero's own pause control and
 // the system reduced-motion setting still stop site motion.
-export function SiteFooter(props: { slim?: boolean; lang: Lang }) {
+export function SiteFooter(props: { slim?: boolean; lang: Lang; setLang: (lang: Lang) => void }) {
   const label = (key: StringKey) => t(props.lang, key);
   return (
     <footer class="site-footer" lang={props.lang} classList={{ 'site-footer-slim': !!props.slim }}>
@@ -315,6 +334,7 @@ export function SiteFooter(props: { slim?: boolean; lang: Lang }) {
           <a href="#/universities">{label('footerRequestSpace')}</a>
           <a href="#/contact">{label('footerEnquiries')}</a>
         </Show>
+        <LangSwitch lang={props.lang} setLang={props.setLang} />
       </div>
     </footer>
   );

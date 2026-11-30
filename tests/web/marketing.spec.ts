@@ -35,7 +35,7 @@ const responsibilities: Record<MarketingRoute, RegExp> = {
 };
 
 const expectedHeadings: Record<MarketingRoute, string> = {
-  home: "noti.school",
+  home: "Your university questions, answered with sources.",
   product: "Find the answer. Keep the evidence.",
   students: "University life has enough open tabs.",
   universities: "Reconnect with your students.",
@@ -487,81 +487,14 @@ test("reduced motion keeps all new reveals and example transitions visible and s
   await assertStillVisible(demo);
 });
 
-test("one pause preference stops new marketing reveals and transitions across routes", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await visit(page, "home");
-  await page.getByRole("button", { name: "Pause animation", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Resume animation", exact: true })).toBeVisible();
-  await page.getByRole("contentinfo").locator('a[href="#/product"]').click();
-  await expect(page.locator('[data-site-page="product"]')).toBeVisible();
-  const bands = page.locator("main .site-band");
-  expect(await bands.count()).toBeGreaterThan(0);
-  for (const band of await bands.all()) {
-    await band.scrollIntoViewIfNeeded();
-    await assertStillVisible(band);
-  }
-  const demo = page.getByTestId("product-example");
-  await demo.getByRole("button", { name: exampleEvidence[1].question, exact: true }).click();
-  await demo.getByRole("button", { name: "View example source", exact: true }).click();
-  await assertStillVisible(demo);
-  await page.getByRole("contentinfo").locator('a[href="#/"]').click();
-  await expect(page.getByRole("button", { name: "Resume animation", exact: true })).toBeVisible();
-});
-
-for (const preference of ["reduced", "paused"] as const) {
-  test(`mobile menu transition is still when ${preference}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({
-      reducedMotion: preference === "reduced" ? "reduce" : "no-preference",
-    });
-    if (preference === "paused") {
-      // The hero's pause control is the only manual switch; its choice carries to other routes.
-      await visit(page, "home");
-      await page.getByRole("button", { name: "Pause animation", exact: true }).click();
-    }
-    await visit(page, "product");
-    await page.getByRole("button", { name: "Open navigation", exact: true }).click();
-    await assertStillVisible(
-      page.getByRole("navigation", { name: "Site navigation", exact: true }),
-    );
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Open navigation", exact: true })).toBeFocused();
-  });
-}
-
-test("changing reduced-motion preference cancels an actual in-flight section reveal", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await visit(page, "product");
-  const bands = page.locator("main .site-band");
-  expect(await bands.count()).toBeGreaterThan(0);
-  // Observe the real WAAPI animation while an unrevealed section enters the viewport.
-  const band = bands.last();
-  await band.evaluate((element) => element.scrollIntoView({ behavior: "instant" }));
-  await expect
-    .poll(
-      () =>
-        band.evaluate((element) =>
-          element.getAnimations().some((animation) => animation.playState === "running"),
-        ),
-      { intervals: [10, 20, 40], timeout: 1500 },
-    )
-    .toBe(true);
+test("mobile menu transition is still under reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect
-    .poll(
-      () =>
-        band.evaluate(
-          (element) =>
-            element.getAnimations().filter((animation) => animation.playState === "running").length,
-        ),
-      { timeout: 500 },
-    )
-    .toBe(0);
-  await assertStillVisible(band);
+  await visit(page, "product");
+  await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+  await assertStillVisible(page.getByRole("navigation", { name: "Site navigation", exact: true }));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Open navigation", exact: true })).toBeFocused();
 });
 
 test("supporting content remains readable when reveal observers are unavailable", async ({

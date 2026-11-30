@@ -1,3 +1,43 @@
+/* Interim workspace frame (moved here from style.css); replaced by the Registrar answer view. */
+.workspace {
+  max-width: 1440px;
+  min-height: 75vh;
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: 'thread sources' 'followup sources';
+  gap: 0 8px;
+  padding: 0 24px 24px;
+}
+.answer-column { grid-area: thread; padding: 40px 6% 8px; }
+.followup { grid-area: followup; padding: 0 6% 70px; }
+.followup h2 { margin-top: 36px; font-size: 20px; }
+.workspace aside {
+  grid-area: sources; align-self: start; position: sticky; top: 24px; max-height: calc(100vh - 48px);
+  overflow: auto; overscroll-behavior: contain; margin-top: 32px; padding: 28px 24px;
+  border: 1px solid var(--rule); border-radius: var(--r-card); background: var(--surface);
+}
+.workspace aside h2 { font-size: 20px; }
+.claim { font-family: var(--serif); font-size: 18px; white-space: pre-wrap; }
+.answer-status, .status { font-size: 13px; color: var(--muted); }
+.citation-buttons { display: inline-flex; gap: 6px; margin-left: 8px; }
+.citation-buttons button {
+  min-height: 28px; min-width: 28px; padding: 2px 8px; font-family: var(--mono); font-size: 12px;
+  color: var(--evidence); background: var(--evidence-tint); border-color: transparent; border-radius: var(--r-chip); position: relative;
+}
+.citation-buttons button::after, button.confidence-toggle::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+button.confidence-toggle { position: relative; }
+.source-citation { width: 100%; text-align: left; justify-content: flex-start; padding: 14px 16px; margin-bottom: 10px; align-items: flex-start; font-weight: 400; }
+.reader { padding-top: 20px; overflow-wrap: anywhere; }
+.reader blockquote { margin: 16px 0; padding: 14px 18px; border-left: 3px solid var(--evidence); background: var(--evidence-tint); font-family: var(--serif); line-height: 1.7; white-space: pre-wrap; }
+.reader summary { cursor: pointer; min-height: 44px; }
+@media (max-width: 700px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: 'thread' 'sources' 'followup'; padding: 0 12px 16px; }
+  .workspace aside { position: static; max-height: none; overflow: visible; margin-top: 0; padding: 20px 16px; }
+  .answer-column { padding: 24px 8px 20px; }
+  .followup { padding: 8px 8px 30px; }
+}
 /* Conversation thread: question bubbles, answers, numbered sources. */
 .thread-title {
   display: -webkit-box;

@@ -10,8 +10,7 @@ import {
 import { Band } from './Band';
 import ProductExample from './ProductExample';
 import CollectionPreview from '../CollectionPreview';
-import { Kinetic, Marquee, Story } from './Flash';
-import { t } from '../ui/i18n';
+import { t, type StringKey } from '../ui/i18n';
 import type { Lang } from '../ui/format';
 import { byRegistration, methodsLine, type Access } from './access';
 
@@ -230,7 +229,7 @@ export function DocumentRows() {
     <div class="site-document-rows">
       <For each={rows}>
         {(item) => (
-          <div class="fx-card">
+          <div>
             <item.icon size={23} />
             <h3>{item.title}</h3>
             <p>{item.detail}</p>
@@ -238,6 +237,40 @@ export function DocumentRows() {
         )}
       </For>
     </div>
+  );
+}
+
+// Where answers come from: reviewed documents first, then the web, with every part labelled. It
+// follows the chosen language, like the labels around an answer.
+const steps = [
+  { title: 'storyAskTitle', body: 'storyAskBody' },
+  { title: 'storyEvidenceTitle', body: 'storyEvidenceBody' },
+  { title: 'storyCitedTitle', body: 'storyCitedBody' },
+  { title: 'storyGapsTitle', body: 'storyGapsBody' },
+] as const satisfies readonly { title: StringKey; body: StringKey }[];
+
+/** How it works, as a numbered list set like the clauses of a document. */
+export function Steps(props: { lang: Lang }) {
+  return (
+    <section class="site-band site-story" aria-labelledby="story-heading">
+      <div class="story-copy" lang={props.lang}>
+        <span class="site-label">{t(props.lang, 'storyLabel')}</span>
+        <h2 id="story-heading">{t(props.lang, 'storyHeading')}</h2>
+        <ol class="story-steps">
+          <For each={steps}>
+            {(step, i) => (
+              <li>
+                <span class="story-number" aria-hidden="true">0{i() + 1}</span>
+                <div>
+                  <h3>{t(props.lang, step.title)}</h3>
+                  <p>{t(props.lang, step.body)}</p>
+                </div>
+              </li>
+            )}
+          </For>
+        </ol>
+      </div>
+    </section>
   );
 }
 
@@ -249,7 +282,7 @@ export function Closing(props: { motion: boolean }) {
         <h2>Start with what you need to know.</h2>
       </div>
       <div class="site-actions">
-        <a class="primary fx-magnet" href="#/">
+        <a class="primary" href="#/">
           Ask a question <ArrowRight size={18} />
         </a>
         <a href="#/contact">
@@ -277,8 +310,7 @@ export function HomeSections(props: { motion: boolean; institution: string; lang
         </div>
         <ProductExample />
       </Band>
-      <Story motion={props.motion} lang={props.lang} />
-      <Marquee />
+      <Steps lang={props.lang} />
       <Band motion={props.motion}>
         <div class="site-section-heading">
           <div>
@@ -350,7 +382,6 @@ export function HomeSections(props: { motion: boolean; institution: string; lang
         </div>
         <Workflow />
       </Band>
-      <Kinetic motion={props.motion} />
       <Band motion={props.motion} class="site-trust-band">
         <h2>
           Know what an answer can tell you,
@@ -358,18 +389,18 @@ export function HomeSections(props: { motion: boolean; institution: string; lang
           and what it cannot.
         </h2>
         <div class="site-trust-rows">
-          <div class="fx-card">
+          <div>
             <h3>Trace a claim</h3>
             <p>Open its source passage, document version and page or section locator.</p>
           </div>
-          <div class="fx-card">
+          <div>
             <h3>Keep the limits visible</h3>
             <p>
               Missing or conflicting evidence needs a clear limitation. An unavailable service must
               not become a made-up answer.
             </p>
           </div>
-          <div class="fx-card">
+          <div>
             <h3>Stay within your access</h3>
             <p>
               Source visibility follows your institution and account. Feedback gives you a way to

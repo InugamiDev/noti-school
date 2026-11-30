@@ -10,14 +10,7 @@ import {
   untrack,
 } from 'solid-js';
 import { createRemoteResource as createResource, accessScope, setAccessScope } from './resource';
-import {
-  ArrowUp,
-  ArrowRight,
-  Pause,
-  Play,
-  School,
-  X,
-} from 'lucide-solid';
+import { ArrowUp, ArrowRight, School, X } from 'lucide-solid';
 import {
   AskRequest,
   QUESTION_MAX_CHARACTERS,
@@ -45,17 +38,13 @@ import {
   isDefinitiveOutcome,
   isAuthError,
 } from './api';
-import Archive from './Archive';
 import Sources from './Sources';
 import Auth from './Auth';
 import Admin from './Admin';
 import Operator from './Operator';
 import { isSiteRoute, sitePages, SiteHeader, SiteFooter } from './site/SiteShell';
-import { ScrollFx, Words, heroIntro } from './site/Flash';
 import { t, type StringKey } from './ui/i18n';
 import type { Lang } from './ui/format';
-import { style, scrollTimeline } from './ui/style-flag';
-import './ui/glass.css';
 import MarketingPages from './site/MarketingPages';
 import { HomeSections } from './site/Sections';
 import './site/site.css';
@@ -130,8 +119,6 @@ export default function App() {
     void refreshCapabilities();
     void refreshMe();
     cancel(false);
-    clearTimeout(transitionTimer);
-    setTransitioning(false);
     if (route() === '/') {
       setAnswer(undefined);
       setTurns([]);
@@ -282,9 +269,6 @@ export default function App() {
   };
   // Set when the visitor picks a language by hand; reset after each question is sent.
   let languageChosen = false;
-  const [paused, setPaused] = createSignal(readPreference('motion-paused') === 'true'),
-    [zoom, setZoom] = createSignal(0),
-    [transitioning, setTransitioning] = createSignal(false);
   const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const [reduced, setReduced] = createSignal(motionQuery.matches);
   const motionChange = () => setReduced(motionQuery.matches);
@@ -294,29 +278,10 @@ export default function App() {
   // (owner feedback 2026-11-24: the sign-in screen must keep the full navigation).
   const appRoute = () => !isSiteRoute(route());
   const siteChrome = () => !appRoute() || route().startsWith('/auth');
-  // intent: tab switches must not restart site motion (owner feedback 2026-11-24: lag on every refocus).
-  // Hidden tabs are already throttled by the browser and the hero scene pauses on document.hidden itself;
-  // tying data-motion to visibility stripped every animation on blur and replayed them all on focus.
+  // intent: Registrar has no continuous motion (no scene, no loops beyond a loader), so there is no
+  // pause control. Entrances are short fades; the system reduced-motion setting turns them off.
   // status: done | confidence: high
-  const siteMotion = () => !paused() && !reduced();
-  // Glass header: CSS scroll-driven animation frosts it where supported; elsewhere a top sentinel
-  // and an IntersectionObserver set data-scrolled. No scroll handler either way.
-  const [scrolled, setScrolled] = createSignal(false);
-  let sentinel: HTMLDivElement | undefined;
-  let sentinelObserver: IntersectionObserver | undefined;
-  createEffect(() => {
-    sentinelObserver?.disconnect();
-    sentinelObserver = undefined;
-    setScrolled(false);
-    if (style() !== 'glass' || scrollTimeline || !sentinel || typeof IntersectionObserver === 'undefined') return;
-    sentinelObserver = new IntersectionObserver(([entry]) => setScrolled(!entry?.isIntersecting), { threshold: 0 });
-    sentinelObserver.observe(sentinel);
-  });
-  onCleanup(() => sentinelObserver?.disconnect());
-  createEffect(() => writePreference('motion-paused', String(paused())));
-  createEffect(() => {
-    if (paused() || reduced()) setTransitioning(false);
-  });
+  const siteMotion = () => !reduced();
   createEffect(() => {
     const current = route();
     const marketing = isSiteRoute(current) ? sitePages[current] : undefined;
@@ -333,7 +298,7 @@ export default function App() {
               : isAnswer()
               ? 'Your answer'
               : 'Page not found';
-    document.title = `${marketing?.[0] || appTitle} — noti.school`;
+    document.title = `${marketing?.[0] || appTitle} · noti.school`;
     document
       .querySelector('meta[name="description"]')
       ?.setAttribute(
@@ -357,9 +322,8 @@ export default function App() {
   createEffect(() => {
     if (!route().startsWith('/admin')) return;
     const title = selected()?.kind === 'personal' ? t(language(), 'mySpace') : 'Collection administration';
-    document.title = `${title} — noti.school`;
+    document.title = `${title} · noti.school`;
   });
-  let transitionTimer: ReturnType<typeof setTimeout> | undefined;
   const [busy, setBusy] = createSignal(false),
     [error, setErrorText] = createSignal(''),
     [authError, setAuthError] = createSignal(false),
@@ -559,10 +523,7 @@ export default function App() {
         );
     }
   }
-  onCleanup(() => {
-    cancel(false);
-    clearTimeout(transitionTimer);
-  });
+  onCleanup(() => cancel(false));
   // Choosing "My space" before it exists creates it, then selects it. Nothing is created signed out.
   const newSpace = 'personal:new';
   // A sign-in prompt or failure belongs to the session it was shown in.
@@ -654,8 +615,6 @@ export default function App() {
       signal: active.signal,
       headers: { 'Idempotency-Key': key },
     });
-    setTransitioning(!matchMedia('(prefers-reduced-motion: reduce)').matches && !paused());
-    setZoom((v) => v + 1);
     // Leaving home adds a history entry, so Back returns to the question box.
     if (!isAnswer()) {
       window.history.pushState(null, '', '#/answer');
@@ -663,8 +622,6 @@ export default function App() {
       setQuery('');
       setOrigin('home');
     }
-    clearTimeout(transitionTimer);
-    transitionTimer = setTimeout(() => setTransitioning(false), 600);
     queueMicrotask(() => {
       if (!followUp) {
         document.getElementById('answer-heading')?.focus();
@@ -797,7 +754,6 @@ export default function App() {
     <div
       class="app-shell"
       data-motion={siteMotion() ? 'on' : 'off'}
-      data-scrolled={scrolled() ? 'true' : 'false'}
       onClick={(event) => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
@@ -823,36 +779,23 @@ export default function App() {
       >
         {t(language(), 'skipToContent')}
       </a>
-      <ScrollFx motion={siteMotion() && !appRoute()} home={route() === '/'} />
-      <Show when={style() === 'glass'}>
-        {/* Refraction source for the hero composer's backdrop (Chromium only, see style-flag.ts). */}
-        <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
-          <filter id="glass-refract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-            <feTurbulence type="fractalNoise" baseFrequency="0.011 0.019" numOctaves="2" seed="7" result="noise" />
-            <feDisplacementMap in="SourceGraphic" in2="noise" scale="12" xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-        </svg>
-      </Show>
-      <SiteHeader route={route()} signedIn={!!me()} app={!siteChrome()} lang={language()} />
+      <SiteHeader route={route()} signedIn={!!me()} app={!siteChrome()} lang={language()} setLang={chooseLanguage} />
       <main id="main" tabIndex={-1}>
-        <div class="scroll-sentinel" ref={sentinel} aria-hidden="true" />
-        <Show when={route() === '/' || transitioning()}>
+        <Show when={route() === '/'}>
           <div class="site-home" data-site-page="home">
-            <section
-              ref={(node) => heroIntro(node)}
-              class="hero"
-              classList={{ leaving: route() !== '/' }}
-              aria-hidden={route() !== '/'}
-              inert={route() !== '/'}
-            >
-              <Archive paused={paused()} zoom={zoom()} />
+            <section class="hero">
               <div class="hero-content">
-                <div class="institution">
+                <h1 tabIndex={-1} lang={language()}>
+                  {t(language(), 'heroPromise1')} <em>{t(language(), 'heroPromise2')}</em>
+                </h1>
+                {form()}
+                <div class="scope" lang={language()}>
+                  <span id="scope-label">{t(language(), 'heroScope')}</span>
                   <Show
                     when={!(institutions.error && !institutions.loading)}
                     fallback={
                       <button type="button" class="institution-retry" onClick={() => void reloadInstitutions()}>
-                        <School size={17} aria-hidden="true" /> {t(language(), 'institutionRetry')}
+                        <School size={16} aria-hidden="true" /> {t(language(), 'institutionRetry')}
                       </button>
                     }
                   >
@@ -860,7 +803,7 @@ export default function App() {
                       id="institution"
                       label={t(language(), 'institution')}
                       hideLabel
-                      icon={<School size={17} aria-hidden="true" />}
+                      icon={<School size={16} aria-hidden="true" />}
                       value={institution()}
                       placeholder={t(language(), institutions.loading ? 'institutionsLoading' : 'institutionChoose')}
                       onChange={(value) => {
@@ -869,7 +812,7 @@ export default function App() {
                         cancel(false);
                         setInstitution(value);
                         setAnswer(undefined);
-      setTurns([]);
+                        setTurns([]);
                       }}
                       options={[
                         ...schools().map((item: Institution) => ({
@@ -889,21 +832,31 @@ export default function App() {
                       ]}
                     />
                   </Show>
-                </div>
-                <h1 tabIndex={-1} aria-label="noti.school">
-                  <For each={[...'noti.school']}>
-                    {(c, i) => (
-                      <span class="ch" classList={{ dot: c === '.' }} style={{ '--i': i() }}>
-                        {c}
-                      </span>
+                  <Show when={selected()?.coverage === 'synthetic_demo'}>
+                    <p class="coverage demo">{t(language(), 'heroDemo')}</p>
+                  </Show>
+                  <Show when={selected()?.kind === 'personal'}>
+                    <p class="coverage space-note">{t(language(), 'mySpaceAbout')}</p>
+                  </Show>
+                  <Show when={spaceNote()} keyed>
+                    {(note) => (
+                      <p class="coverage space-note" role={note.kind === 'error' ? 'alert' : 'status'}>
+                        {note.kind === 'error'
+                          ? note.text
+                          : t(language(), note.kind === 'opening' ? 'mySpaceOpening' : 'mySpaceSignIn')}
+                        <Show when={note.kind === 'signin'}>
+                          {' '}
+                          <a class="text-link" href="#/auth">{t(language(), 'signIn')}</a>
+                        </Show>
+                      </p>
                     )}
-                  </For>
-                </h1>
-                <p class="promise" lang={language()}>
-                  <Words text={t(language(), 'heroPromise1')} />
-                  <br class="mobile-break" /> <Words class="shine" text={t(language(), 'heroPromise2')} />
-                </p>
-                <Show when={route() === '/'}>{form()}</Show>
+                  </Show>
+                </div>
+                <Show when={error()}>
+                  <p role="alert" class="error">
+                    {error()}
+                  </p>
+                </Show>
                 {answerNotice('suggestions')}
                 <div class="suggestions" hidden={!!answerState()}>
                   <span lang={language()}>{t(language(), 'heroSuggestions')}</span>
@@ -916,58 +869,19 @@ export default function App() {
                   >
                     {(question) => (
                       <button
+                        lang={detectLanguage(question) ?? 'en'}
                         onClick={() => {
                           updateDraft(draft() ? `${draft()}\n${question}` : question);
                           composer.focus();
                         }}
                       >
                         {question}
-                        <ArrowRight size={15} />
+                        <ArrowRight size={16} aria-hidden="true" />
                       </button>
                     )}
                   </For>
                 </div>
-                <Show when={selected()?.coverage === 'synthetic_demo'}>
-                  <p class="coverage" lang={language()}>{t(language(), 'heroDemo')}</p>
-                </Show>
-                <Show when={selected()?.kind === 'personal'}>
-                  <p class="coverage space-note" lang={language()}>{t(language(), 'mySpaceAbout')}</p>
-                </Show>
-                <Show when={spaceNote()} keyed>
-                  {(note) => (
-                    <p class="coverage space-note" role={note.kind === 'error' ? 'alert' : 'status'} lang={language()}>
-                      {note.kind === 'error'
-                        ? note.text
-                        : t(language(), note.kind === 'opening' ? 'mySpaceOpening' : 'mySpaceSignIn')}
-                      <Show when={note.kind === 'signin'}>
-                        {' '}
-                        <a href="#/auth">{t(language(), 'signIn')}</a>
-                      </Show>
-                    </p>
-                  )}
-                </Show>
-                <Show when={error()}>
-                  <p role="alert" class="error">
-                    {error()}
-                  </p>
-                </Show>
               </div>
-              <button
-                class="motion-control"
-                title={t(language(), paused() ? 'motionResume' : 'motionPause')}
-                aria-label={t(language(), paused() ? 'motionResume' : 'motionPause')}
-                aria-pressed={paused()}
-                disabled={reduced()}
-                aria-describedby={reduced() ? 'system-motion' : undefined}
-                onClick={() => setPaused((v) => !v)}
-              >
-                {paused() ? <Play size={16} /> : <Pause size={16} />}
-              </button>
-              <Show when={reduced()}>
-                <span id="system-motion" class="sr-only">
-                  {t(language(), 'motionSystem')}
-                </span>
-              </Show>
             </section>
             <Show when={route() === '/'}>
               <HomeSections motion={siteMotion()} institution={institution()} lang={language()} registration={registration()} methods={methods()} />
@@ -1170,7 +1084,7 @@ export default function App() {
           </div>
         </Show>
       </main>
-      <SiteFooter slim={!siteChrome()} lang={language()} />
+      <SiteFooter slim={!siteChrome()} lang={language()} setLang={chooseLanguage} />
     </div>
   );
 }

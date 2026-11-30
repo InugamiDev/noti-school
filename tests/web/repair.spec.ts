@@ -165,8 +165,9 @@ test('R3-05 Unicode scalar limits, meaningful control rejection, truthful system
   await fixture(page); let calls = 0;
   await page.route('**/api/v1/answers', async route => { calls++; await route.fulfill({ json: answer('UNICODE ACCEPTED') }); });
   await page.goto('/');
-  const pause = page.getByRole('button', { name: 'Pause animation' });
-  await expect(pause).toBeDisabled(); await expect(pause).toHaveAccessibleDescription(/system.*reduced-motion/);
+  // Registrar has no continuous motion and no pause control; the system preference turns entrances off.
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-motion', 'off');
+  await expect(page.getByRole('button', { name: /animation/i })).toHaveCount(0);
   await ask(page, 'a'.repeat(4001)); await expect(page.getByRole('alert')).toContainText('Unicode'); expect(calls).toBe(0);
   await ask(page, 'bad\u0001control'); await expect(page.getByRole('alert')).toContainText('control characters'); expect(calls).toBe(0);
   await ask(page, '😀'.repeat(4000)); await expect(page.getByText('UNICODE ACCEPTED')).toBeVisible(); expect(calls).toBe(1);

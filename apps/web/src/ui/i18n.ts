@@ -324,6 +324,8 @@ const strings = {
   authOperator: { en: 'Operator console', vi: 'Bảng điều hành nền tảng' },
   // Site shell: header, footer and skip link.
   skipToContent: { en: 'Skip to content', vi: 'Chuyển đến nội dung chính' },
+  siteLanguage: { en: 'English or Vietnamese', vi: 'Tiếng Anh hoặc tiếng Việt' },
+  heroScope: { en: 'Searching in', vi: 'Tìm trong' },
   navHome: { en: 'noti.school home', vi: 'Trang chủ noti.school' },
   navProduct: { en: 'Product', vi: 'Sản phẩm' },
   navStudents: { en: 'Students', vi: 'Sinh viên' },

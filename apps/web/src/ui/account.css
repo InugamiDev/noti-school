@@ -1,3 +1,270 @@
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+  gap: clamp(32px, 6vw, 88px);
+  align-items: center;
+  max-width: 1060px;
+  margin: auto;
+}
+/* The signed-in card is long: its column stays pinned beside it instead of centring. */
+.auth.account-view {
+  align-items: start;
+}
+.auth-intro {
+  max-width: 400px;
+}
+.account-view .auth-intro {
+  position: sticky;
+  top: 120px;
+  padding-top: 24px;
+}
+.auth-intro h1 {
+  font-size: 44px;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  margin: 14px 0 12px;
+}
+.auth-intro > .muted {
+  margin: 0;
+  font-size: 17px;
+}
+/* The pill sits on the heading's left edge, directly above it. */
+.auth-badge {
+  display: inline-flex;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.auth-points {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.auth-points li {
+  position: relative;
+  padding-left: 26px;
+}
+.auth-points li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.45em;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #a9c5a4;
+  box-shadow: inset -1px -2px 2px rgb(80 110 76 / 0.3);
+}
+.auth-card {
+  padding: 28px;
+  border-radius: 32px;
+  background: var(--raised);
+  border: 1px solid rgb(255 255 255 / 0.85);
+  box-shadow: var(--clay);
+}
+.auth-card > .notice {
+  margin: 0 0 18px;
+}
+.auth-account {
+  display: grid;
+  gap: 14px;
+  padding: 0 0 22px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.auth-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.auth-account > button {
+  justify-self: start;
+}
+.auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  text-decoration: none;
+}
+.auth-google {
+  display: grid;
+  gap: 10px;
+}
+.google {
+  width: 100%;
+  min-height: 50px;
+  gap: 12px;
+  font-weight: 620;
+}
+.auth-fine {
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+}
+.auth-invite {
+  font-size: 13px;
+  color: var(--muted);
+}
+.auth-invite summary {
+  cursor: pointer;
+  text-align: center;
+  padding: 4px 0;
+}
+.auth-invite[open] summary {
+  margin-bottom: 10px;
+}
+.auth-invite label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 560;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 22px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line-strong);
+  opacity: 0.6;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 12px 0 0;
+}
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.auth-heading {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+.auth-heading h2 {
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  margin: 0 0 6px;
+}
+.auth-heading .muted {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.auth-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: #f9e3d8;
+  color: var(--action-deep);
+  box-shadow: var(--clay-sm);
+}
+.auth-password {
+  display: grid;
+  gap: 6px;
+}
+.auth-forgot {
+  justify-self: end;
+  font-size: 13px;
+}
+.auth-submit {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 4px;
+}
+.auth-switch {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.auth-switch p {
+  margin: 6px 0;
+}
+.auth-more {
+  font-size: 13px;
+}
+.auth-message:empty {
+  display: none;
+}
+.auth-message {
+  margin: 18px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--clay-well);
+  font-size: 14px;
+}
+@media (max-width: 860px) {
+  .auth {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    max-width: 480px;
+  }
+  /* Sign-in: the card first. The column has nothing focusable, so the tab order is unchanged. */
+  .auth:not(.account-view) .auth-stage {
+    order: -1;
+  }
+  .auth-intro {
+    max-width: none;
+  }
+  .account-view .auth-intro {
+    position: static;
+    padding-top: 0;
+  }
+  .auth-intro h1 {
+    font-size: 30px;
+  }
+  .auth-intro > .muted {
+    font-size: 16px;
+  }
+  .account-view .auth-points {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  /* 16px gutters on phones, and the card starts close under the header. */
+  .page.auth-page {
+    padding: 20px 16px 56px;
+  }
+}
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 18px 18px 22px;
+    border-radius: 26px;
+  }
+}
 /* Account page (signed-in Auth view). Loaded before style.css/ui.css, so selectors are scoped under .auth to win. */
 /* Sections after the identity block each draw their own top rule, so an empty panel between them
    never leaves two rules with nothing in between. */

@@ -385,20 +385,19 @@ for (const lang of ['en', 'vi'] as const) test(`390px (${lang}): the card comes 
   }
 });
 
-for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) test(`the glass card keeps AA contrast for its text at ${size.width}px`, async ({ page }) => {
+for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) test(`the sign-in card keeps AA contrast for its text at ${size.width}px`, async ({ page }) => {
   await fixture(page, { user: null, available: ['identity', 'password'] });
   await page.setViewportSize(size);
   await page.goto(invitationLink);
   await expect(page.locator('form h2')).toBeVisible();
   await expect(page.locator('#splash')).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.dataset.style)).toBe('glass');
   // Empty the card and measure what its text is drawn on, pastel light and blur included. The
   // inset stays inside the rounded corners and reaches out to where the card's padding begins.
   await page.addStyleTag({ content: '.auth-card > * { visibility: hidden !important; }' });
   const surface = await darkest(page, card(page), 18);
   const colours = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement);
-    return ['--ink', '--ink-soft', '--muted', '--cyan'].map((name) => root.getPropertyValue(name).trim());
+    return ['--ink', '--ink-soft', '--muted', '--accent'].map((name) => root.getPropertyValue(name).trim());
   });
   for (const colour of colours) {
     expect(colour).toMatch(/^#[0-9a-f]{6}$/i);
