@@ -1,3 +1,6 @@
+/* Registrar: one split frame for every step. The form is on the left; on wide screens the welcome
+   and a labelled example answer sit on the right. The signed-in account keeps its column on the left.
+   status: done | confidence: medium */
 .auth {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
@@ -5,6 +8,77 @@
   align-items: center;
   max-width: 1060px;
   margin: auto;
+}
+.auth:not(.account-view) {
+  grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+  grid-template-areas: 'card intro' 'card example';
+  grid-template-rows: auto 1fr;
+  gap: 32px clamp(32px, 6vw, 88px);
+  align-items: start;
+}
+.auth:not(.account-view) .auth-stage {
+  grid-area: card;
+}
+.auth:not(.account-view) .auth-intro {
+  grid-area: intro;
+  max-width: 460px;
+  padding-top: 8px;
+}
+.auth-example {
+  grid-area: example;
+  max-width: 460px;
+}
+.example-citation {
+  margin: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  overflow: hidden;
+}
+.example-citation-body {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px 14px;
+}
+.example-citation-q {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.example-citation-a {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.example-citation-a .cite-number {
+  vertical-align: 1px;
+}
+.example-citation blockquote {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--evidence);
+  background: var(--evidence-tint);
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.example-citation figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.example-citation > .site-fine {
+  margin: 0;
+  padding: 8px 18px 12px;
+  border-top: 1px solid var(--rule);
 }
 /* The signed-in card is long: its column stays pinned beside it instead of centring. */
 .auth.account-view {
@@ -19,9 +93,9 @@
   padding-top: 24px;
 }
 .auth-intro h1 {
-  font-size: 44px;
-  line-height: 1.06;
-  letter-spacing: -0.03em;
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
   margin: 14px 0 12px;
 }
 .auth-intro > .muted {
@@ -31,13 +105,13 @@
 /* The pill sits on the heading's left edge, directly above it. */
 .auth-badge {
   display: inline-flex;
-  padding: 6px 12px;
-  border-radius: var(--r-pill);
-  background: var(--cyan-soft);
-  color: var(--cyan);
+  padding: 2px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
+  color: var(--accent);
+  font-family: var(--mono);
   font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
+  font-weight: 500;
 }
 .auth-points {
   margin: 22px 0 0;
@@ -57,19 +131,17 @@
   content: '';
   position: absolute;
   left: 0;
-  top: 0.45em;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #a9c5a4;
-  box-shadow: inset -1px -2px 2px rgb(80 110 76 / 0.3);
+  top: 0.5em;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--evidence);
 }
 .auth-card {
   padding: 28px;
-  border-radius: 32px;
-  background: var(--raised);
-  border: 1px solid rgb(255 255 255 / 0.85);
-  box-shadow: var(--clay);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
 }
 .auth-card > .notice {
   margin: 0 0 18px;
@@ -185,10 +257,10 @@
   width: 42px;
   height: 42px;
   flex-shrink: 0;
-  border-radius: 14px;
-  background: #f9e3d8;
-  color: var(--action-deep);
-  box-shadow: var(--clay-sm);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-ctl);
+  background: var(--paper);
+  color: var(--accent);
 }
 .auth-password {
   display: grid;
@@ -227,10 +299,16 @@
   font-size: 14px;
 }
 @media (max-width: 860px) {
-  .auth {
+  .auth,
+  .auth:not(.account-view) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'card' 'intro';
+    grid-template-rows: auto;
     gap: 28px;
     max-width: 480px;
+  }
+  .auth-example {
+    display: none;
   }
   /* Sign-in: the card first. The column has nothing focusable, so the tab order is unchanged. */
   .auth:not(.account-view) .auth-stage {
@@ -262,7 +340,6 @@
 @media (max-width: 480px) {
   .auth-card {
     padding: 18px 18px 22px;
-    border-radius: 26px;
   }
 }
 /* Account page (signed-in Auth view). Loaded before style.css/ui.css, so selectors are scoped under .auth to win. */
@@ -351,7 +428,7 @@
 .auth .account-role {
   flex: none;
   padding: 3px 10px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-chip);
   background: var(--sage-soft);
   color: var(--ink-soft);
   font-size: 12px;
@@ -371,20 +448,20 @@
   gap: 8px;
   min-height: 44px;
   padding: 10px 18px;
-  border-radius: var(--r-pill);
-  background: var(--cyan-soft);
-  color: var(--cyan);
-  border: 1px solid rgb(255 255 255 / 0.65);
-  box-shadow: var(--clay-sm);
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  box-shadow: none;
   font-weight: 600;
   transition:
     background 0.18s,
     box-shadow 0.18s;
 }
 .auth a.account-pill:hover {
-  background: #e6f2ef;
-  color: var(--cyan);
-  box-shadow: var(--clay-lift);
+  background: var(--paper-deep);
+  color: var(--ink);
+  box-shadow: none;
 }
 .auth a.account-pill:active {
   box-shadow: var(--clay-press);
@@ -464,28 +541,29 @@
 }
 .auth .auth-lang {
   display: inline-flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  box-shadow: var(--clay-well);
+  gap: 2px;
 }
 .auth .auth-lang button {
   min-height: 44px;
-  padding: 6px 14px;
+  padding: 6px 10px;
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-  color: var(--ink-soft);
+  color: var(--muted);
   font-size: 13px;
+  font-weight: 500;
 }
 .auth .auth-lang button:hover {
-  background: rgb(255 255 255 / 0.6);
+  color: var(--ink);
+  background: var(--paper-deep);
 }
 .auth .auth-lang button[aria-pressed='true'] {
-  background: var(--raised);
-  color: var(--cyan);
-  box-shadow: var(--clay-sm);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
 }
 
 /* Password box with its show/hide switch inside the well. */
@@ -515,9 +593,9 @@
 }
 .auth .auth-reveal:hover,
 .auth .auth-reveal[aria-pressed='true'] {
-  background: rgb(255 255 255 / 0.65);
+  background: var(--paper-deep);
   box-shadow: none;
-  color: var(--cyan);
+  color: var(--ink);
 }
 .auth .auth-field {
   display: grid;
@@ -555,9 +633,10 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 12px 6px 9px;
-  border-radius: var(--r-pill);
-  background: var(--sage-soft);
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--evidence);
+  border-radius: var(--r-chip);
+  background: var(--evidence-tint);
   color: var(--ink);
   font-size: 13px;
   font-weight: 620;
@@ -735,12 +814,8 @@
 .auth .auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
   margin-bottom: 18px;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  box-shadow: var(--clay-well);
+  border-bottom: 1px solid var(--rule-strong);
 }
 .auth .auth-tabs [role='tab'] {
   min-height: 44px;
@@ -752,13 +827,18 @@
   font-size: 15px;
   font-weight: 600;
 }
+.auth .auth-tabs [role='tab'] {
+  border-radius: 0;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+}
 .auth .auth-tabs [role='tab']:hover {
-  background: rgb(255 255 255 / 0.6);
+  color: var(--ink);
+  background: var(--paper-deep);
 }
 .auth .auth-tabs [role='tab'][aria-selected='true'] {
-  background: var(--raised);
-  color: var(--cyan);
-  box-shadow: var(--clay-sm);
+  color: var(--ink);
+  border-bottom-color: var(--accent);
 }
 /* "You're invited to ... as ...": the one statement the invitee came for, in full ink. */
 .auth .auth-invited {
@@ -913,7 +993,7 @@
   gap: 6px;
   min-height: 44px;
   padding: 0 12px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-chip);
   color: var(--cyan);
   font-size: 13px;
   font-weight: 650;

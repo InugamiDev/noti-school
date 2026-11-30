@@ -163,3 +163,36 @@ export default function ProductExample(props: { lang?: Lang }) {
     </div>
   );
 }
+
+/** A still, compact copy of the first example: question, answer with its citation, and the cited
+ *  passage under its locator. Decorative company for the sign-in form; nothing in it is focusable. */
+export function ExampleCitation(props: { lang?: Lang }) {
+  const lang = () => props.lang ?? 'en';
+  const text = () => copy[lang()];
+  const example = () => examples[lang()][0]!;
+  return (
+    <figure class="example-citation" lang={lang()}>
+      <div class="site-example-label">
+        <span>{text().example}</span>
+        <span>{text().school}</span>
+      </div>
+      <div class="example-citation-body">
+        <p class="example-citation-q">{example().question}</p>
+        <p class="example-citation-a">
+          {example().answer} <span class="cite-number" aria-hidden="true">1</span>
+        </p>
+        <blockquote>
+          <span class="cite-number" aria-hidden="true">1</span>
+          {example().passage}
+        </blockquote>
+        <figcaption>
+          <span>{example().title}</span>
+          <span class="locator">
+            {example().version} · {example().locator}
+          </span>
+        </figcaption>
+      </div>
+      <p class="site-fine">{text().note}</p>
+    </figure>
+  );
+}
