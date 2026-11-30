@@ -406,7 +406,10 @@ mod tests {
             .map(|index| serde_json::json!({"object":"embedding","index":index,"embedding":vector}))
             .collect();
         let body = serde_json::to_vec(&serde_json::json!({"object":"list","data":data,"model":"text-embedding-3-small","usage":{"prompt_tokens":8000,"total_tokens":8000}})).unwrap();
-        assert!(body.len() > 512 * 1024, "the old cap is the failure being fixed");
+        assert!(
+            body.len() > 512 * 1024,
+            "the old cap is the failure being fixed"
+        );
         assert!(body.len() < EMBEDDING_BATCH_RESPONSE_BYTES);
     }
     #[tokio::test]
