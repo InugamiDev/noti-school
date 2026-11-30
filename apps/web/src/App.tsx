@@ -952,7 +952,7 @@ export default function App() {
                 <Show
                   when={documentRoute()}
                   keyed
-                  fallback={<Sources institution={institution()} source={route().split('/')[2] || ''} />}
+                  fallback={<Sources institution={institution()} source={route().split('/')[2] || ''} lang={language()} />}
                 >
                   {(doc) => (
                     <DocumentView institution={institution()} source={doc.source} version={doc.version} query={query()} />

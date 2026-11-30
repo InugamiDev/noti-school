@@ -4,29 +4,31 @@ import type { Schemas } from '@noti/contracts';
 import { SkeletonList } from './ui/Loader';
 import { createRemoteResource, accessScope } from './resource';
 import { get, endpoint } from './api';
-import { formatDate } from './ui/format';
+import { formatDate, type Lang } from './ui/format';
 import { BookOpen, ChevronRight } from 'lucide-solid';
 import './ui/sources.css';
 
 export type SourceItem = z.infer<typeof Schemas.Source>;
 export type VersionItem = z.infer<typeof Schemas.Version>;
 
-export const formatLabel = (kind: SourceItem['kind']) =>
-  kind === 'pdf' ? 'PDF' : kind === 'url' ? 'Web page' : 'Text';
+export const formatLabel = (kind: SourceItem['kind'], lang: Lang = 'en') =>
+  kind === 'pdf' ? 'PDF' : kind === 'url' ? (lang === 'vi' ? 'Trang web' : 'Web page') : lang === 'vi' ? 'Văn bản' : 'Text';
 
 const isPast = (value: string | null) => !!value && Date.parse(value) < Date.now();
 const isFuture = (value: string | null) => !!value && Date.parse(value) > Date.now();
 
 /** Plain-language validity of a version, or '' when the version carries no dates. */
-export function effectText(v: VersionItem) {
-  if (isPast(v.effective_until)) return `Ended ${formatDate(v.effective_until!)}`;
-  if (isFuture(v.effective_from)) return `In effect from ${formatDate(v.effective_from!)}`;
-  if (v.effective_from) return `In effect since ${formatDate(v.effective_from)}`;
+export function effectText(v: VersionItem, lang: Lang = 'en') {
+  const vi = lang === 'vi';
+  if (isPast(v.effective_until)) return `${vi ? 'Hết hiệu lực ngày' : 'Ended'} ${formatDate(v.effective_until!, lang)}`;
+  if (isFuture(v.effective_from)) return `${vi ? 'Có hiệu lực từ' : 'In effect from'} ${formatDate(v.effective_from!, lang)}`;
+  if (v.effective_from) return `${vi ? 'Có hiệu lực từ' : 'In effect since'} ${formatDate(v.effective_from, lang)}`;
   return '';
 }
 
 /** One row of the collection: title, current edition, validity and format. */
-export function SourceRow(props: { source: SourceItem; index?: number }) {
+export function SourceRow(props: { source: SourceItem; index?: number; lang?: Lang }) {
+  const vi = () => props.lang === 'vi';
   // One request per visible row, bounded by the page size the list was fetched with.
   const [current] = createRemoteResource(
     () =>
@@ -55,25 +57,25 @@ export function SourceRow(props: { source: SourceItem; index?: number }) {
         <small class="source-row-meta">
           <Show
             when={props.source.current_version_id}
-            fallback={<span>No current edition published yet</span>}
+            fallback={<span>{vi() ? 'Chưa có ấn bản hiện hành' : 'No current edition published yet'}</span>}
           >
             <Show
               when={current()}
               fallback={
                 <Show when={current.loading}>
-                  <span class="source-row-pending">Checking edition…</span>
+                  <span class="source-row-pending">{vi() ? 'Đang kiểm tra ấn bản…' : 'Checking edition…'}</span>
                 </Show>
               }
             >
               {(v) => (
                 <>
                   <span>{v().label}</span>
-                  <Show when={effectText(v())}>{(text) => <span>{text()}</span>}</Show>
+                  <Show when={effectText(v(), props.lang)}>{(text) => <span>{text()}</span>}</Show>
                 </>
               )}
             </Show>
           </Show>
-          <span class="format-tag">{formatLabel(props.source.kind)}</span>
+          <span class="format-tag">{formatLabel(props.source.kind, props.lang)}</span>
         </small>
       </span>
       <ChevronRight size={18} aria-hidden="true" />

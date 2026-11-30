@@ -396,6 +396,9 @@ const strings = {
   answersUnavailable: { en: 'Answers are unavailable.', vi: 'Tính năng trả lời chưa dùng được.' },
   // History.
   historyTitle: { en: 'Your conversations', vi: 'Cuộc trò chuyện của bạn' },
+  historyToday: { en: 'Today', vi: 'Hôm nay' },
+  historyThisWeek: { en: 'This week', vi: 'Tuần này' },
+  historyEarlier: { en: 'Earlier', vi: 'Trước đó' },
   historyIntro: { en: 'Questions you have asked, newest first.', vi: 'Các câu hỏi bạn đã đặt, mới nhất ở trên.' },
   historyLoading: { en: 'Loading saved conversations…', vi: 'Đang tải các cuộc trò chuyện đã lưu…' },
   historyEmpty: { en: 'No conversations yet.', vi: 'Chưa có cuộc trò chuyện nào.' },
