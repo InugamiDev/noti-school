@@ -1,96 +1,396 @@
-/* Interim workspace frame (moved here from style.css); replaced by the Registrar answer view. */
+/* Answer view. A structured answer, not a chat bubble: the question, a worded tag, the short answer
+   with numbered citations, what the sources say, conditions, then sources. The source column sits
+   beside the answer and the reader opens there on the cited passage.
+   status: done | confidence: high */
 .workspace {
-  max-width: 1440px;
-  min-height: 75vh;
-  margin: auto;
+  width: 100%;
+  max-width: var(--measure);
+  min-height: 70vh;
+  margin: 0 auto;
+  padding: 0 var(--gutter) 32px;
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
   grid-template-rows: auto 1fr;
   grid-template-areas: 'thread sources' 'followup sources';
-  gap: 0 8px;
-  padding: 0 24px 24px;
+  gap: 0 56px;
+  transition: grid-template-columns var(--dur-md) var(--ease-out);
 }
-.answer-column { grid-area: thread; padding: 40px 6% 8px; }
-.followup { grid-area: followup; padding: 0 6% 70px; }
-.followup h2 { margin-top: 36px; font-size: 20px; }
-.workspace aside {
-  grid-area: sources; align-self: start; position: sticky; top: 24px; max-height: calc(100vh - 48px);
-  overflow: auto; overscroll-behavior: contain; margin-top: 32px; padding: 28px 24px;
-  border: 1px solid var(--rule); border-radius: var(--r-card); background: var(--surface);
+.workspace.reader-open {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 480px);
 }
-.workspace aside h2 { font-size: 20px; }
-.claim { font-family: var(--serif); font-size: 18px; white-space: pre-wrap; }
-.answer-status, .status { font-size: 13px; color: var(--muted); }
-.citation-buttons { display: inline-flex; gap: 6px; margin-left: 8px; }
-.citation-buttons button {
-  min-height: 28px; min-width: 28px; padding: 2px 8px; font-family: var(--mono); font-size: 12px;
-  color: var(--evidence); background: var(--evidence-tint); border-color: transparent; border-radius: var(--r-chip); position: relative;
+.answer-column {
+  grid-area: thread;
+  min-width: 0;
+  max-width: 720px;
+  padding: 24px 0 8px;
+  animation: settle var(--dur-md) var(--ease-out) backwards;
 }
-.citation-buttons button::after, button.confidence-toggle::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
-button.confidence-toggle { position: relative; }
-.source-citation { width: 100%; text-align: left; justify-content: flex-start; padding: 14px 16px; margin-bottom: 10px; align-items: flex-start; font-weight: 400; }
-.reader { padding-top: 20px; overflow-wrap: anywhere; }
-.reader blockquote { margin: 16px 0; padding: 14px 18px; border-left: 3px solid var(--evidence); background: var(--evidence-tint); font-family: var(--serif); line-height: 1.7; white-space: pre-wrap; }
-.reader summary { cursor: pointer; min-height: 44px; }
-@media (max-width: 700px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: 'thread' 'sources' 'followup'; padding: 0 12px 16px; }
-  .workspace aside { position: static; max-height: none; overflow: visible; margin-top: 0; padding: 20px 16px; }
-  .answer-column { padding: 24px 8px 20px; }
-  .followup { padding: 8px 8px 30px; }
+.followup {
+  grid-area: followup;
+  min-width: 0;
+  max-width: 720px;
+  padding: 0 0 56px;
 }
-/* Conversation thread: question bubbles, answers, numbered sources. */
+.followup h2 {
+  margin: 32px 0 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
 .thread-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 34px;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  margin: 8px 0 8px;
+  font-size: 32px;
+  line-height: 1.25;
+  white-space: pre-wrap;
+}
+.thread-meta {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
 }
 .thread {
   display: grid;
-  gap: 28px;
+  gap: 40px;
   margin-top: 24px;
 }
 .turn {
   display: grid;
-  gap: 14px;
+  gap: 12px;
+  min-width: 0;
 }
 .turn + .turn {
-  padding-top: 28px;
-  border-top: 1px solid var(--line);
+  padding-top: 32px;
+  border-top: 1px solid var(--ink);
 }
-.turn-question {
-  justify-self: end;
-  max-width: min(560px, 88%);
-  padding: 12px 18px;
-  border-radius: 22px 22px 6px 22px;
-  background: #f9e3d8;
-  color: var(--ink);
-  box-shadow: var(--clay-sm);
-}
-.turn-question p {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-/* Follow-ups scroll the new question to the top with breathing room; focus is programmatic only. */
 .turn-question {
   scroll-margin-top: 24px;
 }
 .turn-question:focus {
   outline: none;
 }
+.turn-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.turn-question p {
+  margin: 4px 0 0;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The first question is already the page title. */
+.thread-head[data-titled] ~ .thread > .turn:first-child > .turn-question,
+.thread > .turn:first-child > .turn-question.is-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.turn-answer {
+  min-width: 0;
+}
+
+/* The worded tag and its disclosure. */
+.answer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding: 4px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.answer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.answer-status[data-status='answered'] {
+  color: var(--evidence);
+}
+.answer-status[data-status='qualified'] {
+  color: var(--caution);
+}
+.why-answer {
+  display: contents;
+}
+.why-toggle {
+  margin-left: auto;
+  padding: 0 4px;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.why-toggle:hover {
+  color: var(--ink);
+  background: transparent;
+}
+.why-chevron {
+  transition: transform var(--dur-sm) var(--ease-out);
+}
+.why-toggle[aria-expanded='true'] .why-chevron {
+  transform: rotate(180deg);
+}
+.why-panel {
+  flex-basis: 100%;
+  padding: 10px 0 8px;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+  color: var(--ink-soft);
+  animation: fade-in var(--dur-sm) var(--ease-out);
+}
+.why-panel[hidden] {
+  display: none;
+}
+.why-panel p {
+  margin: 0 0 6px;
+  line-height: 1.55;
+}
+.answer-confidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+/* Parts of the answer. */
+.answer-part {
+  margin: 22px 0 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.claim {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+.answer-note {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--rule-strong);
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--ink-soft);
+}
+/* Citation chips: numbered, keyboard reachable, named with document, version and locator. */
+.citation-buttons {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+.citation-buttons button,
+.citation-chip {
+  position: relative;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--evidence);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  color: var(--evidence);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+.citation-buttons button::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 32px);
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+.citation-buttons button:hover,
+.citation-buttons button[data-hot='true'] {
+  background: var(--evidence-tint);
+  border-color: var(--evidence);
+}
+.citation-buttons button[aria-pressed='true'] {
+  background: var(--evidence);
+  border-color: var(--evidence);
+  color: #fff;
+}
+/* Quote cards: the passage itself, before any paraphrase is trusted. */
+.quote-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0 0 14px;
+}
+.quote-card > .cite-number,
+.source-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: var(--r-chip);
+  background: var(--evidence);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+.quote-card > .cite-number {
+  margin-top: 10px;
+}
+.quote-card blockquote {
+  margin: 0;
+  /* The clamp clips at the padding box, so the vertical inset is a border in the same tint. */
+  padding: 0 14px 0 17px;
+  border: solid var(--evidence-tint);
+  border-width: 8px 0;
+  box-shadow: inset 3px 0 0 var(--evidence);
+  background: var(--evidence-tint);
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.quote-card[data-origin='web'] blockquote {
+  border-color: var(--paper-deep);
+  box-shadow: inset 3px 0 0 var(--field);
+  background: var(--paper-deep);
+}
+.quote-card[data-origin='web'] > .cite-number {
+  background: var(--ink-soft);
+}
+.quote-card figcaption {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  font-size: 14px;
+}
+.quote-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-width: 0;
+}
+.quote-title {
+  font-weight: 500;
+}
+.locator {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.quote-more {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.report-button {
+  margin-top: 20px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+.report-button:hover {
+  color: var(--ink);
+  background: transparent;
+}
+.feedback-form {
+  max-width: 480px;
+  padding: 16px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.feedback-form [role='status'] {
+  margin: 0;
+  font-size: 14px;
+}
+.feedback-form [role='status']:empty {
+  display: none;
+}
+
+/* Not found is a first class answer: said first, with where to go next. */
+.abstain {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.abstain > svg {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.abstain p {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.55;
+}
+.abstain .abstain-next {
+  margin-top: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.abstain ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 15px;
+  line-height: 1.7;
+}
 .thread-empty {
   display: grid;
-  gap: 14px;
-  margin: 12px 0 8px;
-  padding: 22px 24px;
-  border-radius: var(--r-md);
+  gap: 12px;
+  margin: 16px 0 8px;
+  padding: 20px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-card);
   background: var(--surface);
-  box-shadow: var(--clay-well);
-  color: var(--ink-soft);
 }
 .thread-empty p {
   margin: 0;
@@ -100,32 +400,204 @@ button.confidence-toggle { position: relative; }
   gap: 8px 18px;
 }
 .thread-empty .actions a:not(.primary) {
-  color: var(--cyan);
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-a.thread-empty-action {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 10px 18px;
-  border-radius: var(--r-pill);
+
+/* Sources column: a margin of the page, ruled off from the answer. */
+.workspace aside {
+  grid-area: sources;
+  align-self: start;
+  position: sticky;
+  top: 16px;
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 24px;
+  padding: 0 0 16px 32px;
+  border-left: 1px solid var(--rule);
+  animation: fade-in var(--dur-md) var(--ease-out) backwards;
 }
-/* Citation reader: a close control, and on phones a bottom sheet over the thread. */
+.workspace aside > h2 {
+  margin: 12px 0 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.sources-of {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.workspace aside > .muted {
+  font-size: 14px;
+}
+.source-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+.source-list > li {
+  padding: 4px 0 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.source-citation {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 6px 6px;
+  margin-left: -6px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.source-citation.static {
+  border-radius: var(--r-ctl);
+}
+button.source-citation:hover,
+button.source-citation[data-hot='true'] {
+  background: var(--paper-deep);
+}
+button.source-citation[aria-pressed='true'] {
+  background: var(--evidence-tint);
+}
+.source-name {
+  min-width: 0;
+}
+.source-name small {
+  margin-top: 2px;
+}
+.source-list .source-meta {
+  padding-left: 32px;
+}
+.sources-pending .muted {
+  font-size: 14px;
+}
+
+/* Reader: the cited page, opened beside the answer. It slides in; the passage settles (style.css). */
 .reader {
   position: relative;
+  margin: 8px 0 20px;
+  padding: 16px 18px 12px;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  animation: reader-in var(--dur-md) var(--ease-out) backwards;
+}
+@keyframes reader-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.reader:focus {
+  outline: none;
+}
+.reader:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.reader h3 {
+  margin: 0 0 4px;
+  padding-right: 44px;
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.35;
 }
 .reader-close {
   position: absolute;
-  top: 14px;
-  right: 0;
+  top: 6px;
+  right: 6px;
   width: 44px;
-  min-height: 44px;
   padding: 0;
+  border-color: transparent;
+  background: transparent;
   color: var(--muted);
 }
-.reader h3 {
-  padding-right: 48px;
+.reader-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.reader .source-meta {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+.reader .notice {
+  margin: 10px 0;
+  border-left-color: var(--caution);
+  font-size: 14px;
+}
+.reader-passage {
+  margin: 8px 0 4px;
+}
+.reader-passage > .mono {
+  display: block;
+  margin-bottom: 6px;
+}
+.reader blockquote {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--evidence);
+  background: var(--evidence-tint);
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.reader details {
+  margin-top: 6px;
+  font-size: 15px;
+}
+.reader summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader .passage {
+  font-family: var(--serif);
+  line-height: 1.65;
+}
+.reader-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+}
+.reader-links a,
+.reader-links button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 400;
 }
 .reader-backdrop {
   display: none;
@@ -133,20 +605,33 @@ a.thread-empty-action {
 @keyframes sheet-up {
   from {
     opacity: 0;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(12px);
   }
 }
-@media (max-width: 700px) {
+
+@media (max-width: 960px) {
+  .workspace,
+  .workspace.reader-open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'thread' 'sources' 'followup';
+  }
+  .workspace aside {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    max-width: 720px;
+    margin-top: 16px;
+    padding: 0;
+    border-left: 0;
+  }
+  /* On small screens the reader is a full height sheet over the answer. */
   .reader-backdrop {
     display: block;
     position: fixed;
     inset: 0;
     z-index: 39;
-    background: rgb(43 37 33 / 0.3);
+    background: rgb(28 27 25 / 0.4);
     animation: fade-in var(--dur-sm) var(--ease-out) backwards;
   }
   .workspace aside .reader {
@@ -155,245 +640,37 @@ a.thread-empty-action {
     right: 0;
     bottom: 0;
     z-index: 40;
-    max-height: 86vh;
+    max-height: 92vh;
+    max-height: 92dvh;
     overflow: auto;
     overscroll-behavior: contain;
     margin: 0;
-    padding: 18px 20px calc(22px + env(safe-area-inset-bottom));
-    border-radius: 26px 26px 0 0;
-    background: var(--raised);
-    box-shadow: 0 -14px 40px rgb(110 84 62 / 0.3);
-    animation: sheet-up var(--dur-lg) var(--ease-out) backwards;
-  }
-  .workspace aside .reader::before {
-    content: '';
-    display: block;
-    width: 44px;
-    height: 5px;
-    margin: 0 auto 10px;
-    border-radius: var(--r-pill);
-    background: var(--line-strong);
-  }
-  .workspace aside .reader-close {
-    top: 10px;
-    right: 10px;
-  }
-  /* Sheet actions: open original leads, download follows; both full-width 48px targets. */
-  .workspace aside .reader .reader-links {
-    display: grid;
-    gap: 10px;
-    margin-top: 6px;
-  }
-  .workspace aside .reader .reader-links > a,
-  .workspace aside .reader .reader-links > .download,
-  .workspace aside .reader .reader-links .download-button {
-    width: 100%;
-    margin: 0;
-  }
-  .workspace aside .reader .reader-open {
-    justify-content: center;
-    min-height: 48px;
-    padding: 10px 18px;
-    border-radius: var(--r-pill);
-    background: var(--action);
-    color: var(--action-ink);
-    font-weight: 680;
-    box-shadow: var(--clay-sm);
-  }
-  .workspace aside .reader .download-button {
-    min-height: 48px;
-    justify-content: center;
-  }
-  .workspace aside .reader .reader-links > a:last-child {
-    justify-content: center;
-    min-height: 44px;
+    padding: 18px var(--gutter) calc(20px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--ink);
+    border-radius: var(--r-card) var(--r-card) 0 0;
+    box-shadow: 0 -8px 32px rgb(28 27 25 / 0.18);
+    animation: sheet-up var(--dur-md) var(--ease-out) backwards;
   }
 }
-/* Every turn gets the same question bubble; the page title is a compact line above the thread. */
-.thread-head {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-.thread-title.compact {
-  margin: 4px 0 0;
-  font-size: 20px;
-  line-height: 1.3;
-  -webkit-line-clamp: 2;
-}
-.thread-meta {
-  margin: 0;
-  font-size: 14px;
-}
-.sources-of {
-  margin: -6px 0 12px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.turn-answer {
-  display: grid;
-  gap: 12px;
-}
-.turn-answer .claim {
-  margin: 0;
-}
-.answer-status {
-  display: inline-flex;
-  justify-self: start;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 4px 12px;
-  border-radius: var(--r-pill);
-  background: var(--cyan-soft);
-  color: var(--cyan);
-  font-size: 13px;
-  font-weight: 620;
-}
-.answer-status[data-status='qualified'] {
-  background: var(--butter-soft);
-  color: #6d5413;
-}
-.answer-status[data-status='abstained'] {
-  background: var(--bg-deep);
-  color: var(--ink-soft);
-}
-.answer-note {
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: var(--r-md);
-  background: var(--butter-soft);
-  color: var(--ink-soft);
-  font-size: 15px;
-}
-/* Declining to answer is the system working: calm, neutral, with next steps. */
-.abstain {
-  display: flex;
-  gap: 14px;
-  padding: 18px 20px;
-  border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: var(--clay-well);
-  color: var(--ink-soft);
-}
-.abstain > svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--muted);
-}
-.abstain p {
-  margin: 0;
-}
-.abstain-next {
-  margin-top: 12px !important;
-  font-weight: 620;
-  color: var(--ink);
-}
-.abstain ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
-.abstain a {
-  color: var(--cyan);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.citation-buttons button[aria-pressed='true'] {
-  background: var(--cyan);
-  color: #fff;
-}
-.citation-chip {
-  display: inline-grid;
-  place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: var(--r-pill);
-  background: var(--cyan-soft);
-  color: var(--cyan);
-  font-size: 12px;
-  font-weight: 680;
-}
-.report-button {
-  justify-self: start;
-  min-height: 44px;
-  font-size: 14px;
-}
-.feedback-form {
-  margin: 4px 0 0;
-}
-.source-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.source-list .source-citation {
-  gap: 14px;
-}
-.source-citation.static {
-  display: flex;
-  box-shadow: var(--clay-sm);
-}
-.source-number {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--cyan-soft);
-  color: var(--cyan);
-  font-size: 13px;
-  font-weight: 700;
-}
-.source-list .source-citation {
-  transition:
-    box-shadow var(--dur-sm) var(--ease-out),
-    background var(--dur-sm) var(--ease-out),
-    transform var(--dur-sm) var(--ease-out);
-}
-/* Hovering a chip lights its card, and hovering a card lights its chip: one link, both ends. */
-.source-citation[data-hot='true'],
-.source-list .source-citation:hover {
-  color: var(--ink);
-  box-shadow:
-    var(--clay-lift),
-    0 0 0 2px rgb(42 111 119 / 0.3);
-  transform: translateY(-1px);
-}
-.source-citation[data-hot='true'] .source-number {
-  background: #c7dfdb;
-}
-.source-citation[aria-pressed='true'],
-.source-list .source-citation[aria-pressed='true']:hover {
-  background: var(--raised);
-  color: var(--ink);
-  box-shadow:
-    var(--clay-sm),
-    0 0 0 3px rgb(42 111 119 / 0.45);
-  transform: none;
-}
-.source-citation[aria-pressed='true'] .source-number {
-  background: var(--cyan);
-  color: #fff;
-}
-.sources-pending .skeleton-card {
-  margin-top: 8px;
-}
-/* Pending state sits where the answer will land, so nothing jumps when it arrives. */
-.answer-loading {
-  display: grid;
-  gap: 4px;
-  padding: 18px 20px 12px;
-  border-radius: var(--r-md);
-  background: var(--surface);
-  box-shadow: var(--clay-well);
-}
-.answer-loading .loading-status {
-  margin: 0 0 6px;
-}
-@media (max-width: 700px) {
+@media (max-width: 760px) {
+  .answer-column {
+    padding-top: 12px;
+  }
   .thread-title {
     font-size: 26px;
+  }
+  .turn-question p {
+    font-size: 21px;
+  }
+  .claim {
+    font-size: 18px;
+  }
+  .claim-confidence {
+    display: flex;
+    margin: 4px 0 0;
+  }
+  .why-toggle {
+    margin-left: 0;
   }
 }

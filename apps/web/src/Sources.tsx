@@ -403,7 +403,10 @@ export default function Sources(props: {
               <Show when={expired()}>
                 <p class="notice">Expired version · historical citation</p>
               </Show>
-              <blockquote>{e().quote}</blockquote>
+              <div class="reader-passage">
+                <span class="mono">{t(lang(), 'citedPassage')}</span>
+                <blockquote class="settle">{e().quote}</blockquote>
+              </div>
               <Show when={fuller()}>
                 {(text) => (
                   <details>

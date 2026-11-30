@@ -47,6 +47,18 @@ const strings = {
   browseSources: { en: 'Browse sources', vi: 'Xem thư viện tài liệu' },
   rephrase: { en: 'Ask a more specific question', vi: 'Hỏi cụ thể hơn' },
   askOffice: { en: 'Ask the responsible university office', vi: 'Hỏi phòng ban phụ trách của trường' },
+  // The structured answer: its parts, the worded tag's disclosure and the quote cards.
+  citedPassage: { en: 'Cited passage', vi: 'Đoạn được trích' },
+  pageShort: { en: 'p.', vi: 'tr.' },
+  partShortAnswer: { en: 'Short answer', vi: 'Trả lời ngắn' },
+  partQuotes: { en: 'What the sources say', vi: 'Nguồn viết gì' },
+  partConditions: { en: 'Conditions and limits', vi: 'Điều kiện và giới hạn' },
+  viewInContext: { en: 'View in context', vi: 'Xem trong tài liệu' },
+  quotesMore: { en: '{count} more cited passages are in the sources list.', vi: 'Còn {count} đoạn trích khác trong danh sách nguồn.' },
+  whyThisAnswer: { en: 'Why this answer', vi: 'Vì sao có câu trả lời này' },
+  whyFound: { en: 'Passages used: {approved} from approved documents, {web} from the web.', vi: 'Số đoạn đã dùng: {approved} từ tài liệu đã duyệt, {web} từ web.' },
+  whyFoundPersonal: { en: 'Passages used: {approved} from pages you saved, {web} from the web.', vi: 'Số đoạn đã dùng: {approved} từ trang bạn đã lưu, {web} từ web.' },
+  whyLimit: { en: 'noti.school answers only from the sources it cites and can be incomplete. Check the original before you rely on it.', vi: 'noti.school chỉ trả lời dựa trên các nguồn được trích và có thể chưa đầy đủ. Hãy đối chiếu bản gốc trước khi dựa vào câu trả lời.' },
   // Confidence: the words carry the level; the number and colour only support them.
   confidence: { en: 'Confidence', vi: 'Độ tin cậy' },
   confidenceHigh: { en: 'High', vi: 'Cao' },

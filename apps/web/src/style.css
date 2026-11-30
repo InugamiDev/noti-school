@@ -475,6 +475,29 @@ button.list-row:hover {
   white-space: pre-wrap;
 }
 
+/* Chips: a small squared label with a word in it. Colour never stands alone. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.chip-current {
+  border-color: var(--evidence);
+  color: var(--evidence);
+}
+.chip-old {
+  color: var(--muted);
+}
+
 /* Tabs: an underlined row on a hairline. */
 .tabs {
   display: flex;
