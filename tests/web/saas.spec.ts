@@ -609,13 +609,13 @@ test.describe('synthetic demo server: administrator and operator', () => {
 
   test('Members: listed with roles, a role change and a removal work, and both guards are explained', async ({ page }) => {
     await page.goto(`${demo.site}/#/admin`);
-    await expect(page.getByRole('tablist', { name: 'Manage this institution' }).getByRole('tab')).toHaveText(['Collection', 'Members', 'Invitations', 'Email domains']);
+    await expect(page.getByRole('tablist', { name: 'Manage this institution' }).getByRole('tab')).toHaveText(['Collection', 'People', 'Email domains']);
     // The collection console is still the first tab, as before.
     await expect(tab(page, 'Collection')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Monthly AI budget' })).toBeVisible();
     await tab(page, 'Collection').focus();
     await page.keyboard.press('ArrowRight');
-    await expect(tab(page, 'Members')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'People')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Monthly AI budget' })).toBeHidden();
     const list = page.getByRole('list', { name: 'Members' });
     await expect(list.locator('.people-row')).toHaveCount(3);
@@ -646,7 +646,7 @@ test.describe('synthetic demo server: administrator and operator', () => {
   test('Members: a change the server refuses is explained as a guard, as an alert', async ({ page }) => {
     await page.route('**/api/v1/institutions/*/members/*', (route) => route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'Synthetic guard', request_id: fixtureInstitution, retryable: false } } }));
     await page.goto(`${demo.site}/#/admin`);
-    await tab(page, 'Members').click();
+    await tab(page, 'People').click();
     await choose(row(page, 'Lan Nguyen (synthetic)').getByRole('combobox'), 'Admin');
     await expect(page.getByRole('alert')).toHaveText('That change was refused. An institution always keeps at least one admin, and you cannot change your own access.');
     await expect(page.getByRole('alert')).not.toContainText('Synthetic guard');
@@ -654,7 +654,7 @@ test.describe('synthetic demo server: administrator and operator', () => {
 
   test('Invitations: invite by email, hand over the link once when mail is off, then revoke; the link opens the locked screen', async ({ page }) => {
     await page.goto(`${demo.site}/#/admin`);
-    await tab(page, 'Invitations').click();
+    await tab(page, 'People').click();
     const section = page.locator('section.people').filter({ has: page.getByRole('heading', { name: 'Invitations' }) });
     await expect(page.getByRole('list', { name: 'Invitations' }).locator('.people-row')).toHaveCount(2);
     await expect(row(page, 'new.student@example.edu')).toContainText('Pending');
@@ -760,20 +760,21 @@ test.describe('synthetic demo server: administrator and operator', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${demo.site}/#/admin`);
     const tabs = page.getByRole('tablist', { name: 'Quản lý trường này' });
-    await expect(tabs.getByRole('tab')).toHaveText(['Bộ sưu tập', 'Thành viên', 'Lời mời', 'Tên miền email']);
+    await expect(tabs.getByRole('tab')).toHaveText(['Bộ sưu tập', 'Thành viên', 'Tên miền email']);
     expect(await noOverflow(page)).toBe(true);
-    for (const [name, text] of [['Thành viên', 'Bạn không thể tự đổi vai trò hay tự gỡ mình.'], ['Lời mời', 'Mời một người qua email.'], ['Tên miền email', 'Đang chờ noti.school xác minh']] as const) {
+    // People is one screen: invitations (with the invite bar) and members together.
+    for (const [name, text] of [['Thành viên', 'Bạn không thể tự đổi vai trò hay tự gỡ mình.'], ['Thành viên', 'Mời một người qua email.'], ['Tên miền email', 'Đang chờ noti.school xác minh']] as const) {
       await tabs.getByRole('tab', { name, exact: true }).click();
-      const panel = page.locator('section.people');
+      const panel = page.getByRole('tabpanel');
       await expect(panel).toContainText(text);
-      await expect(panel).toHaveAttribute('lang', 'vi');
+      for (const section of await panel.locator('section.people').all()) await expect(section).toHaveAttribute('lang', 'vi');
       expect(await noOverflow(page), name).toBe(true);
       expect(await smallTargets(panel), name).toEqual([]);
       expect(await panel.innerText()).not.toMatch(/[–—]/);
     }
     expect(await smallTargets(tabs)).toEqual([]);
-    await tabs.getByRole('tab', { name: 'Lời mời', exact: true }).click();
-    const section = page.locator('section.people');
+    await tabs.getByRole('tab', { name: 'Thành viên', exact: true }).click();
+    const section = page.locator('section.people').filter({ has: page.getByRole('heading', { name: 'Lời mời' }) });
     await section.getByLabel('Địa chỉ email', { exact: true }).fill('moi@example.edu');
     await section.getByRole('button', { name: 'Gửi lời mời', exact: true }).click();
     await expect(section.locator('.people-issued')).toContainText('Chưa gửi được email. Hãy sao chép liên kết bên dưới và tự chuyển cho moi@example.edu.');
@@ -910,8 +911,8 @@ test.describe('synthetic demo server with university-email registration', () => 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${demo.site}/#/admin`);
     const tabs = page.getByRole('tablist', { name: 'Manage this institution' });
-    await tabs.getByRole('tab', { name: 'Invitations', exact: true }).click();
-    const section = page.locator('section.people');
+    await tabs.getByRole('tab', { name: 'People', exact: true }).click();
+    const section = page.locator('section.people').filter({ has: page.getByRole('heading', { name: 'Invitations' }) });
     await section.getByLabel('Email address', { exact: true }).fill('staff.member@example.edu');
     await section.getByRole('button', { name: 'Send invitation', exact: true }).click();
     const issued = section.locator('.people-issued');

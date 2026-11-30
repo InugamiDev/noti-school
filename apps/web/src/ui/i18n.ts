@@ -485,6 +485,7 @@ const strings = {
   // Institution management tabs.
   adminTabs: { en: 'Manage this institution', vi: 'Quản lý trường này' },
   adminTabCollection: { en: 'Collection', vi: 'Bộ sưu tập' },
+  adminTabPeople: { en: 'People', vi: 'Thành viên' },
   adminTabMembers: { en: 'Members', vi: 'Thành viên' },
   adminTabInvitations: { en: 'Invitations', vi: 'Lời mời' },
   adminTabDomains: { en: 'Email domains', vi: 'Tên miền email' },

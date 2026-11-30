@@ -83,14 +83,14 @@ type AdminProps = {
   /** Whether students can sign up with a university address on this site. */
   registration: 'invite_only' | 'institution_domains';
 };
-// intent: the school console is four tabs. "Collection" is the console as it was (documents,
+// intent: the school console is three tabs. "Collection" is the console as it was (documents,
 // budget, feedback, web pages, graph) and stays mounted so drafts survive a look at another tab;
-// Members, Invitations and Email domains load only when opened.
+// People (Registrar: one screen, the invite bar over Invitations then Members) and Email domains
+// load only when opened.
 // status: done | confidence: high
 const tabs = [
   ['collection', 'adminTabCollection'],
-  ['members', 'adminTabMembers'],
-  ['invitations', 'adminTabInvitations'],
+  ['people', 'adminTabPeople'],
   ['domains', 'adminTabDomains'],
 ] as const satisfies readonly (readonly [string, StringKey])[];
 type Tab = (typeof tabs)[number][0];
@@ -248,8 +248,12 @@ function CollectionAdmin(props: AdminProps) {
           {([name]) => (
             <div role="tabpanel" id={`admin-panel-${name}`} aria-labelledby={`admin-tab-${name}`} hidden={tab() !== name}>
               <Show when={tab() === name}>
-                <Show when={name === 'members'}><Members institution={props.institution} lang={props.lang} userId={props.userId} /></Show>
-                <Show when={name === 'invitations'}><Invitations institution={props.institution} lang={props.lang} /></Show>
+                <Show when={name === 'people'}>
+                  <div class="people-screen">
+                    <Invitations institution={props.institution} lang={props.lang} />
+                    <Members institution={props.institution} lang={props.lang} userId={props.userId} />
+                  </div>
+                </Show>
                 <Show when={name === 'domains'}><EmailDomains institution={props.institution} lang={props.lang} registration={props.registration} /></Show>
               </Show>
             </div>
