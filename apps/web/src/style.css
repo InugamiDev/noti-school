@@ -1244,3 +1244,40 @@ button.confidence-toggle::after,
   width: 44px;
   transform: translate(-50%, -50%);
 }
+/* Recent questions reuse the suggestion chips; links read as the same tactile pills. */
+.recent-questions {
+  margin-top: 14px;
+}
+.recent-questions .recent-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(100%, 340px);
+  min-height: 34px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 520;
+  color: var(--ink);
+  text-decoration: none;
+  background: rgb(251 248 243 / 0.9);
+  border-radius: var(--r-pill);
+  box-shadow: var(--clay-sm);
+}
+.recent-questions .recent-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.recent-questions small {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+.recent-questions .recent-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  font-size: 12px;
+  color: var(--cyan);
+}

@@ -66,6 +66,7 @@ import History from './History';
 import { Select } from './ui/Select';
 import type { Turn } from './Thread';
 import { detectLanguage, forgetQuestions, questionFor, rememberQuestion } from './questions';
+import RecentQuestions from './RecentQuestions';
 type Institution = z.infer<typeof Schemas.Institution>;
 const institutionPath = '/api/v1/institutions/{institution_id}';
 export const scoped = (institution: string, suffix: string, params: Record<string, string> = {}) =>
@@ -927,6 +928,7 @@ export default function App() {
                     )}
                   </For>
                 </div>
+                <RecentQuestions institution={institution()} member={!!member()} lang={language()} hidden={!!answerState()} />
                 <Show when={selected()?.coverage === 'synthetic_demo'}>
                   <p class="coverage" lang={language()}>{t(language(), 'heroDemo')}</p>
                 </Show>
