@@ -4,7 +4,8 @@ import type { Schemas } from '@noti/contracts';
 import { SkeletonList } from './ui/Loader';
 import { createRemoteResource, accessScope } from './resource';
 import { get, endpoint } from './api';
-import { formatDate } from './ui/format';
+import { formatDate, type Lang } from './ui/format';
+import { tx } from './ui/i18n';
 import { BookOpen, ChevronRight } from 'lucide-solid';
 import './ui/sources.css';
 
@@ -81,7 +82,8 @@ export function SourceRow(props: { source: SourceItem; index?: number }) {
   );
 }
 
-export default function CollectionPreview(props: { institution: string }) {
+export default function CollectionPreview(props: { institution: string; lang?: Lang }) {
+  const x = (en: string, vi: string) => tx(props.lang, en, vi);
   const [data] = createRemoteResource(
     () => props.institution || false,
     (id) =>
@@ -94,14 +96,14 @@ export default function CollectionPreview(props: { institution: string }) {
   return (
     <div class="collection-rows">
       <Show when={data.loading || (accessScope() === 'initial' && !!props.institution)}>
-        <SkeletonList rows={3} label="Loading collection" />
+        <SkeletonList rows={3} label={x('Loading collection', 'Đang tải bộ tài liệu')} />
       </Show>
       <Show when={data.error || !props.institution}>
-        <p class="muted">Sign in to check the sources available to your account.</p>
+        <p class="muted">{x('Sign in to check the sources available to your account.', 'Đăng nhập để xem các tài liệu tài khoản của bạn được truy cập.')}</p>
       </Show>
       <For each={data()?.items}>{(s, i) => <SourceRow source={s} index={i()} />}</For>
       <Show when={data() && !data()?.items.length}>
-        <p class="muted">No documents are available to your account yet.</p>
+        <p class="muted">{x('No documents are available to your account yet.', 'Tài khoản của bạn chưa có tài liệu nào.')}</p>
       </Show>
     </div>
   );

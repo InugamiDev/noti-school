@@ -833,7 +833,7 @@ export default function App() {
           </filter>
         </svg>
       </Show>
-      <SiteHeader route={route()} signedIn={!!me()} app={!siteChrome()} lang={language()} />
+      <SiteHeader route={route()} signedIn={!!me()} app={!siteChrome()} lang={language()} setLang={chooseLanguage} />
       <main id="main" tabIndex={-1}>
         <div class="scroll-sentinel" ref={sentinel} aria-hidden="true" />
         <Show when={route() === '/' || transitioning()}>
@@ -908,11 +908,11 @@ export default function App() {
                 <div class="suggestions" hidden={!!answerState()}>
                   <span lang={language()}>{t(language(), 'heroSuggestions')}</span>
                   <For
-                    each={[
-                      'Where can I find the student handbook?',
-                      'How do I find the right course form?',
-                      'Tôi có thể tìm quy chế học vụ ở đâu?',
-                    ]}
+                    each={
+                      language() === 'vi'
+                        ? ['Tôi có thể tìm sổ tay sinh viên ở đâu?', 'Làm sao để tìm đúng mẫu đơn môn học?', 'Where can I find the student handbook?']
+                        : ['Where can I find the student handbook?', 'How do I find the right course form?', 'Tôi có thể tìm quy chế học vụ ở đâu?']
+                    }
                   >
                     {(question) => (
                       <button

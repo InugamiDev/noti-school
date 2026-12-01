@@ -63,6 +63,10 @@
   box-shadow: none;
   padding: 8px 12px;
 }
+.site-header .site-lang {
+  min-width: 40px;
+  letter-spacing: 0.04em;
+}
 .site-header button:hover {
   background: rgb(251 248 243 / 0.75);
   box-shadow: none;

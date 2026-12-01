@@ -328,7 +328,7 @@ const strings = {
   navProduct: { en: 'Product', vi: 'Sản phẩm' },
   navStudents: { en: 'Students', vi: 'Sinh viên' },
   navUniversities: { en: 'Universities', vi: 'Trường đại học' },
-  navPricing: { en: 'Pricing', vi: 'Chi phí' },
+  navPricing: { en: 'Pricing', vi: 'Bảng giá' },
   navResources: { en: 'Resources', vi: 'Tài nguyên' },
   navHelp: { en: 'Help', vi: 'Trợ giúp' },
   navAbout: { en: 'About', vi: 'Giới thiệu' },
@@ -586,6 +586,8 @@ const strings = {
 
 export type StringKey = keyof typeof strings;
 export const t = (lang: Lang | undefined, key: StringKey) => strings[key][lang ?? 'en'];
+/** Inline bilingual copy for page-local marketing text that is not shared across screens. */
+export const tx = (lang: Lang | undefined, en: string, vi: string) => (lang === 'vi' ? vi : en);
 /** Fills {name} placeholders with plain text; values are rendered as text, never as markup. */
 export const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? '');

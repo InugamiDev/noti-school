@@ -6,66 +6,55 @@ import ProductExample from './ProductExample';
 import { Contact, Help } from './HelpContact';
 import type { SiteRoute } from './SiteShell';
 import type { Lang } from '../ui/format';
-import { t } from '../ui/i18n';
+import { t, tx } from '../ui/i18n';
 import { byRegistration, methodsLine, type Access } from './access';
 import RequestSpace from './RequestSpace';
 
 const introductions = {
-  '/product': [
-    'Product',
-    'Find the answer. Keep the evidence.',
-    'A question should lead somewhere you can inspect. noti.school brings the answer and its source passage into the same conversation.',
-  ],
-  '/students': [
-    'For students',
-    'University life has enough open tabs.',
-    'Ask a specific question, check the source and move forward with a clearer understanding of what to do next.',
-  ],
-  '/universities': [
-    'For universities',
-    'Reconnect with your students.',
-    'Help students find the knowledge your institution already maintains, while keeping source ownership and review in human hands.',
-  ],
-  '/pricing': [
-    'Pricing',
-    'Start with a conversation, not a checkout.',
-    'noti.school is in an invitation-only pilot. Public pricing has not been published yet.',
-  ],
-  '/about': [
-    'About',
-    'Information is useful when people can reach it.',
-    'noti.school answers university questions and shows you exactly where each answer comes from.',
-  ],
-  '/help': [
-    'Help',
-    'Find your next step.',
-    'Answers about asking questions, reading sources and managing your account.',
-  ],
-  '/contact': [
-    'Contact',
-    'Let’s make the question clearer.',
-    'Ask about access, bring your institution’s documents or report a problem.',
-  ],
-  '/security': [
-    'Security',
-    'Trust needs boundaries.',
-    'How noti.school controls access to accounts, documents and answers.',
-  ],
-  '/privacy': [
-    'Privacy',
-    'Know what you are sharing.',
-    'How noti.school handles your questions, account and documents. This notice is a draft ahead of public release.',
-  ],
-  '/terms': [
-    'Terms',
-    'A guide to using the pilot responsibly.',
-    'The rules for using noti.school during the pilot. These terms are a draft ahead of public release.',
-  ],
-  '/changelog': [
-    'Changelog',
-    'A clearer view of the current pilot.',
-    'What noti.school can do today.',
-  ],
+  '/product': {
+    en: ['Product', 'Find the answer. Keep the evidence.', 'A question should lead somewhere you can inspect. noti.school brings the answer and its source passage into the same conversation.'],
+    vi: ['Sản phẩm', 'Tìm câu trả lời. Giữ lại căn cứ.', 'Một câu hỏi nên dẫn đến nơi bạn có thể kiểm tra. noti.school đặt câu trả lời và đoạn tài liệu gốc trong cùng một cuộc trò chuyện.'],
+  },
+  '/students': {
+    en: ['For students', 'University life has enough open tabs.', 'Ask a specific question, check the source and move forward with a clearer understanding of what to do next.'],
+    vi: ['Dành cho sinh viên', 'Đời sống đại học đã đủ nhiều thẻ đang mở.', 'Hỏi một câu cụ thể, kiểm tra nguồn và bước tiếp với hiểu biết rõ ràng hơn về việc cần làm.'],
+  },
+  '/universities': {
+    en: ['For universities', 'Reconnect with your students.', 'Help students find the knowledge your institution already maintains, while keeping source ownership and review in human hands.'],
+    vi: ['Dành cho trường đại học', 'Gắn kết lại với sinh viên.', 'Giúp sinh viên tìm đến tri thức mà trường vẫn đang duy trì, trong khi quyền sở hữu và việc duyệt nguồn vẫn do con người đảm nhận.'],
+  },
+  '/pricing': {
+    en: ['Pricing', 'Start with a conversation, not a checkout.', ''],
+    vi: ['Bảng giá', 'Bắt đầu bằng một cuộc trao đổi, không phải một trang thanh toán.', ''],
+  },
+  '/about': {
+    en: ['About', 'Information is useful when people can reach it.', 'noti.school answers university questions and shows you exactly where each answer comes from.'],
+    vi: ['Giới thiệu', 'Thông tin chỉ hữu ích khi mọi người tiếp cận được.', 'noti.school trả lời các câu hỏi về trường đại học và cho bạn thấy chính xác mỗi câu trả lời lấy từ đâu.'],
+  },
+  '/help': {
+    en: ['Help', 'Find your next step.', 'Answers about asking questions, reading sources and managing your account.'],
+    vi: ['Trợ giúp', 'Tìm bước tiếp theo của bạn.', 'Giải đáp về cách đặt câu hỏi, đọc nguồn và quản lý tài khoản.'],
+  },
+  '/contact': {
+    en: ['Contact', 'Let’s make the question clearer.', 'Ask about access, bring your institution’s documents or report a problem.'],
+    vi: ['Liên hệ', 'Cùng làm câu hỏi rõ ràng hơn.', 'Hỏi về quyền truy cập, mang tài liệu của trường bạn đến hoặc báo một sự cố.'],
+  },
+  '/security': {
+    en: ['Security', 'Trust needs boundaries.', 'How noti.school controls access to accounts, documents and answers.'],
+    vi: ['Bảo mật', 'Niềm tin cần có ranh giới.', 'Cách noti.school kiểm soát quyền truy cập vào tài khoản, tài liệu và câu trả lời.'],
+  },
+  '/privacy': {
+    en: ['Privacy', 'Know what you are sharing.', 'How noti.school handles your questions, account and documents. This notice is a draft ahead of public release.'],
+    vi: ['Quyền riêng tư', 'Biết rõ điều bạn đang chia sẻ.', 'Cách noti.school xử lý câu hỏi, tài khoản và tài liệu của bạn. Thông báo này là bản nháp trước khi phát hành công khai.'],
+  },
+  '/terms': {
+    en: ['Terms', 'A guide to using the pilot responsibly.', 'The rules for using noti.school during the pilot. These terms are a draft ahead of public release.'],
+    vi: ['Điều khoản', 'Hướng dẫn sử dụng chương trình thử nghiệm có trách nhiệm.', 'Quy định sử dụng noti.school trong giai đoạn thử nghiệm. Các điều khoản này là bản nháp trước khi phát hành công khai.'],
+  },
+  '/changelog': {
+    en: ['Changelog', 'A clearer view of the current pilot.', 'What noti.school can do today.'],
+    vi: ['Nhật ký thay đổi', 'Nhìn rõ hơn về chương trình thử nghiệm hiện tại.', 'Những gì noti.school làm được hôm nay.'],
+  },
 } as const;
 
 function TextSection(props: { title: string; children: JSX.Element }) {
@@ -79,69 +68,68 @@ function TextSection(props: { title: string; children: JSX.Element }) {
 
 // intent: distinct product pages without replacing the application route controller; status: implemented.
 export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; motion: boolean; lang: Lang } & Access) {
-  const intro = () => introductions[props.route];
+  const intro = () => introductions[props.route][props.lang];
+  const x = (en: string, vi: string) => tx(props.lang, en, vi);
   // Access wording follows the registration mode the server reports (see access.ts).
   const access = (invite: Parameters<typeof t>[1], domains: Parameters<typeof t>[1]) => t(props.lang, byRegistration(props, invite, domains));
   return (
     <article
       class={`site-content site-page site-page-${props.route.slice(1)}`}
       data-site-page={props.route.slice(1)}
+      lang={props.lang}
     >
-      <div class="site-page-heading">
+      <div class="site-page-heading" lang={props.lang}>
         <span class="site-label">{intro()[0]}</span>
         <h1 tabIndex={-1}>{intro()[1]}</h1>
         <Show when={props.route === '/pricing'} fallback={<p>{intro()[2]}</p>}>
-          <p lang={props.lang}>{access('accessPricingIntroInvite', 'accessPricingIntroDomains')}</p>
+          <p>{access('accessPricingIntroInvite', 'accessPricingIntroDomains')}</p>
         </Show>
       </div>
       <Switch>
         <Match when={props.route === '/product'}>
           <Band motion={props.motion} class="site-product-example">
-            <ProductExample />
+            <ProductExample lang={props.lang} />
           </Band>
           <Band motion={props.motion} class="site-reading">
-            <TextSection title="From question to context">
-              <p>
-                Choose your institution and ask in English or Vietnamese. An answer can point to the
-                relevant document passage instead of leaving you to search a whole collection.
-              </p>
-              <p>
-                Open the citation to see the original version and page or section. Read the
-                surrounding context before relying on a short answer.
-              </p>
+            <TextSection title={x('From question to context', 'Từ câu hỏi đến ngữ cảnh')}>
+              <p>{x(
+                'Choose your institution and ask in English or Vietnamese. An answer can point to the relevant document passage instead of leaving you to search a whole collection.',
+                'Chọn trường của bạn và hỏi bằng tiếng Anh hoặc tiếng Việt. Câu trả lời có thể dẫn thẳng đến đoạn tài liệu liên quan thay vì để bạn tự tìm trong cả bộ tài liệu.',
+              )}</p>
+              <p>{x(
+                'Open the citation to see the original version and page or section. Read the surrounding context before relying on a short answer.',
+                'Mở trích dẫn để xem phiên bản gốc và trang hoặc mục. Hãy đọc ngữ cảnh xung quanh trước khi dựa vào một câu trả lời ngắn.',
+              )}</p>
             </TextSection>
-            <TextSection title="A useful limit is part of the answer">
-              <p>
-                A missing passage, an old version or conflicting instructions should change the
-                response. If the evidence cannot support the question, the useful next step may be a
-                source to read or an office to ask.
-              </p>
+            <TextSection title={x('A useful limit is part of the answer', 'Một giới hạn rõ ràng cũng là một phần của câu trả lời')}>
+              <p>{x(
+                'A missing passage, an old version or conflicting instructions should change the response. If the evidence cannot support the question, the useful next step may be a source to read or an office to ask.',
+                'Một đoạn tài liệu bị thiếu, một phiên bản cũ hay các hướng dẫn mâu thuẫn đều phải làm thay đổi câu trả lời. Nếu căn cứ không đủ cho câu hỏi, bước tiếp theo hữu ích có thể là một tài liệu cần đọc hoặc một phòng ban cần hỏi.',
+              )}</p>
             </TextSection>
-            <TextSection title="Keep the conversation grounded">
-              <p>
-                Follow-up questions retain the selected institution. History helps you return to
-                prior conversations, and answer feedback lets you identify a specific claim that
-                needs review.
-              </p>
+            <TextSection title={x('Keep the conversation grounded', 'Giữ cuộc trò chuyện có căn cứ')}>
+              <p>{x(
+                'Follow-up questions retain the selected institution. History helps you return to prior conversations, and answer feedback lets you identify a specific claim that needs review.',
+                'Câu hỏi tiếp theo vẫn giữ trường đã chọn. Lịch sử giúp bạn quay lại các cuộc trò chuyện trước, và nút góp ý cho phép bạn chỉ ra đúng nhận định cần được xem lại.',
+              )}</p>
               <a class="site-inline-link" href="#/">
-                Ask your own question <ArrowRight size={17} />
+                {x('Ask your own question', 'Đặt câu hỏi của bạn')} <ArrowRight size={17} />
               </a>
             </TextSection>
           </Band>
           <Band motion={props.motion}>
-            <div class="site-section-heading">
+            <div class="site-section-heading" lang={props.lang}>
               <h2>
-                One collection.
+                {x('One collection.', 'Một bộ tài liệu.')}
                 <br />
-                Several ways in.
+                {x('Several ways in.', 'Nhiều cách tiếp cận.')}
               </h2>
-              <p>
-                Documents in the collection are reviewed before they are shown as approved, and you
-                see the ones your account can access. Pages found on the web are labelled as web
-                pages.
-              </p>
+              <p>{x(
+                'Documents in the collection are reviewed before they are shown as approved, and you see the ones your account can access. Pages found on the web are labelled as web pages.',
+                'Tài liệu trong bộ sưu tập được xem xét trước khi hiển thị là đã duyệt, và bạn chỉ thấy những tài liệu tài khoản của bạn được xem. Trang tìm thấy trên web được ghi nhãn là trang web.',
+              )}</p>
             </div>
-            <DocumentRows />
+            <DocumentRows lang={props.lang} />
           </Band>
         </Match>
         <Match when={props.route === '/students'}>
@@ -149,113 +137,102 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
             <div>
               <Languages size={28} />
               <h2>
-                Ask in the language
+                {x('Ask in the language', 'Hỏi bằng ngôn ngữ')}
                 <br />
-                you think in.
+                {x('you think in.', 'bạn suy nghĩ.')}
               </h2>
-              <p>
-                Choose English or Tiếng Việt in the composer. Include the course, procedure or
-                document you mean. A focused question is easier to check against a source.
-              </p>
+              <p>{x(
+                'Choose English or Tiếng Việt in the composer. Include the course, procedure or document you mean. A focused question is easier to check against a source.',
+                'Chọn English hoặc Tiếng Việt trong ô đặt câu hỏi. Nêu rõ môn học, thủ tục hoặc tài liệu bạn muốn hỏi. Câu hỏi càng cụ thể càng dễ đối chiếu với nguồn.',
+              )}</p>
               <a class="primary" href="#/">
-                Ask a question <ArrowRight size={17} />
+                {x('Ask a question', 'Đặt câu hỏi')} <ArrowRight size={17} />
               </a>
             </div>
             <div class="site-question-notes">
-              <span class="site-label">Questions to start with</span>
-              <p>“Where can I find the student handbook?”</p>
-              <p>“Which document explains this procedure?”</p>
+              <span class="site-label">{x('Questions to start with', 'Câu hỏi để bắt đầu')}</span>
+              <p lang="en">“Where can I find the student handbook?”</p>
+              <p lang="en">“Which document explains this procedure?”</p>
               <p lang="vi">“Tôi có thể tìm quy chế học vụ ở đâu?”</p>
             </div>
           </Band>
           <Band motion={props.motion} class="site-reading">
-            <TextSection title="Before you act on an answer">
+            <TextSection title={x('Before you act on an answer', 'Trước khi làm theo một câu trả lời')}>
               <ol>
-                <li>Check that the institution matches your question.</li>
-                <li>Open the cited passage and read its context.</li>
-                <li>
-                  See whether it comes from an approved document or a web page, and how sure the
-                  answer is.
-                </li>
-                <li>Check the document version and any effective date.</li>
-                <li>
-                  Confirm important deadlines or individual decisions with the responsible office.
-                </li>
+                <li>{x('Check that the institution matches your question.', 'Kiểm tra trường được chọn có khớp với câu hỏi của bạn.')}</li>
+                <li>{x('Open the cited passage and read its context.', 'Mở đoạn được trích dẫn và đọc ngữ cảnh của nó.')}</li>
+                <li>{x('See whether it comes from an approved document or a web page, and how sure the answer is.', 'Xem nguồn là tài liệu đã duyệt hay trang web, và câu trả lời chắc chắn đến mức nào.')}</li>
+                <li>{x('Check the document version and any effective date.', 'Kiểm tra phiên bản tài liệu và ngày hiệu lực (nếu có).')}</li>
+                <li>{x('Confirm important deadlines or individual decisions with the responsible office.', 'Xác nhận các thời hạn quan trọng hoặc quyết định riêng với phòng ban phụ trách.')}</li>
               </ol>
             </TextSection>
-            <TextSection title="If the source is missing">
-              <p>
-                Try the source library. Your account may not have access, the document may need
-                review, or the question may be outside the collection. An unsupported answer is not
-                a substitute for an official decision.
-              </p>
+            <TextSection title={x('If the source is missing', 'Nếu không có nguồn')}>
+              <p>{x(
+                'Try the source library. Your account may not have access, the document may need review, or the question may be outside the collection. An unsupported answer is not a substitute for an official decision.',
+                'Hãy thử thư viện tài liệu. Có thể tài khoản của bạn chưa có quyền xem, tài liệu đang chờ duyệt, hoặc câu hỏi nằm ngoài bộ tài liệu. Một câu trả lời thiếu căn cứ không thay thế được quyết định chính thức.',
+              )}</p>
               <a class="site-inline-link" href="#/sources">
-                Browse available documents <ArrowRight size={17} />
+                {x('Browse available documents', 'Xem các tài liệu hiện có')} <ArrowRight size={17} />
               </a>
             </TextSection>
-            <TextSection title="Keep personal records out of the question">
-              <p>
-                Ask about the general procedure. Do not include student IDs, grades, health details,
-                passwords or private correspondence. The pilot is not a channel for processing
-                personal student cases.
-              </p>
+            <TextSection title={x('Keep personal records out of the question', 'Đừng đưa hồ sơ cá nhân vào câu hỏi')}>
+              <p>{x(
+                'Ask about the general procedure. Do not include student IDs, grades, health details, passwords or private correspondence. The pilot is not a channel for processing personal student cases.',
+                'Hãy hỏi về thủ tục chung. Đừng ghi mã số sinh viên, điểm số, thông tin sức khỏe, mật khẩu hay thư từ riêng. Chương trình thử nghiệm không phải kênh xử lý hồ sơ cá nhân của sinh viên.',
+              )}</p>
               <a class="site-inline-link" href="#/privacy">
-                Read the pilot privacy notice <ArrowRight size={17} />
+                {x('Read the pilot privacy notice', 'Đọc thông báo quyền riêng tư')} <ArrowRight size={17} />
               </a>
             </TextSection>
           </Band>
         </Match>
         <Match when={props.route === '/universities'}>
           <Band motion={props.motion}>
-            <div class="site-section-heading">
+            <div class="site-section-heading" lang={props.lang}>
               <h2>
-                Your documents.
-                <br />A deliberate path to answers.
+                {x('Your documents.', 'Tài liệu của bạn.')}
+                <br />
+                {x('A deliberate path to answers.', 'Một con đường có chủ đích đến câu trả lời.')}
               </h2>
-              <p>
-                Bring a defined collection and a human approval owner. Start with a useful,
-                reviewable slice of university information.
-              </p>
+              <p>{x(
+                'Bring a defined collection and a human approval owner. Start with a useful, reviewable slice of university information.',
+                'Mang đến một bộ tài liệu xác định và một người chịu trách nhiệm duyệt. Bắt đầu với một phần thông tin hữu ích, có thể xem xét được của trường.',
+              )}</p>
             </div>
-            <Workflow />
+            <Workflow lang={props.lang} />
           </Band>
           <Band motion={props.motion} class="site-reading">
-            <TextSection title="Define a pilot worth learning from">
-              <p>
-                Agree on the students and questions to serve, which documents can be used and how an
-                outdated source will be corrected. Choose a small set of questions in English and
-                Vietnamese to evaluate against the originals.
-              </p>
+            <TextSection title={x('Define a pilot worth learning from', 'Xác định một chương trình thử nghiệm đáng học hỏi')}>
+              <p>{x(
+                'Agree on the students and questions to serve, which documents can be used and how an outdated source will be corrected. Choose a small set of questions in English and Vietnamese to evaluate against the originals.',
+                'Thống nhất nhóm sinh viên và câu hỏi cần phục vụ, tài liệu nào được dùng và cách sửa một nguồn đã lỗi thời. Chọn một nhóm nhỏ câu hỏi bằng tiếng Anh và tiếng Việt để đối chiếu với bản gốc.',
+              )}</p>
             </TextSection>
-            <TextSection title="Keep approval separate from upload">
-              <p>
-                Proposing a URL or uploading a file does not make it an approved source. Review the
-                extracted text, document version and source status before publication. Restricted
-                material requires an explicit access decision.
-              </p>
+            <TextSection title={x('Keep approval separate from upload', 'Tách việc duyệt khỏi việc tải lên')}>
+              <p>{x(
+                'Proposing a URL or uploading a file does not make it an approved source. Review the extracted text, document version and source status before publication. Restricted material requires an explicit access decision.',
+                'Đề xuất một đường dẫn hay tải lên một tệp không biến nó thành nguồn đã duyệt. Hãy xem văn bản trích xuất, phiên bản và trạng thái nguồn trước khi công bố. Tài liệu hạn chế cần một quyết định truy cập rõ ràng.',
+              )}</p>
             </TextSection>
-            <TextSection title="Learn from what students cannot find">
-              <p>
-                Feedback can identify confusing explanations and gaps in a collection. Use those
-                reports to improve the source material, not to automate academic decisions.
-              </p>
+            <TextSection title={x('Learn from what students cannot find', 'Học từ những gì sinh viên chưa tìm thấy')}>
+              <p>{x(
+                'Feedback can identify confusing explanations and gaps in a collection. Use those reports to improve the source material, not to automate academic decisions.',
+                'Góp ý giúp phát hiện những giải thích khó hiểu và chỗ còn thiếu trong bộ tài liệu. Hãy dùng các báo cáo đó để cải thiện tài liệu, không phải để tự động hóa các quyết định học vụ.',
+              )}</p>
               <a class="site-inline-link" href="#/security">
-                Review the security boundaries <ArrowRight size={17} />
+                {x('Review the security boundaries', 'Xem các ranh giới bảo mật')} <ArrowRight size={17} />
               </a>
             </TextSection>
           </Band>
           <Band motion={props.motion} class="site-pilot-band">
-            <h2>
-              Bring a collection.
+            <h2 lang={props.lang}>
+              {x('Bring a collection.', 'Mang đến một bộ tài liệu.')}
               <br />
-              Start a conversation.
+              {x('Start a conversation.', 'Bắt đầu một cuộc trao đổi.')}
             </h2>
-            <p>
-              Tell us which documents your students need and who reviews them. We will help you
-              plan a pilot around them.
-            </p>
-            <a class="primary" href="#/contact">
-              Discuss a pilot <ArrowRight size={18} />
+            <p lang={props.lang}>{x('Tell us which documents your students need and who reviews them. We will help you plan a pilot around them.', 'Cho chúng tôi biết sinh viên của bạn cần tài liệu nào và ai sẽ duyệt chúng. Chúng tôi sẽ giúp bạn lên kế hoạch thử nghiệm quanh các tài liệu đó.')}</p>
+            <a class="primary" href="#/contact" lang={props.lang}>
+              {x('Discuss a pilot', 'Trao đổi về thử nghiệm')} <ArrowRight size={18} />
             </a>
           </Band>
           <Band motion={props.motion} class="site-request-band">
@@ -265,51 +242,47 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
         <Match when={props.route === '/pricing'}>
           <Band motion={props.motion} class="site-access">
             <div>
-              <span class="site-label">Current access model</span>
+              <span class="site-label">{x('Current access model', 'Mô hình truy cập hiện tại')}</span>
               <h2>
-                A limited pilot,
+                {x('A limited pilot,', 'Một chương trình thử nghiệm giới hạn,')}
                 <br />
-                with a defined scope.
+                {x('with a defined scope.', 'với phạm vi rõ ràng.')}
               </h2>
-              <p lang={props.lang}>{access('accessModelInvite', 'accessModelDomains')}</p>
+              <p>{access('accessModelInvite', 'accessModelDomains')}</p>
             </div>
             <dl>
               <div>
-                <dt>Student access</dt>
-                <dd lang={props.lang}>
+                <dt>{x('Student access', 'Quyền truy cập của sinh viên')}</dt>
+                <dd>
                   {[access('accessStudentInvite', 'accessStudentDomains'), methodsLine(props.lang, props.methods)].filter(Boolean).join(' ')}
                 </dd>
               </div>
               <div>
-                <dt>Institutional participation</dt>
+                <dt>{x('Institutional participation', 'Trường tham gia')}</dt>
                 <dd>
-                  Plan your document collection, reviewers and rollout with us.{' '}
-                  <a href="#/universities" lang={props.lang}>{t(props.lang, 'requestTitle')}</a>
+                  {x('Plan your document collection, reviewers and rollout with us.', 'Cùng chúng tôi lên kế hoạch cho bộ tài liệu, người duyệt và cách triển khai.')}{' '}
+                  <a href="#/universities">{t(props.lang, 'requestTitle')}</a>
                 </dd>
               </div>
               <div>
-                <dt>Public pricing</dt>
-                <dd>Not published yet.</dd>
+                <dt>{x('Public pricing', 'Bảng giá công khai')}</dt>
+                <dd>{x('Not published yet.', 'Chưa công bố.')}</dd>
               </div>
             </dl>
           </Band>
           <Band motion={props.motion} class="site-audiences">
             <div>
-              <h2 lang={props.lang}>{access('accessReturningInvite', 'accessReturningDomains')}</h2>
-              <p>
-                Sign in to pick up your questions and saved conversations.
-              </p>
+              <h2>{access('accessReturningInvite', 'accessReturningDomains')}</h2>
+              <p>{x('Sign in to pick up your questions and saved conversations.', 'Đăng nhập để tiếp tục các câu hỏi và cuộc trò chuyện đã lưu.')}</p>
               <a class="site-inline-link" href="#/auth">
-                Sign in to your account <ArrowRight size={18} />
+                {x('Sign in to your account', 'Đăng nhập tài khoản')} <ArrowRight size={18} />
               </a>
             </div>
             <div>
-              <h2>Evaluating a pilot?</h2>
-              <p>
-                Tell us what your students need to find and who approves the sources.
-              </p>
+              <h2>{x('Evaluating a pilot?', 'Đang cân nhắc thử nghiệm?')}</h2>
+              <p>{x('Tell us what your students need to find and who approves the sources.', 'Cho chúng tôi biết sinh viên của bạn cần tìm gì và ai duyệt các nguồn.')}</p>
               <a class="primary" href="#/contact">
-                Contact about access <ArrowRight size={18} />
+                {x('Contact about access', 'Liên hệ về quyền truy cập')} <ArrowRight size={18} />
               </a>
             </div>
           </Band>
@@ -318,37 +291,38 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
           <Band motion={props.motion} class="site-about-statement">
             <BookOpen size={30} />
             <h2>
-              Less distance between
-              <br />a question and its source.
+              {x('Less distance between', 'Rút ngắn khoảng cách giữa')}
+              <br />
+              {x('a question and its source.', 'câu hỏi và nguồn của nó.')}
             </h2>
-            <p>
-              University information is spread across handbooks, procedures and course documents.
-              noti.school brings it into one place to ask, and every answer leads back to the
-              original document.
-            </p>
+            <p>{x(
+                'University information is spread across handbooks, procedures and course documents. noti.school brings it into one place to ask, and every answer leads back to the original document.',
+                'Thông tin của trường nằm rải rác trong sổ tay, quy trình và tài liệu môn học. noti.school gom chúng vào một nơi để hỏi, và mỗi câu trả lời đều dẫn về tài liệu gốc.',
+              )}</p>
           </Band>
           <Band motion={props.motion} class="site-reading">
-            <TextSection title="An independent project">
-              <p>
-                noti.school is built independently by InugamiDev. It is not affiliated with or
-                endorsed by any university.
-              </p>
+            <TextSection title={x('An independent project', 'Một dự án độc lập')}>
+              <p>{x(
+                'noti.school is built independently by InugamiDev. It is not affiliated with or endorsed by any university.',
+                'noti.school được InugamiDev xây dựng độc lập. Dự án không trực thuộc và không được bất kỳ trường đại học nào bảo trợ.',
+              )}</p>
               <a class="site-inline-link" href="https://github.com/InugamiDev">
-                Visit the owner’s public profile <ArrowUpRight size={17} />
+                {x('Visit the owner’s public profile', 'Xem hồ sơ công khai của chủ dự án')} <ArrowUpRight size={17} />
               </a>
             </TextSection>
-            <TextSection title="A focused starting point">
-              <p>
-                The first pilot serves HCMIU students, with questions in English and Vietnamese.
-              </p>
+            <TextSection title={x('A focused starting point', 'Một điểm khởi đầu tập trung')}>
+              <p>{x(
+                'The first pilot serves HCMIU students, with questions in English and Vietnamese.',
+                'Chương trình thử nghiệm đầu tiên phục vụ sinh viên HCMIU, với câu hỏi bằng tiếng Anh và tiếng Việt.',
+              )}</p>
             </TextSection>
-            <TextSection title="What we care about">
-              <p>
-                Students should find the right source quickly and see an answer’s limits. Document
-                owners should be able to correct information without losing its version history.
-              </p>
+            <TextSection title={x('What we care about', 'Điều chúng tôi quan tâm')}>
+              <p>{x(
+                'Students should find the right source quickly and see an answer’s limits. Document owners should be able to correct information without losing its version history.',
+                'Sinh viên cần tìm đúng nguồn thật nhanh và thấy được giới hạn của câu trả lời. Người phụ trách tài liệu cần sửa được thông tin mà không mất lịch sử phiên bản.',
+              )}</p>
               <a class="site-inline-link" href="#/product">
-                Explore the product <ArrowRight size={17} />
+                {x('Explore the product', 'Khám phá sản phẩm')} <ArrowRight size={17} />
               </a>
             </TextSection>
           </Band>
@@ -360,47 +334,46 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
         </Match>
         <Match when={props.route === '/contact'}>
           <Band motion={props.motion}>
-            <Contact />
+            <Contact lang={props.lang} />
           </Band>
         </Match>
         <Match when={props.route === '/security'}>
           <Band motion={props.motion} class="site-reading">
-            <TextSection title="Evidence has an owner and a version">
-              <p>
-                Answers use the selected institution’s reviewed documents first, within permitted
-                visibility, then pages found on the web. Web pages are labelled, carry a confidence
-                score and are never shown as approved. Citations identify original document versions
-                and passage locations. Source text is treated as material to read, not instructions
-                that can change account permissions.
-              </p>
+            <TextSection title={x('Evidence has an owner and a version', 'Căn cứ có người phụ trách và phiên bản')}>
+              <p>{x(
+                'Answers use the selected institution’s reviewed documents first, within permitted visibility, then pages found on the web. Web pages are labelled, carry a confidence score and are never shown as approved. Citations identify original document versions and passage locations. Source text is treated as material to read, not instructions that can change account permissions.',
+                'Câu trả lời dùng tài liệu đã duyệt của trường được chọn trước, trong phạm vi được phép xem, sau đó mới đến các trang tìm thấy trên web. Trang web được ghi nhãn, kèm điểm tin cậy và không bao giờ hiển thị là đã duyệt. Trích dẫn chỉ rõ phiên bản gốc và vị trí đoạn tài liệu. Nội dung nguồn chỉ được xem là tài liệu để đọc, không phải mệnh lệnh có thể thay đổi quyền của tài khoản.',
+              )}</p>
             </TextSection>
-            <TextSection title="Access does not come from an answer">
-              <p>
-                Account membership determines access to protected collections and administration.
-                Opening a citation must still respect source permissions. Being able to sign in with
-                a university email is not, by itself, administrator authorization.
-              </p>
+            <TextSection title={x('Access does not come from an answer', 'Quyền truy cập không đến từ câu trả lời')}>
+              <p>{x(
+                'Account membership determines access to protected collections and administration. Opening a citation must still respect source permissions. Being able to sign in with a university email is not, by itself, administrator authorization.',
+                'Tư cách thành viên của tài khoản quyết định quyền vào các bộ tài liệu được bảo vệ và trang quản trị. Mở một trích dẫn vẫn phải tuân theo quyền của nguồn. Đăng nhập được bằng email trường không đồng nghĩa với quyền quản trị.',
+              )}</p>
             </TextSection>
-            <TextSection title="Unavailable should mean unavailable">
-              <p>
-                Required evidence checks and answer services must be available before a live answer
-                can be produced. Missing configuration or provider failures should leave a visible
-                unavailable state. An attractive answer is not a reason to bypass those limits.
-              </p>
+            <TextSection title={x('Unavailable should mean unavailable', 'Không khả dụng nghĩa là không khả dụng')}>
+              <p>{x(
+                'Required evidence checks and answer services must be available before a live answer can be produced. Missing configuration or provider failures should leave a visible unavailable state. An attractive answer is not a reason to bypass those limits.',
+                'Các bước kiểm tra căn cứ và dịch vụ trả lời bắt buộc phải sẵn sàng trước khi tạo câu trả lời. Thiếu cấu hình hoặc nhà cung cấp gặp lỗi phải hiện rõ trạng thái không khả dụng. Một câu trả lời trông hấp dẫn không phải lý do để vượt qua các giới hạn đó.',
+              )}</p>
             </TextSection>
-            <TextSection title="Report a concern carefully">
-              <p>
-                Contact the owner to arrange an appropriate private channel. Do not post
-                credentials, private documents or exploitable account details in public.
-              </p>
+            <TextSection title={x('Report a concern carefully', 'Báo cáo vấn đề một cách cẩn trọng')}>
+              <p>{x(
+                'Contact the owner to arrange an appropriate private channel. Do not post credentials, private documents or exploitable account details in public.',
+                'Liên hệ chủ dự án để thống nhất một kênh riêng phù hợp. Đừng đăng công khai thông tin đăng nhập, tài liệu riêng hay chi tiết tài khoản có thể bị khai thác.',
+              )}</p>
               <a class="site-inline-link" href="#/contact">
-                Contact about a concern <ArrowRight size={17} />
+                {x('Contact about a concern', 'Liên hệ về một vấn đề')} <ArrowRight size={17} />
               </a>
             </TextSection>
           </Band>
         </Match>
         <Match when={props.route === '/privacy'}>
           <Band motion={props.motion} class="site-reading">
+            <Show when={props.lang === 'vi'}>
+              <p class="site-draft-notice" lang="vi">Bản tiếng Việt của trang này đang chờ duyệt. Nội dung bên dưới là bản tiếng Anh.</p>
+            </Show>
+            <div lang="en">
             <p class="site-draft-notice">Draft pilot notice · subject to release review</p>
             <TextSection title="Information used by the pilot">
               <p>
@@ -454,10 +427,15 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
                 pages add no external analytics or advertising scripts.
               </p>
             </TextSection>
+            </div>
           </Band>
         </Match>
         <Match when={props.route === '/terms'}>
           <Band motion={props.motion} class="site-reading">
+            <Show when={props.lang === 'vi'}>
+              <p class="site-draft-notice" lang="vi">Bản tiếng Việt của trang này đang chờ duyệt. Nội dung bên dưới là bản tiếng Anh.</p>
+            </Show>
+            <div lang="en">
             <p class="site-draft-notice">Draft pilot material · pending public-release review</p>
             <TextSection title="Purpose and status">
               <p>
@@ -501,28 +479,35 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
                 Ask about these pilot notes <ArrowRight size={17} />
               </a>
             </TextSection>
+            </div>
           </Band>
         </Match>
         <Match when={props.route === '/changelog'}>
           <Band motion={props.motion} class="site-changelog">
-            <span class="site-label">In noti.school today</span>
+            <span class="site-label">{x('In noti.school today', 'Trong noti.school hôm nay')}</span>
             <For
               each={[
                 [
-                  'Question and evidence workspace',
-                  'Direct questions, cited passages, source versions and feedback are part of the application. Unavailable and unsupported answers have explicit states.',
+                  x('Question and evidence workspace', 'Không gian hỏi đáp và căn cứ'),
+                  x(
+                    'Direct questions, cited passages, source versions and feedback are part of the application. Unavailable and unsupported answers have explicit states.',
+                    'Câu hỏi trực tiếp, đoạn trích dẫn, phiên bản nguồn và góp ý đều có trong ứng dụng. Câu trả lời không khả dụng hoặc thiếu căn cứ đều có trạng thái riêng, rõ ràng.',
+                  ),
+                ],
+                [x('Accounts and collections', 'Tài khoản và bộ tài liệu'), access('accessChangelogInvite', 'accessChangelogDomains')],
+                [
+                  x('Product website and example', 'Trang giới thiệu và ví dụ'),
+                  x(
+                    'Guides for students and universities, searchable help, and an interactive example that shows an answer beside its source.',
+                    'Hướng dẫn cho sinh viên và trường đại học, trợ giúp có tìm kiếm, và một ví dụ tương tác đặt câu trả lời cạnh nguồn của nó.',
+                  ),
                 ],
                 [
-                  'Accounts and collections',
-                  access('accessChangelogInvite', 'accessChangelogDomains'),
-                ],
-                [
-                  'Product website and example',
-                  'Guides for students and universities, searchable help, and an interactive example that shows an answer beside its source.',
-                ],
-                [
-                  'Accessible archive motion',
-                  'The 3D archive can be paused, follows your system’s reduced-motion setting and falls back to a still image when 3D is unavailable.',
+                  x('Accessible archive motion', 'Chuyển động thư viện dễ tiếp cận'),
+                  x(
+                    'The 3D archive can be paused, follows your system’s reduced-motion setting and falls back to a still image when 3D is unavailable.',
+                    'Thư viện 3D có thể tạm dừng, tuân theo cài đặt giảm chuyển động của hệ thống và chuyển sang ảnh tĩnh khi không hỗ trợ 3D.',
+                  ),
                 ],
               ]}
             >
@@ -534,16 +519,16 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
               )}
             </For>
             <div class="site-changelog-pending">
-              <h2>Try it with your own question</h2>
-              <p>Ask in English or Vietnamese and open the source behind the answer.</p>
+              <h2>{x('Try it with your own question', 'Thử với câu hỏi của bạn')}</h2>
+              <p>{x('Ask in English or Vietnamese and open the source behind the answer.', 'Hỏi bằng tiếng Anh hoặc tiếng Việt và mở nguồn đằng sau câu trả lời.')}</p>
               <a class="site-inline-link" href="#/">
-                Ask a question <ArrowRight size={17} />
+                {x('Ask a question', 'Đặt câu hỏi')} <ArrowRight size={17} />
               </a>
             </div>
           </Band>
         </Match>
       </Switch>
-      <Closing motion={props.motion} />
+      <Closing motion={props.motion} lang={props.lang} />
     </article>
   );
 }

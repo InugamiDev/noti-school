@@ -271,7 +271,7 @@ export function Story(props: { motion: boolean; lang: Lang }) {
         <div class="story-stage fx-card" aria-hidden="true" data-active={pinned() ? active() : 2}>
           <div class="sv" data-step="0">
             <div class="sv-composer">
-              <span class="sv-typed">How do I register for a course?</span>
+              <span class="sv-typed">{props.lang === 'vi' ? 'Tôi đăng ký môn học như thế nào?' : 'How do I register for a course?'}</span>
               <span class="sv-caret" />
             </div>
             <div class="sv-langs">
@@ -281,14 +281,14 @@ export function Story(props: { motion: boolean; lang: Lang }) {
           </div>
           <div class="sv" data-step="1">
             <div class="sv-docs">
-              <For each={['Student handbook', 'Course guide', 'Forms & procedures']}>
+              <For each={props.lang === 'vi' ? ['Sổ tay sinh viên', 'Hướng dẫn môn học', 'Biểu mẫu & quy trình'] : ['Student handbook', 'Course guide', 'Forms & procedures']}>
                 {(title, i) => (
                   <div class="sv-doc" style={{ '--i': i() }}>
                     <strong>{title}</strong>
                     <i />
                     <i />
                     <i />
-                    {i() === 0 ? <em>Approved</em> : null}
+                    {i() === 0 ? <em>{props.lang === 'vi' ? 'Đã duyệt' : 'Approved'}</em> : null}
                   </div>
                 )}
               </For>
@@ -297,22 +297,22 @@ export function Story(props: { motion: boolean; lang: Lang }) {
           </div>
           <div class="sv" data-step="2">
             <div class="sv-passage">
-              <strong>Example University handbook</strong>
+              <strong>{props.lang === 'vi' ? 'Sổ tay Trường Đại học Mẫu' : 'Example University handbook'}</strong>
               <i />
               <i class="mark" />
               <i />
               <i class="short" />
               <span class="sv-cite">
-                <b>1</b> Current edition · page 14
+                <b>1</b> {props.lang === 'vi' ? 'Ấn bản hiện hành · trang 14' : 'Current edition · page 14'}
               </span>
             </div>
           </div>
           <div class="sv" data-step="3">
             <div class="sv-abstain">
               <SearchX size={28} />
-              <strong>Not enough evidence</strong>
-              <span>No document or web page covers this yet.</span>
-              <span class="sv-next">Browse sources · Ask the responsible office</span>
+              <strong>{t(props.lang, 'notEnoughEvidence')}</strong>
+              <span>{props.lang === 'vi' ? 'Chưa có tài liệu hay trang web nào đề cập điều này.' : 'No document or web page covers this yet.'}</span>
+              <span class="sv-next">{props.lang === 'vi' ? 'Xem tài liệu · Hỏi phòng ban phụ trách' : 'Browse sources · Ask the responsible office'}</span>
             </div>
           </div>
         </div>
@@ -355,17 +355,20 @@ export function Marquee() {
   );
 }
 
-const statement =
-  'Every answer shows its sources. Every source shows its version. And when nothing covers your question, noti.school says so.';
+const statement = {
+  en: 'Every answer shows its sources. Every source shows its version. And when nothing covers your question, noti.school says so.',
+  vi: 'Mỗi câu trả lời đều ghi nguồn. Mỗi nguồn đều ghi phiên bản. Và khi chưa có tài liệu nào đề cập câu hỏi của bạn, noti.school sẽ nói rõ.',
+};
+const accent = { en: /sources|version|says/, vi: /nguồn|bản|rõ/ };
 
 /** A large statement whose words light up as it scrolls through the screen. Fully lit without motion. */
-export function Kinetic(props: { motion: boolean }) {
+export function Kinetic(props: { motion: boolean; lang: Lang }) {
   let root!: HTMLElement;
-  const words = statement.split(' ');
-  const [lit, setLit] = createSignal(words.length);
+  const words = () => statement[props.lang].split(' ');
+  const [lit, setLit] = createSignal(words().length);
   createEffect(() => {
     if (!props.motion) {
-      setLit(words.length);
+      setLit(words().length);
       return;
     }
     let frame = 0;
@@ -373,7 +376,7 @@ export function Kinetic(props: { motion: boolean }) {
       frame = 0;
       const r = root.getBoundingClientRect();
       const p = clamp((innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.35));
-      setLit(Math.round(p * words.length));
+      setLit(Math.round(p * words().length));
     };
     const queue = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -388,12 +391,12 @@ export function Kinetic(props: { motion: boolean }) {
     });
   });
   return (
-    <section ref={root} class="site-kinetic" aria-label="Our promise">
+    <section ref={root} class="site-kinetic" aria-label={props.lang === 'vi' ? 'Cam kết của chúng tôi' : 'Our promise'} lang={props.lang}>
       <p>
-        <For each={words}>
+        <For each={words()}>
           {(word, i) => (
             <>
-              <span class="kw" data-lit={i() < lit()} data-accent={/sources|version|says/.test(word)}>
+              <span class="kw" data-lit={i() < lit()} data-accent={accent[props.lang].test(word)}>
                 {word}
               </span>{' '}
             </>

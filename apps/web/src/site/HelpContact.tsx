@@ -4,10 +4,20 @@ import { ArrowUpRight, Search, ArrowRight } from 'lucide-solid';
 import { questions } from './Sections';
 import type { Lang } from '../ui/format';
 import type { Access } from './access';
+import { t, tx } from '../ui/i18n';
+
+const categories = [
+  { value: 'All', vi: 'Tất cả' },
+  { value: 'Answers', vi: 'Câu trả lời' },
+  { value: 'Sources', vi: 'Tài liệu' },
+  { value: 'Accounts', vi: 'Tài khoản' },
+  { value: 'Pilot', vi: 'Thử nghiệm' },
+] as const;
 
 export function Help(props: { lang: Lang; access: Access }) {
   const [query, setQuery] = createSignal('');
   const [category, setCategory] = createSignal('All');
+  const x = (en: string, vi: string) => tx(props.lang, en, vi);
   const results = createMemo(() => {
     const term = query().trim().toLocaleLowerCase();
     return questions(props.lang, props.access).filter(
@@ -17,9 +27,9 @@ export function Help(props: { lang: Lang; access: Access }) {
     );
   });
   return (
-    <div class="site-help">
+    <div class="site-help" lang={props.lang}>
       <div class="site-help-tools">
-        <label for="help-search">Search help</label>
+        <label for="help-search">{x('Search help', 'Tìm trong trợ giúp')}</label>
         <div class="site-search">
           <Search size={18} />
           <input
@@ -27,21 +37,21 @@ export function Help(props: { lang: Lang; access: Access }) {
             type="search"
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
-            placeholder="Try sources, Vietnamese or sign in"
+            placeholder={x('Try sources, Vietnamese or sign in', 'Thử: tài liệu, tiếng Việt, đăng nhập')}
           />
         </div>
-        <div class="site-help-categories" role="group" aria-label="Help categories">
-          <For each={['All', 'Answers', 'Sources', 'Accounts', 'Pilot']}>
+        <div class="site-help-categories" role="group" aria-label={x('Help categories', 'Nhóm trợ giúp')}>
+          <For each={categories}>
             {(item) => (
-              <button aria-pressed={category() === item} onClick={() => setCategory(item)}>
-                {item}
+              <button aria-pressed={category() === item.value} onClick={() => setCategory(item.value)}>
+                {x(item.value, item.vi)}
               </button>
             )}
           </For>
         </div>
       </div>
       <p role="status" class="site-fine">
-        {results().length} {results().length === 1 ? 'answer' : 'answers'} found
+        {props.lang === 'vi' ? `Tìm thấy ${results().length} câu trả lời` : `${results().length} ${results().length === 1 ? 'answer' : 'answers'} found`}
       </p>
       <div class="site-faq">
         <For each={results()}>
@@ -58,18 +68,18 @@ export function Help(props: { lang: Lang; access: Access }) {
       </div>
       <Show when={!results().length}>
         <div class="site-empty">
-          <h2>No matching help articles.</h2>
-          <p>Try a broader phrase or another category. You can also contact us.</p>
+          <h2>{x('No matching help articles.', 'Không có bài trợ giúp phù hợp.')}</h2>
+          <p>{x('Try a broader phrase or another category. You can also contact us.', 'Thử cụm từ rộng hơn hoặc nhóm khác. Bạn cũng có thể liên hệ với chúng tôi.')}</p>
           <button
             onClick={() => {
               setQuery('');
               setCategory('All');
             }}
           >
-            Clear filters
+            {x('Clear filters', 'Xóa bộ lọc')}
           </button>
           <a class="site-inline-link" href="#/contact">
-            Contact us <ArrowRight size={16} />
+            {x('Contact us', 'Liên hệ')} <ArrowRight size={16} />
           </a>
         </div>
       </Show>
@@ -77,63 +87,70 @@ export function Help(props: { lang: Lang; access: Access }) {
   );
 }
 
-export function Contact() {
-  const [topic, setTopic] = createSignal('Pilot access');
+const topics = [
+  {
+    value: 'Pilot access',
+    vi: 'Tham gia thử nghiệm',
+    en_detail: 'Describe your role, what you want to learn from the pilot and whether you need student or institutional access.',
+    vi_detail: 'Mô tả vai trò của bạn, điều bạn muốn tìm hiểu từ chương trình thử nghiệm và bạn cần quyền truy cập cho sinh viên hay cho trường.',
+  },
+  {
+    value: 'Institutional documents',
+    vi: 'Tài liệu của trường',
+    en_detail: 'Describe the document types, who owns them and who can review updates. Start with public document titles, not private attachments.',
+    vi_detail: 'Mô tả loại tài liệu, ai phụ trách và ai có thể duyệt bản cập nhật. Hãy bắt đầu bằng tên các tài liệu công khai, không gửi tệp đính kèm riêng tư.',
+  },
+  {
+    value: 'Incorrect answer',
+    vi: 'Câu trả lời sai',
+    en_detail: 'Identify the question topic, questionable claim and source title or version. Leave out private conversation text and personal records.',
+    vi_detail: 'Nêu chủ đề câu hỏi, nhận định đáng ngờ và tên hoặc phiên bản của nguồn. Đừng kèm nội dung trò chuyện riêng hay hồ sơ cá nhân.',
+  },
+  {
+    value: 'Account or privacy concern',
+    vi: 'Tài khoản hoặc quyền riêng tư',
+    en_detail: 'Ask for a suitable private contact method first. Never post passwords, session links, tokens or student records.',
+    vi_detail: 'Hãy hỏi trước một kênh liên hệ riêng phù hợp. Không bao giờ đăng mật khẩu, liên kết phiên, mã truy cập hay hồ sơ sinh viên.',
+  },
+] as const;
+
+export function Contact(props: { lang: Lang }) {
+  const x = (en: string, vi: string) => tx(props.lang, en, vi);
+  const [topic, setTopic] = createSignal<string>('Pilot access');
+  const current = () => topics.find((item) => item.value === topic()) ?? topics[0];
   return (
-    <div class="site-contact-grid">
+    <div class="site-contact-grid" lang={props.lang}>
       <div>
-        <h2>Get in touch.</h2>
+        <h2>{x('Get in touch.', 'Liên hệ.')}</h2>
         <p>
-          noti.school is built by InugamiDev. Reach out through the contact options on GitHub.
+          {x(
+            'Universities can request a space directly; it reaches the operator for review. For anything else, noti.school is built by InugamiDev and reachable through GitHub.',
+            'Trường đại học có thể gửi yêu cầu mở không gian trực tiếp; yêu cầu sẽ đến người vận hành để xem xét. Với các vấn đề khác, noti.school do InugamiDev xây dựng và có thể liên hệ qua GitHub.',
+          )}
         </p>
-        <a class="primary" href="https://github.com/InugamiDev">
-          Open GitHub profile <ArrowUpRight size={18} />
-        </a>
-        <p class="site-fine">
-          Please don’t post passwords or personal records in public.
-        </p>
+        <div class="site-actions">
+          <a class="primary" href="#/universities">
+            {t(props.lang, 'requestTitle')} <ArrowRight size={18} />
+          </a>
+          <a class="site-inline-link" href="https://github.com/InugamiDev">
+            {x('Open GitHub profile', 'Mở hồ sơ GitHub')} <ArrowUpRight size={18} />
+          </a>
+        </div>
+        <p class="site-fine">{x('Please don’t post passwords or personal records in public.', 'Vui lòng không đăng mật khẩu hay hồ sơ cá nhân ở nơi công khai.')}</p>
       </div>
       <div class="site-contact-prep">
         <Select
           id="contact-topic"
-          label="What would you like to discuss?"
+          label={x('What would you like to discuss?', 'Bạn muốn trao đổi về điều gì?')}
           value={topic()}
           onChange={setTopic}
-          options={[
-            'Pilot access',
-            'Institutional documents',
-            'Incorrect answer',
-            'Account or privacy concern',
-          ].map((value) => ({ value, label: value }))}
+          options={topics.map((item) => ({ value: item.value, label: x(item.value, item.vi) }))}
         />
         <div aria-live="polite" class="site-contact-guidance">
-          <h3>Useful details to prepare</h3>
-          <Show when={topic() === 'Pilot access'}>
-            <p>
-              Describe your role, what you want to learn from the pilot and whether you need student
-              or institutional access.
-            </p>
-          </Show>
-          <Show when={topic() === 'Institutional documents'}>
-            <p>
-              Describe the document types, who owns them and who can review updates. Start with
-              public document titles, not private attachments.
-            </p>
-          </Show>
-          <Show when={topic() === 'Incorrect answer'}>
-            <p>
-              Identify the question topic, questionable claim and source title or version. Leave out
-              private conversation text and personal records.
-            </p>
-          </Show>
-          <Show when={topic() === 'Account or privacy concern'}>
-            <p>
-              Ask for a suitable private contact method first. Never post passwords, session links,
-              tokens or student records.
-            </p>
-          </Show>
+          <h3>{x('Useful details to prepare', 'Thông tin nên chuẩn bị')}</h3>
+          <p>{props.lang === 'vi' ? current().vi_detail : current().en_detail}</p>
         </div>
-        <p class="site-fine">This selection stays on this page. Nothing is sent.</p>
+        <p class="site-fine">{x('This selection stays on this page. Nothing is sent.', 'Lựa chọn này chỉ nằm trên trang. Không có gì được gửi đi.')}</p>
       </div>
     </div>
   );

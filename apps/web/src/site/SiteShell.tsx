@@ -77,7 +77,7 @@ const resourceLinks: readonly NavLink[] = [
 const linkText = (lang: Lang, label: NavLink[0]) => (label === 'GitHub' ? label : t(lang, label));
 
 // intent: preserve direct workspace entry while expanding product navigation; status: implemented.
-export function SiteHeader(props: { route: string; signedIn: boolean; app?: boolean; lang: Lang }) {
+export function SiteHeader(props: { route: string; signedIn: boolean; app?: boolean; lang: Lang; setLang: (lang: Lang) => void }) {
   const label = (key: StringKey) => t(props.lang, key);
   const [open, setOpen] = createSignal(false);
   const [resources, setResources] = createSignal(false);
@@ -166,6 +166,16 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
         </div>
       </nav>
       <nav class="site-workspace" aria-label={label('navMainLabel')}>
+        {/* One tap switches the whole interface; the short code keeps the bar narrow on phones. */}
+        <button
+          class="site-lang"
+          lang={props.lang === 'vi' ? 'en' : 'vi'}
+          aria-label={props.lang === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+          title={props.lang === 'vi' ? 'English' : 'Tiếng Việt'}
+          onClick={() => props.setLang(props.lang === 'vi' ? 'en' : 'vi')}
+        >
+          {props.lang === 'vi' ? 'EN' : 'VI'}
+        </button>
         <a href="#/sources" aria-current={props.route.startsWith('/sources') ? 'page' : undefined}>
           {label('navSources')}
         </a>
