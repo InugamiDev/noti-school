@@ -32,7 +32,7 @@ pub(crate) async fn assemble_in(
     id: Uuid,
     user: &str,
 ) -> Result<Value> {
-    let mut answer:Value=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'conversation_id',a.conversation_id,'institution_id',a.institution_id,'status',a.status,'language',a.language,'claims',a.claims,'explanation',a.explanation,'created_at',a.created_at) FROM product.answers a JOIN product.conversations c ON c.institution_id=a.institution_id AND c.id=a.conversation_id JOIN product.memberships m ON m.institution_id=c.institution_id AND m.user_id=c.user_id AND m.revoked_at IS NULL WHERE a.institution_id=$1 AND a.id=$2 AND c.user_id=$3 AND c.created_at>now()-interval '30 days'")
+    let mut answer:Value=sqlx::query_scalar("SELECT jsonb_build_object('id',a.id,'conversation_id',a.conversation_id,'institution_id',a.institution_id,'status',a.status,'language',a.language,'claims',a.claims,'explanation',a.explanation,'question',a.question,'created_at',a.created_at) FROM product.answers a JOIN product.conversations c ON c.institution_id=a.institution_id AND c.id=a.conversation_id JOIN product.memberships m ON m.institution_id=c.institution_id AND m.user_id=c.user_id AND m.revoked_at IS NULL WHERE a.institution_id=$1 AND a.id=$2 AND c.user_id=$3 AND c.created_at>now()-interval '30 days'")
         .bind(i).bind(id).bind(user).fetch_optional(&mut *db).await?.ok_or(Error("not_found"))?;
     let evidence: Vec<Value> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "{EVIDENCE} AND e.answer_id=$3 ORDER BY e.id LIMIT 51"

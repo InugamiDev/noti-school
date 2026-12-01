@@ -442,7 +442,7 @@ export default function App() {
     const items = restored();
     const last = items?.at(-1);
     if (!last || untrack(turns).length) return;
-    setTurns(items!.map((a) => ({ key: a.id, question: questionFor(a.id), answer: a })));
+    setTurns(items!.map((a) => ({ key: a.id, question: questionFor(a.id) ?? a.question, answer: a })));
     setAnswer(last);
     setConversation({ id: last.conversation_id, institution: last.institution_id });
   });

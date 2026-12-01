@@ -44,7 +44,7 @@ export const ANSWER_WAIT_MS = 155000;
 const questionText = text.max(QUESTION_MAX_CHARACTERS).regex(/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$/);
 export const AskRequest = object({ institution_id: id, question: questionText, language: Language, conversation_id: id.optional(), discover: z.boolean().default(false) });
 export const Claim = object({ text: text.max(8000), evidence_ids: z.array(id).min(1).max(20), confidence: probability.nullable() });
-export const Answer = object({ id, conversation_id: id, institution_id: id, status: z.enum(['answered', 'qualified', 'abstained']), language: Language, claims: z.array(Claim).max(50), evidence: z.array(Evidence).max(50), explanation: z.string().max(4000).nullable(), confidence: probability.nullable(), created_at: time });
+export const Answer = object({ id, conversation_id: id, institution_id: id, status: z.enum(['answered', 'qualified', 'abstained']), language: Language, claims: z.array(Claim).max(50), evidence: z.array(Evidence).max(50), explanation: z.string().max(4000).nullable(), question: questionText.optional(), confidence: probability.nullable(), created_at: time });
 export function validateAnswer(value: unknown) {
   const answer = Answer.parse(value);
   const evidenceIds = new Set(answer.evidence.map(e => e.id));

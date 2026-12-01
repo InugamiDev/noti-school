@@ -107,18 +107,19 @@ function ConversationRow(props: {
   open: () => void;
 }) {
   // Titles come from questions asked in this tab; otherwise the first answer previews the topic.
-  const known = conversationTitle(props.row.id);
   const [preview] = createRemoteResource(
     () => ({ institution: props.row.institution_id, id: props.row.id }),
     (key) => get(scoped(key.institution, '/conversations/{conversation_id}/answers', { conversation_id: key.id }), 'AnswerPage'),
   );
-  const snippet = () => (known ? undefined : preview()?.items[0]?.claims[0]?.text);
+  // The API returns the owner's own question; the in-tab memory covers an answer still in flight.
+  const known = () => conversationTitle(props.row.id) ?? preview()?.items[0]?.question;
+  const snippet = () => preview()?.items[0]?.claims[0]?.text;
   const turns = () => preview()?.items.length;
   return (
     <li class="stagger-in" style={{ '--i': props.index }}>
       <a class="conversation-row" href={`#/answer/${props.row.id}`} onClick={props.open}>
         <span class="conversation-text">
-          <strong>{known ?? fallbackTitle(props.row.created_at, props.lang)}</strong>
+          <strong>{known() ?? fallbackTitle(props.row.created_at, props.lang)}</strong>
           <Show when={snippet()}>
             <span class="conversation-snippet">{snippet()}</span>
           </Show>
