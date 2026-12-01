@@ -10,7 +10,6 @@ import { enter } from './ui/motion';
 import { Loader } from './ui/Loader';
 import type { Lang } from './ui/format';
 import { fill, t, type StringKey } from './ui/i18n';
-import { ExampleCitation } from './site/ProductExample';
 import './ui/account.css';
 
 // intent: the account page. Signed out it is one card whose content follows what the server
@@ -600,7 +599,7 @@ export default function Auth(props: {
           </ul>
         </Show>
       </div>
-      {/* The stage holds the card; it has no content of its own. */}
+      {/* The stage only gives the glass card something to sit on; it has no content of its own. */}
       <div class="auth-stage">
       <div class="auth-card">
         <div class="auth-card-top">
@@ -1117,12 +1116,6 @@ export default function Auth(props: {
         </Show>
       </div>
       </div>
-      {/* Registrar: beside the form, what an answer looks like (a labelled fictional example). Wide screens only. */}
-      <Show when={!props.authenticated}>
-        <div class="auth-example">
-          <ExampleCitation lang={props.lang} />
-        </div>
-      </Show>
     </section>
   );
 }

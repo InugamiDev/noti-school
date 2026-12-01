@@ -83,12 +83,9 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
   // Access wording follows the registration mode the server reports (see access.ts).
   const access = (invite: Parameters<typeof t>[1], domains: Parameters<typeof t>[1]) => t(props.lang, byRegistration(props, invite, domains));
   return (
-    // The page copy is English for now; parts already translated carry lang={props.lang} themselves,
-    // so assistive technology reads each part in its own language.
     <article
       class={`site-content site-page site-page-${props.route.slice(1)}`}
       data-site-page={props.route.slice(1)}
-      lang="en"
     >
       <div class="site-page-heading">
         <span class="site-label">{intro()[0]}</span>
@@ -100,7 +97,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
       <Switch>
         <Match when={props.route === '/product'}>
           <Band motion={props.motion} class="site-product-example">
-            <div class="site-example-wide"><ProductExample lang={props.lang} /></div>
+            <ProductExample />
           </Band>
           <Band motion={props.motion} class="site-reading">
             <TextSection title="From question to context">
@@ -144,7 +141,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
                 pages.
               </p>
             </div>
-            <DocumentRows lang={props.lang} />
+            <DocumentRows />
           </Band>
         </Match>
         <Match when={props.route === '/students'}>
@@ -220,7 +217,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
                 reviewable slice of university information.
               </p>
             </div>
-            <Workflow lang={props.lang} />
+            <Workflow />
           </Band>
           <Band motion={props.motion} class="site-reading">
             <TextSection title="Define a pilot worth learning from">
@@ -546,7 +543,7 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
           </Band>
         </Match>
       </Switch>
-      <Closing lang={props.lang} />
+      <Closing motion={props.motion} />
     </article>
   );
 }

@@ -1,8 +1,19 @@
 import { For, type JSX } from 'solid-js';
 
-/** A hairline ring beside announced status text. Decorative; still when motion is off. */
+const tile = 'M16 0H48C56.8 0 64 7.2 64 16V48C64 56.8 56.8 64 48 64H16C7.2 64 0 56.8 0 48V16C0 7.2 7.2 0 16 0Z';
+
+/** The "n." mark as a loader: a drop settles into the tile, the n draws, the dot pops, and it
+ *  lifts off to repeat. Still under reduced motion or the pause control (a plain tile). */
 export function Loader(props: { size?: 'sm' | 'md'; class?: string }) {
-  return <span class={`loader loader-${props.size ?? 'md'} ${props.class ?? ''}`} aria-hidden="true" />;
+  return (
+    <span class={`loader loader-${props.size ?? 'md'} ${props.class ?? ''}`} aria-hidden="true">
+      <svg viewBox="0 0 64 64">
+        <path class="loader-shape" d={tile} />
+        <path class="loader-n" d="M17 49V21M17 33q0-12 11-12t11 12v16" />
+        <circle class="loader-dot" cx="51" cy="44.5" r="5.5" />
+      </svg>
+    </span>
+  );
 }
 
 /** Visible, announced progress text with the loader. */

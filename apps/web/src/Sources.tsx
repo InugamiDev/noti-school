@@ -8,7 +8,7 @@ import Pagination, { pageSuffix } from './Pagination';
 import { SourceRow, formatLabel, type SourceItem, type VersionItem } from './CollectionPreview';
 import { DownloadButton, fileName } from './ui/Download';
 import { formatDate, type Lang } from './ui/format';
-import { fill, t } from './ui/i18n';
+import { t } from './ui/i18n';
 import { ConfidenceDetails } from './ui/Confidence';
 import { FetchedDate, OriginTag } from './ui/Origin';
 import './ui/sources.css';
@@ -30,116 +30,30 @@ export const documentHref = (sourceId: string, versionId: string, locate?: { pag
 };
 
 /** Student-facing wording for review states; approved needs no extra words. */
-const statusWords: Record<Lang, Record<VersionItem['status'], string>> = {
-  en: {
-    draft: 'Draft · not yet published',
-    quarantined: 'Held for safety checks',
-    pending_review: 'Awaiting review',
-    approved: '',
-    archived: '',
-    failed: 'Could not be processed',
-  },
-  vi: {
-    draft: 'Bản nháp · chưa công bố',
-    quarantined: 'Đang tạm giữ để kiểm tra an toàn',
-    pending_review: 'Đang chờ duyệt',
-    approved: '',
-    archived: '',
-    failed: 'Không xử lý được',
-  },
+const statusWords: Record<VersionItem['status'], string> = {
+  draft: 'Draft · not yet published',
+  quarantined: 'Held for safety checks',
+  pending_review: 'Awaiting review',
+  approved: '',
+  archived: '',
+  failed: 'Could not be processed',
 };
-const indexingWords: Record<Lang, Record<VersionItem['indexing'], string>> = {
-  en: {
-    pending: 'Being prepared for search',
-    running: 'Being prepared for search',
-    ready: '',
-    failed: 'Not searchable right now',
-    disabled: 'Not used for answers',
-  },
-  vi: {
-    pending: 'Đang chuẩn bị để tìm kiếm',
-    running: 'Đang chuẩn bị để tìm kiếm',
-    ready: '',
-    failed: 'Hiện chưa tìm kiếm được',
-    disabled: 'Không dùng để trả lời',
-  },
+const indexingWords: Record<VersionItem['indexing'], string> = {
+  pending: 'Being prepared for search',
+  running: 'Being prepared for search',
+  ready: '',
+  failed: 'Not searchable right now',
+  disabled: 'Not used for answers',
 };
 
-// Page copy for the collection, a document's editions and the reader. The reader's shared words live in i18n.ts.
-const copy = {
-  en: {
-    intro: 'Original documents available to your account, with their current editions.',
-    allSources: 'All sources',
-    sourceDocument: 'Source document',
-    unavailable: 'The collection is unavailable. Please return when the institution list is available.',
-    opening: 'Opening the passage…',
-    loading: 'Loading sources…',
-    search: 'Search documents',
-    placeholder: 'Title, e.g. regulation',
-    filter: 'Filter by format',
-    allFormats: 'All formats',
-    pageOnly: 'Search covers the documents on this page.',
-    count: '{shown} of {total} documents',
-    none: 'No sources are available to your account yet.',
-    redeem: 'Redeem an invitation',
-    noneMiddle: ' from your institution, or ',
-    howAdded: 'read how collections are added',
-    noMatch: 'No documents on this page match',
-    thatFormat: ' that format',
-    clear: 'Clear search',
-    sourcePages: 'Source pages',
-    editions: 'Editions',
-    noEditions: 'No editions of this document are available yet.',
-    openVersion: 'Open original version',
-    versionPages: 'Version pages',
-    expired: 'Expired version · historical citation',
-    ended: 'Ended',
-    from: 'In effect from',
-    until: 'until',
-    untilOnly: 'In effect until',
-  },
-  vi: {
-    intro: 'Tài liệu gốc mà tài khoản của bạn được xem, kèm ấn bản hiện hành.',
-    allSources: 'Tất cả nguồn',
-    sourceDocument: 'Tài liệu nguồn',
-    unavailable: 'Chưa xem được thư viện tài liệu. Hãy quay lại khi danh sách trường đã sẵn sàng.',
-    opening: 'Đang mở đoạn trích…',
-    loading: 'Đang tải nguồn…',
-    search: 'Tìm tài liệu',
-    placeholder: 'Tên tài liệu, ví dụ: quy chế',
-    filter: 'Lọc theo định dạng',
-    allFormats: 'Mọi định dạng',
-    pageOnly: 'Chỉ tìm trong các tài liệu ở trang này.',
-    count: '{shown} trên {total} tài liệu',
-    none: 'Tài khoản của bạn chưa có nguồn nào.',
-    redeem: 'Dùng lời mời',
-    noneMiddle: ' từ trường của bạn, hoặc ',
-    howAdded: 'đọc cách thêm tài liệu vào thư viện',
-    noMatch: 'Không có tài liệu nào ở trang này khớp với',
-    thatFormat: ' định dạng đó',
-    clear: 'Xóa tìm kiếm',
-    sourcePages: 'Các trang nguồn',
-    editions: 'Các ấn bản',
-    noEditions: 'Tài liệu này chưa có ấn bản nào.',
-    openVersion: 'Mở bản gốc',
-    versionPages: 'Các trang ấn bản',
-    expired: 'Ấn bản đã hết hiệu lực · trích dẫn lịch sử',
-    ended: 'Hết hiệu lực ngày',
-    from: 'Có hiệu lực từ',
-    until: 'đến',
-    untilOnly: 'Có hiệu lực đến',
-  },
-} as const;
-
-export function validity(v: VersionItem, lang: Lang = 'en') {
-  const c = copy[lang];
-  if (ended(v)) return `${c.ended} ${formatDate(v.effective_until!, lang)}`;
+export function validity(v: VersionItem) {
+  if (ended(v)) return `Ended ${formatDate(v.effective_until!)}`;
   if (v.effective_from) {
-    const from = `${c.from} ${formatDate(v.effective_from, lang)}`;
-    return v.effective_until ? `${from} ${c.until} ${formatDate(v.effective_until, lang)}` : from;
+    const from = `In effect from ${formatDate(v.effective_from)}`;
+    return v.effective_until ? `${from} until ${formatDate(v.effective_until)}` : from;
   }
-  if (v.effective_until) return `${c.untilOnly} ${formatDate(v.effective_until, lang)}`;
-  return v.status === 'archived' ? '' : t(lang, 'inEffect');
+  if (v.effective_until) return `In effect until ${formatDate(v.effective_until)}`;
+  return v.status === 'archived' ? '' : t('en', 'inEffect');
 }
 
 export default function Sources(props: {
@@ -247,33 +161,34 @@ export default function Sources(props: {
   const error = () =>
     sources.error || source.error || evidence.error || versions.error || version.error || chunk.error;
   const lang = () => props.lang ?? 'en';
-  const c = () => copy[lang()];
   return (
     <section class="sources">
       <Show when={!props.citation && !props.source}>
-        <h1 tabIndex={-1}>{t(lang(), 'navSources')}</h1>
-        <p class="muted">{c().intro}</p>
+        <h1 tabIndex={-1}>Sources</h1>
+        <p class="muted">Original documents available to your account, with their current editions.</p>
       </Show>
       <Show when={props.source}>
         <a class="back-link" href="#/sources">
           <ArrowLeft size={16} aria-hidden="true" />
-          {c().allSources}
+          All sources
         </a>
         {/* Always rendered so route focus lands here; the title fills in once loaded. */}
         <h1 tabIndex={-1} class="source-title">
-          {source()?.title ?? c().sourceDocument}
+          {source()?.title ?? 'Source document'}
         </h1>
       </Show>
       <Show when={!props.institution}>
-        <p class="notice">{c().unavailable}</p>
+        <p class="notice">
+          The collection is unavailable. Please return when the institution list is available.
+        </p>
       </Show>
       <Show when={loading()}>
-        <LoadingStatus>{props.citation ? c().opening : c().loading}</LoadingStatus>
+        <LoadingStatus>{props.citation ? 'Opening the passage…' : 'Loading sources…'}</LoadingStatus>
         <SkeletonList rows={props.citation ? 1 : 4} />
       </Show>
       <Show when={error()}>
         <div class="notice" role="alert">
-          {errorText(error())} <a href="#/auth">{t(lang(), 'signIn')}</a>
+          {errorText(error())} <a href="#/auth">Sign in</a>
         </div>
       </Show>
       <Show when={sources()}>
@@ -282,7 +197,7 @@ export default function Sources(props: {
             <Show when={data().items.length}>
               <div class="source-filters">
                 <label class="source-search">
-                  <span class="source-search-label">{c().search}</span>
+                  <span class="source-search-label">Search documents</span>
                   <span class="source-search-field">
                     <Search size={18} aria-hidden="true" />
                     <input
@@ -290,20 +205,20 @@ export default function Sources(props: {
                       type="search"
                       value={query()}
                       onInput={(e) => setQuery(e.currentTarget.value)}
-                      placeholder={c().placeholder}
+                      placeholder="Title, e.g. regulation"
                       autocomplete="off"
                     />
                   </span>
                 </label>
                 <Show when={formats().length > 1}>
-                  <div class="format-chips" role="group" aria-label={c().filter}>
+                  <div class="format-chips" role="group" aria-label="Filter by format">
                     <button
                       type="button"
                       class="chip-button"
                       aria-pressed={format() === ''}
                       onClick={() => setFormat('')}
                     >
-                      {c().allFormats}
+                      All formats
                     </button>
                     <For each={formats()}>
                       {(kind) => (
@@ -313,20 +228,20 @@ export default function Sources(props: {
                           aria-pressed={format() === kind}
                           onClick={() => setFormat(format() === kind ? '' : kind)}
                         >
-                          {formatLabel(kind, lang())}
+                          {formatLabel(kind)}
                         </button>
                       )}
                     </For>
                   </div>
                 </Show>
                 <Show when={data().next_cursor || cursor()}>
-                  <p class="source-filter-hint">{c().pageOnly}</p>
+                  <p class="source-filter-hint">Search covers the documents on this page.</p>
                 </Show>
               </div>
             </Show>
             <Show when={filtering()}>
               <p class="source-count" role="status">
-                {fill(c().count, { shown: String(visible().length), total: String(data().items.length) })}
+                {visible().length} of {data().items.length} documents
               </p>
             </Show>
             <For
@@ -336,35 +251,33 @@ export default function Sources(props: {
                   when={filtering()}
                   fallback={
                     <div class="source-empty">
-                      <p>{c().none}</p>
+                      <p>No sources are available to your account yet.</p>
                       <p>
-                        <a href="#/auth">{c().redeem}</a>
-                        {c().noneMiddle}
-                        <a href="#/help">{c().howAdded}</a>.
+                        <a href="#/auth">Redeem an invitation</a> from your institution, or <a href="#/help">read how collections are added</a>.
                       </p>
                     </div>
                   }
                 >
                       <div class="source-empty">
                     <p>
-                      {c().noMatch}
-                      {query().trim() ? ` “${query().trim()}”` : c().thatFormat}.
+                      No documents on this page match
+                      {query().trim() ? ` “${query().trim()}”` : ' that format'}.
                     </p>
                     <button type="button" onClick={clearFilters}>
                       <X size={16} aria-hidden="true" />
-                      {c().clear}
+                      Clear search
                     </button>
                   </div>
                 </Show>
               }
             >
-              {(s, i) => <SourceRow source={s} index={i()} lang={lang()} />}
+              {(s, i) => <SourceRow source={s} index={i()} />}
             </For>
             <Pagination
               cursor={cursor()}
               next={data().next_cursor}
               change={changePage}
-              label={c().sourcePages}
+              label="Source pages"
             />
           </>
         )}
@@ -373,21 +286,21 @@ export default function Sources(props: {
         {(s) => (
           <>
             <p class="source-facts">
-              <span class="format-tag">{formatLabel(s().kind, lang())}</span>
+              <span class="format-tag">{formatLabel(s().kind)}</span>
               <Show when={safeLink(s().original_url)}>
                 {(url) => (
                   <a href={url()} target="_blank" rel="noopener noreferrer">
-                    {t(lang(), 'publisherPage')} <ExternalLink size={16} aria-hidden="true" />
+                    {t('en', 'publisherPage')} <ExternalLink size={16} aria-hidden="true" />
                   </a>
                 )}
               </Show>
             </p>
-            <h2 class="versions-heading">{c().editions}</h2>
+            <h2 class="versions-heading">Editions</h2>
             <For
               each={versions()?.items}
               fallback={
                 <Show when={versions()}>
-                  <p class="muted">{c().noEditions}</p>
+                  <p class="muted">No editions of this document are available yet.</p>
                 </Show>
               }
             >
@@ -395,7 +308,7 @@ export default function Sources(props: {
                 const isCurrent = () => v.id === s().current_version_id && v.status !== 'archived' && !ended(v);
                 const old = () => v.status === 'archived' || ended(v);
                 const note = () =>
-                  [statusWords[lang()][v.status], v.status === 'approved' ? indexingWords[lang()][v.indexing] : '']
+                  [statusWords[v.status], v.status === 'approved' ? indexingWords[v.indexing] : '']
                     .filter(Boolean)
                     .join(' · ');
                 return (
@@ -403,23 +316,23 @@ export default function Sources(props: {
                     <div class="version-head">
                       <h3>{v.label}</h3>
                       <Show when={isCurrent()}>
-                        <span class="chip chip-current">{t(lang(), 'current')}</span>
+                        <span class="chip chip-current">{t('en', 'current')}</span>
                       </Show>
                       <Show when={!isCurrent() && old()}>
-                        <span class="chip chip-old">{t(lang(), 'superseded')}</span>
+                        <span class="chip chip-old">{t('en', 'superseded')}</span>
                       </Show>
                     </div>
-                    <Show when={validity(v, lang())}>{(text) => <p>{text()}</p>}</Show>
+                    <Show when={validity(v)}>{(text) => <p>{text()}</p>}</Show>
                     <Show when={note()}>{(text) => <p class="version-note">{text()}</p>}</Show>
                     <div class="version-actions">
                       <a href={documentHref(s().id, v.id)}>
                         <BookOpen size={16} aria-hidden="true" />
-                        {c().openVersion}
+                        Open original version
                       </a>
                       <DownloadButton
                         href={scoped(props.institution, '/versions/{version_id}/file', { version_id: v.id })}
                         filename={fileName(s().title, v.label, s().kind)}
-                        label={`${t(lang(), 'downloadOriginal')} (${formatLabel(s().kind, lang())})`}
+                        label={`${t('en', 'downloadOriginal')} (${formatLabel(s().kind)})`}
                       />
                     </div>
                   </article>
@@ -434,7 +347,7 @@ export default function Sources(props: {
           cursor={versionCursor()}
           next={versions()?.next_cursor}
           change={setVersionCursor}
-          label={c().versionPages}
+          label="Version pages"
         />
       </Show>
       <Show when={evidence()}>
@@ -488,12 +401,9 @@ export default function Sources(props: {
                 </p>
               </Show>
               <Show when={expired()}>
-                <p class="notice">{c().expired}</p>
+                <p class="notice">Expired version · historical citation</p>
               </Show>
-              <div class="reader-passage">
-                <span class="mono">{t(lang(), 'citedPassage')}</span>
-                <blockquote class="settle">{e().quote}</blockquote>
-              </div>
+              <blockquote>{e().quote}</blockquote>
               <Show when={fuller()}>
                 {(text) => (
                   <details>

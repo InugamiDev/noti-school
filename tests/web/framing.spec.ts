@@ -15,15 +15,19 @@ for (const [width, height] of [[1440, 900], [1920, 1080], [1583, 805], [1366, 76
     await page.goto('/');
     await expect(page.locator('.hero h1')).toBeVisible();
     const measured = await page.evaluate(() => {
-      const hint = document.querySelector('.site-example-label')!.getBoundingClientRect();
+      const hint = document.querySelector('.section-number')!.getBoundingClientRect();
       const prompt = document.querySelector('.composer')!.getBoundingClientRect();
+      const pause = document.querySelector('.motion-control')!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector('.coverage')!);
+      const coverage = range.getBoundingClientRect();
       return { hintBottom: hint.bottom, overflow: document.documentElement.scrollWidth > innerWidth,
+        overlap: coverage.left < pause.right && coverage.right > pause.left && coverage.top < pause.bottom && coverage.bottom > pause.top,
         prompt: { left: prompt.left, right: prompt.right, bottom: prompt.bottom } };
     });
     expect(measured.overflow).toBe(false);
-    // The hero lists three example questions as full rows, so on the shortest phone the next section
-    // starts just below the fold; the composer itself must still be in the first screen everywhere.
-    if (height! >= 600) expect(measured.hintBottom).toBeLessThanOrEqual(height!);
+    expect(measured.overlap).toBe(false);
+    expect(measured.hintBottom).toBeLessThanOrEqual(height!);
     expect(measured.prompt.left).toBeGreaterThanOrEqual(0);
     expect(measured.prompt.right).toBeLessThanOrEqual(width!);
     expect(measured.prompt.bottom).toBeLessThanOrEqual(height!);

@@ -1,11 +1,17 @@
 # Implementation design contract
 
-`DESIGN.md` describes the Registrar system the client is built in. The reference board at `docs/design/references-2026-12.html` is the source for its direction, per-screen information architecture and the go-to-market checklist.
+The supplied docs/design/interaction-brief.md is the authoritative, already critiqued journey and composition contract. This file and the task ledger specialize it for the scoped client. The skill pipeline CLI was attempted but its read-only installation lacks commander; no harness install or modifications were performed.
 
-Journey: a student recognises the institution being searched, writes in English or Vietnamese, submits without an animation gate, receives final validated claims or a stated limitation, opens the source version and page beside the answer, follows up, or reports. Auth forms keep question drafts in tab session storage. Admin authority derives from the Me membership; unauthorised visitors see sign-in guidance, not fabricated controls or data.
+Source relevance: README/product spec supply student and university promises; interaction brief supplies folio corridor and stable prompt; contracts supply endpoint constraints only. The bitmap is reference/fallback, never an app screenshot.
 
-Anti-generic gate: no gradients, glass, pills, KPI cards, 3D scenes or mock policies. One composer is the primary tool. Repeated screens use ruled rows, tables and forms.
+Journey: student recognizes institution/coverage, writes in English or Vietnamese, submits without an animation gate, receives final validated claims or a limitation, opens source version/page, follows up, or reports. Auth forms retain question drafts in tab session storage. Admin authority derives from Me membership; unauthorized visitors see sign-in guidance, not fabricated controls/data.
 
-State matrix: initial loading, unavailable institution, empty collection, unauthenticated or forbidden, source expiry or archive, malformed response, network error, generation pending or cancelled, supported, qualified or abstained answer, feedback success or failure, upload pending or failure, and missing mail or OAuth. Schema validity is not evidence verification; nothing is labelled verified.
+Critique: route transitions must not destroy the scene before zoom; retain it temporarily as a noninteractive overlay. Unavailable resource reads must not crash the application. Initial reduced motion renders a fixed camera with no entry flash. History cannot promise all account conversations because the frozen registry has no list endpoint; show only IDs opened in this tab.
 
-QA: desktop 1440x900 and phone 390x844 at minimum; real keyboard paths for the composer, citations, the reader and admin tables; long Vietnamese strings at 390px; source and auth failure. Backend success in tests uses explicitly synthetic intercepted fixtures. No model or provider calls in tests.
+Anti-generic gate: no gradients as brand decoration, glass, pills, KPI cards or mock policies. Scene shading may use a CSS scrim for text contrast. One composer is the primary tool. Repeated screens use simple rows and forms.
+
+Scene/motion: direct Three.js, independent lazy chunk, capped DPR 1.5, fixed geometry count, brief eased dolly and submit zoom, bounded idle folio displacement, fine pointer offset. Pause, system preference, hidden tab, intersection and disposal stop frame scheduling. Context loss switches to the approved image. No model/provider calls in tests.
+
+State matrix: initial loading, unavailable institution, empty collection, unauthenticated/forbidden, source expiry/archive, malformed response, network error, generation pending/cancelled, supported/qualified/abstained answer, feedback success/failure, upload pending/failure and missing mail/OAuth. Schema validity is not evidence verification; no verified label.
+
+QA: desktop 1440×900, wide 1920×1080, phone 390×844; rendered canvas screenshots and pixel statistics; changed normal frames, stable pause/reduced frames, fallback and context loss, real form keyboard navigation and network timing, long Vietnamese overflow, source and auth failure. Backend success uses explicitly synthetic intercepted fixtures in tests only. Keep exact outputs and screenshots in tests/web/artifacts.

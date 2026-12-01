@@ -1,47 +1,33 @@
 .history .thread-title {
   margin-top: 12px;
 }
-/* Registrar: a ruled list in date groups. The question leads in serif; source and date follow in small type.
-   status: done | confidence: high */
-.history-group {
-  margin-top: 28px;
-}
-.history-group h2 {
-  margin: 0;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--ink);
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--muted);
-}
 .conversation-list {
-  margin: 0;
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
   padding: 0;
   list-style: none;
-}
-.conversation-list > li {
-  border-bottom: 1px solid var(--rule);
 }
 .conversation-row {
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 56px;
-  padding: 14px 8px;
-  margin: 0 -8px;
-  color: inherit;
-  text-decoration: none;
-  border-radius: var(--r-chip);
-  transition: background var(--dur-sm) var(--ease-out);
+  padding: 18px 22px;
+  border-radius: var(--r-md);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  background: var(--raised);
+  box-shadow: var(--clay-sm);
+  transition:
+    box-shadow var(--dur-sm) var(--ease-out),
+    transform var(--dur-sm) var(--ease-out);
 }
 .conversation-row:hover {
   color: inherit;
-  background: var(--paper-deep);
+  box-shadow: var(--clay-lift);
+  transform: translateY(-1px);
 }
 .conversation-row:hover > svg {
-  color: var(--accent);
+  color: var(--cyan);
 }
 .conversation-row > svg {
   color: var(--muted);
@@ -54,10 +40,7 @@
   min-width: 0;
 }
 .conversation-text strong {
-  font-family: var(--serif);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.35;
+  font-weight: 620;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -69,32 +52,21 @@
   overflow: hidden;
   color: var(--ink-soft);
   font-size: 14px;
-  line-height: 1.5;
-}
-.conversation-source {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--evidence);
-  overflow-wrap: anywhere;
 }
 .conversation-text small {
-  font-family: var(--mono);
-  font-size: 12px;
   color: var(--muted);
+  font-size: 13px;
 }
-/* Empty states teach the one action that fills the screen. */
 .history-empty {
   display: grid;
-  justify-items: start;
+  justify-items: center;
   gap: 12px;
-  margin-top: 24px;
-  padding: 24px;
-  border: 1px dashed var(--rule-strong);
-  border-radius: var(--r-card);
-  color: var(--ink-soft);
-}
-.history-empty > svg {
+  padding: 40px 20px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--clay-well);
   color: var(--muted);
+  text-align: center;
 }
 .history-empty p {
   margin: 0;
@@ -107,10 +79,10 @@
 }
 .danger-zone {
   margin-top: 28px;
-  padding: 8px 16px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--r-card);
+  padding: 16px 20px;
+  border-radius: var(--r-md);
   background: var(--surface);
+  box-shadow: var(--clay-well);
 }
 .danger-zone summary {
   display: flex;

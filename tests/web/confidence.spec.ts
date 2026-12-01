@@ -522,7 +522,7 @@ test('My space manager: saved pages only, Save then Use in answers, and none of 
   await page.goto('/#/admin');
   const main = page.locator('main');
   await expect(page.getByRole('heading', { level: 1, name: 'My space' })).toBeVisible();
-  await expect(page).toHaveTitle('My space · noti.school');
+  await expect(page).toHaveTitle('My space — noti.school');
   await expect(main).toContainText('Pages found on the web for your questions. Save a page to keep it, or block it so it is not used again.');
   await expect(main).toContainText('Nobody has reviewed them. A page you save is labelled Saved by you.');
   // No school console: no domains editor, budget, student feedback, document flow or graph tools.
@@ -582,7 +582,7 @@ test('My space manager: saved pages only, Save then Use in answers, and none of 
   await expect(page.getByRole('heading', { level: 1, name: 'Collection management' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'School domains' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Monthly AI budget' })).toBeVisible();
-  await expect(page).toHaveTitle('Collection administration · noti.school');
+  await expect(page).toHaveTitle('Collection administration — noti.school');
 });
 
 test('My space manager survives a reload and is honest while a saved copy is not ready', async ({ page }) => {

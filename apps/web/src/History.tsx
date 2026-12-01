@@ -15,21 +15,6 @@ import './ui/history.css';
 type ConversationPage = z.infer<typeof Schemas.ConversationPage>;
 type Conversation = ConversationPage['items'][number];
 
-type GroupKey = 'historyToday' | 'historyThisWeek' | 'historyEarlier';
-/** Splits conversations by local calendar day: today, the six days before it, and earlier. */
-function groups(items: readonly Conversation[]): { key: GroupKey; rows: Conversation[] }[] {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const today = start.getTime();
-  const week = today - 6 * 86_400_000;
-  const out: Record<GroupKey, Conversation[]> = { historyToday: [], historyThisWeek: [], historyEarlier: [] };
-  for (const row of items) {
-    const at = new Date(row.created_at).getTime();
-    out[at >= today ? 'historyToday' : at >= week ? 'historyThisWeek' : 'historyEarlier'].push(row);
-  }
-  return (Object.keys(out) as GroupKey[]).filter((key) => out[key].length).map((key) => ({ key, rows: out[key] }));
-}
-
 export const fallbackTitle = (created: string, lang: Lang = 'en') => `${t(lang, 'conversationFrom')} ${formatDate(created, lang)}`;
 
 // intent: owner-scoped saved conversations. Each row opens the same answer workspace as a live
@@ -76,39 +61,33 @@ export default function History(props: {
       <Show when={props.historyError}>
         <p role="alert" class="notice">{errorText(props.historyError)}</p>
       </Show>
-      <Show when={props.history?.items.length}>
-        {/* Registrar: rows grouped as Today, This week and Earlier, newest first within each. */}
-        <For each={groups(props.history?.items ?? [])}>
-          {(group) => (
-            <section class="history-group" aria-labelledby={`history-${group.key}`}>
-              <h2 id={`history-${group.key}`}>{label(group.key)}</h2>
-              <ol class="conversation-list">
-                <For each={group.rows}>
-                  {(row, i) => (
-                    <ConversationRow
-                      row={row}
-                      index={i()}
-                      lang={props.lang}
-                      institutionName={props.institutionName}
-                      open={() => {
-                        props.setInstitution(row.institution_id);
-                        props.opening();
-                      }}
-                    />
-                  )}
-                </For>
-              </ol>
-            </section>
+      <ol class="conversation-list">
+        <For
+          each={props.history?.items}
+          fallback={
+            <Show when={!props.historyLoading && !props.historyError && props.session === 'signedIn'}>
+              <li class="history-empty">
+                <MessageCircle size={28} aria-hidden="true" />
+                <p>{label(props.member ? 'historyEmpty' : 'historyNoAccess')}</p>
+                <a class="primary" href="#/">{label('askQuestion')}</a>
+              </li>
+            </Show>
+          }
+        >
+          {(row, i) => (
+            <ConversationRow
+              row={row}
+              index={i()}
+              lang={props.lang}
+              institutionName={props.institutionName}
+              open={() => {
+                props.setInstitution(row.institution_id);
+                props.opening();
+              }}
+            />
           )}
         </For>
-      </Show>
-      <Show when={!props.history?.items.length && !props.historyLoading && !props.historyError && props.session === 'signedIn'}>
-        <div class="history-empty">
-          <MessageCircle size={28} aria-hidden="true" />
-          <p>{label(props.member ? 'historyEmpty' : 'historyNoAccess')}</p>
-          <a class="primary" href="#/">{label('askQuestion')}</a>
-        </div>
-      </Show>
+      </ol>
       <Pagination
         cursor={props.listCursor}
         next={props.history?.next_cursor}
@@ -135,7 +114,6 @@ function ConversationRow(props: {
   );
   const snippet = () => (known ? undefined : preview()?.items[0]?.claims[0]?.text);
   const turns = () => preview()?.items.length;
-  const firstSource = () => preview()?.items[0]?.evidence[0]?.title;
   return (
     <li class="stagger-in" style={{ '--i': props.index }}>
       <a class="conversation-row" href={`#/answer/${props.row.id}`} onClick={props.open}>
@@ -143,9 +121,6 @@ function ConversationRow(props: {
           <strong>{known ?? fallbackTitle(props.row.created_at, props.lang)}</strong>
           <Show when={snippet()}>
             <span class="conversation-snippet">{snippet()}</span>
-          </Show>
-          <Show when={firstSource()}>
-            <span class="conversation-source">{firstSource()}</span>
           </Show>
           <small>
             {relativeDate(props.row.created_at, props.lang)}

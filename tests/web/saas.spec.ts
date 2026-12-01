@@ -214,10 +214,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
   await expect(page.locator('form').getByRole('button', { name: 'Tạo tài khoản', exact: true })).toBeEnabled();
   // The document language follows the choice, and so does the site chrome around the card.
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('vi');
-  // At phone width Sources sits in the menu, opened by a button named in Vietnamese.
-  if (size.width <= 600) await page.locator('header.site-header').getByRole('button', { name: 'Mở menu điều hướng', exact: true }).click();
   await expect(page.locator('header.site-header').getByRole('link', { name: 'Nguồn', exact: true })).toBeVisible();
-  if (size.width <= 600) await page.keyboard.press('Escape');
   expect(await page.locator('section.auth').innerText()).not.toMatch(/[–—]/);
   expect(await noOverflow(page)).toBe(true);
   expect(await smallTargets(card(page))).toEqual([]);
@@ -416,7 +413,7 @@ test('the chosen language sets the document language, localises the site chrome 
   await expect(header.getByRole('navigation', { name: 'Điều hướng sản phẩm' }).getByRole('link')).toHaveText(['Sản phẩm', 'Sinh viên', 'Trường đại học', 'Chi phí']);
   await expect(header.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link')).toHaveText(['Nguồn', 'Lịch sử', 'Đăng nhập']);
   await expect(page.getByRole('link', { name: 'Chuyển đến nội dung chính' })).toHaveCount(1);
-  await expect(page.locator('.hero h1')).toHaveText(/Câu hỏi về trường của bạn,\s*được trả lời kèm nguồn\./);
+  await expect(page.locator('.promise')).toHaveText(/Câu hỏi về trường của bạn,\s*được trả lời kèm nguồn\./);
   await expect(page.locator('.suggestions > span')).toHaveText('Bắt đầu bằng một câu hỏi');
   const footer = page.locator('footer.site-footer');
   await expect(footer).toContainText('Không trực thuộc trường đại học nào.');
@@ -494,14 +491,14 @@ test('"Answers are not enabled yet" is explained in the chosen language', async 
   await expect(state.getByRole('link', { name: 'Xem thư viện tài liệu' })).toBeVisible();
 });
 
-test('the composer shows a solid 2px focus ring with at least 3:1 contrast', async ({ page }) => {
+test('the composer shows a solid 2px cyan focus ring with at least 3:1 contrast', async ({ page }) => {
   await fixture(page, guest);
   await page.goto('/');
   const composer = page.locator('form.composer');
   await page.getByRole('textbox', { name: 'Your question' }).focus();
   const ring = await composer.evaluate((element) => {
     const style = getComputedStyle(element), root = getComputedStyle(document.documentElement);
-    return { style: style.outlineStyle, width: style.outlineWidth, colour: style.outlineColor, cyan: root.getPropertyValue('--focus').trim(), page: root.getPropertyValue('--paper').trim() };
+    return { style: style.outlineStyle, width: style.outlineWidth, colour: style.outlineColor, cyan: root.getPropertyValue('--cyan').trim(), page: root.getPropertyValue('--bg').trim() };
   });
   expect([ring.style, ring.width]).toEqual(['solid', '2px']);
   const channels = (value: string) => (value.startsWith('#') ? [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16)) : value.match(/\d+/g)!.slice(0, 3).map(Number));
@@ -609,13 +606,13 @@ test.describe('synthetic demo server: administrator and operator', () => {
 
   test('Members: listed with roles, a role change and a removal work, and both guards are explained', async ({ page }) => {
     await page.goto(`${demo.site}/#/admin`);
-    await expect(page.getByRole('tablist', { name: 'Manage this institution' }).getByRole('tab')).toHaveText(['Collection', 'People', 'Email domains']);
+    await expect(page.getByRole('tablist', { name: 'Manage this institution' }).getByRole('tab')).toHaveText(['Collection', 'Members', 'Invitations', 'Email domains']);
     // The collection console is still the first tab, as before.
     await expect(tab(page, 'Collection')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Monthly AI budget' })).toBeVisible();
     await tab(page, 'Collection').focus();
     await page.keyboard.press('ArrowRight');
-    await expect(tab(page, 'People')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Members')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Monthly AI budget' })).toBeHidden();
     const list = page.getByRole('list', { name: 'Members' });
     await expect(list.locator('.people-row')).toHaveCount(3);
@@ -646,7 +643,7 @@ test.describe('synthetic demo server: administrator and operator', () => {
   test('Members: a change the server refuses is explained as a guard, as an alert', async ({ page }) => {
     await page.route('**/api/v1/institutions/*/members/*', (route) => route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'Synthetic guard', request_id: fixtureInstitution, retryable: false } } }));
     await page.goto(`${demo.site}/#/admin`);
-    await tab(page, 'People').click();
+    await tab(page, 'Members').click();
     await choose(row(page, 'Lan Nguyen (synthetic)').getByRole('combobox'), 'Admin');
     await expect(page.getByRole('alert')).toHaveText('That change was refused. An institution always keeps at least one admin, and you cannot change your own access.');
     await expect(page.getByRole('alert')).not.toContainText('Synthetic guard');
@@ -654,7 +651,7 @@ test.describe('synthetic demo server: administrator and operator', () => {
 
   test('Invitations: invite by email, hand over the link once when mail is off, then revoke; the link opens the locked screen', async ({ page }) => {
     await page.goto(`${demo.site}/#/admin`);
-    await tab(page, 'People').click();
+    await tab(page, 'Invitations').click();
     const section = page.locator('section.people').filter({ has: page.getByRole('heading', { name: 'Invitations' }) });
     await expect(page.getByRole('list', { name: 'Invitations' }).locator('.people-row')).toHaveCount(2);
     await expect(row(page, 'new.student@example.edu')).toContainText('Pending');
@@ -760,21 +757,20 @@ test.describe('synthetic demo server: administrator and operator', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${demo.site}/#/admin`);
     const tabs = page.getByRole('tablist', { name: 'Quản lý trường này' });
-    await expect(tabs.getByRole('tab')).toHaveText(['Bộ sưu tập', 'Thành viên', 'Tên miền email']);
+    await expect(tabs.getByRole('tab')).toHaveText(['Bộ sưu tập', 'Thành viên', 'Lời mời', 'Tên miền email']);
     expect(await noOverflow(page)).toBe(true);
-    // People is one screen: invitations (with the invite bar) and members together.
-    for (const [name, text] of [['Thành viên', 'Bạn không thể tự đổi vai trò hay tự gỡ mình.'], ['Thành viên', 'Mời một người qua email.'], ['Tên miền email', 'Đang chờ noti.school xác minh']] as const) {
+    for (const [name, text] of [['Thành viên', 'Bạn không thể tự đổi vai trò hay tự gỡ mình.'], ['Lời mời', 'Mời một người qua email.'], ['Tên miền email', 'Đang chờ noti.school xác minh']] as const) {
       await tabs.getByRole('tab', { name, exact: true }).click();
-      const panel = page.getByRole('tabpanel');
+      const panel = page.locator('section.people');
       await expect(panel).toContainText(text);
-      for (const section of await panel.locator('section.people').all()) await expect(section).toHaveAttribute('lang', 'vi');
+      await expect(panel).toHaveAttribute('lang', 'vi');
       expect(await noOverflow(page), name).toBe(true);
       expect(await smallTargets(panel), name).toEqual([]);
       expect(await panel.innerText()).not.toMatch(/[–—]/);
     }
     expect(await smallTargets(tabs)).toEqual([]);
-    await tabs.getByRole('tab', { name: 'Thành viên', exact: true }).click();
-    const section = page.locator('section.people').filter({ has: page.getByRole('heading', { name: 'Lời mời' }) });
+    await tabs.getByRole('tab', { name: 'Lời mời', exact: true }).click();
+    const section = page.locator('section.people');
     await section.getByLabel('Địa chỉ email', { exact: true }).fill('moi@example.edu');
     await section.getByRole('button', { name: 'Gửi lời mời', exact: true }).click();
     await expect(section.locator('.people-issued')).toContainText('Chưa gửi được email. Hãy sao chép liên kết bên dưới và tự chuyển cho moi@example.edu.');
@@ -911,8 +907,8 @@ test.describe('synthetic demo server with university-email registration', () => 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${demo.site}/#/admin`);
     const tabs = page.getByRole('tablist', { name: 'Manage this institution' });
-    await tabs.getByRole('tab', { name: 'People', exact: true }).click();
-    const section = page.locator('section.people').filter({ has: page.getByRole('heading', { name: 'Invitations' }) });
+    await tabs.getByRole('tab', { name: 'Invitations', exact: true }).click();
+    const section = page.locator('section.people');
     await section.getByLabel('Email address', { exact: true }).fill('staff.member@example.edu');
     await section.getByRole('button', { name: 'Send invitation', exact: true }).click();
     const issued = section.locator('.people-issued');

@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, on, onCleanup, Show, type JSX } from 'solid-js';
-import { dur, enter, motionAllowed } from './ui/motion';
+import { dur, ease, enter, motionAllowed, pulse, stagger, step } from './ui/motion';
 import { LoadingStatus, SkeletonLines } from './ui/Loader';
 import { Select } from './ui/Select';
 import { MessageSquare } from 'lucide-solid';
@@ -109,8 +109,12 @@ export default function AnswerView(props: {
   const choose = (id: string) => {
     if (props.citation === id) return close();
     props.setCitation(id);
-    // The reader opens at the top of the sources column, beside the answer.
-    queueMicrotask(() => aside?.scrollTo({ top: 0 }));
+    queueMicrotask(() => {
+      const card = aside?.querySelector<HTMLElement>(`[data-evidence="${id}"] .source-citation`);
+      if (!card) return;
+      card.scrollIntoView({ block: 'nearest', behavior: motionAllowed(card) ? 'smooth' : 'auto' });
+      pulse(card);
+    });
   };
   // Watch which turn the reader is on. Rebuilt whenever turns are added; disconnected on unmount.
   let observer: IntersectionObserver | undefined;
@@ -154,7 +158,7 @@ export default function AnswerView(props: {
       () => {
         const last = column?.querySelector('.turn:last-of-type');
         if (!last || last.querySelector('.turn-answer')) return;
-        enter(last.querySelectorAll('.turn-question'), { opacity: [0, 1], y: [4, 0] }, { duration: dur.md });
+        enter(last.querySelectorAll('.turn-question'), { opacity: [0, 1], y: [10, 0], scale: [0.97, 1] }, { duration: dur.md });
       },
       { defer: true },
     ),
@@ -168,16 +172,30 @@ export default function AnswerView(props: {
         if (!answer || !column) return;
         const last = column.querySelector('.turn:last-of-type');
         if (!last || !motionAllowed(last)) return;
-        // Registrar: the answer fades in and settles 4px, once, as a whole. Nothing staggers or pops.
-        enter(last.querySelectorAll('.turn-answer'), { opacity: [0, 1], y: [4, 0] }, { duration: dur.md });
-        enter(aside?.querySelectorAll('.source-list'), { opacity: [0, 1] }, { duration: dur.md });
+        enter(last.querySelectorAll('.answer-status, .answer-confidence, .web-notice'), { opacity: [0, 1] }, { duration: dur.sm });
+        enter(
+          last.querySelectorAll('.claim, .abstain, .answer-note'),
+          { opacity: [0, 1], y: [8, 0] },
+          { duration: dur.md, delay: stagger(step, { startDelay: 0.05 }) },
+        );
+        enter(
+          last.querySelectorAll('.citation-buttons button'),
+          { opacity: [0, 1], scale: [0.6, 1] },
+          { duration: dur.md, ease: ease.spring, delay: stagger(step, { startDelay: 0.22 }) },
+        );
+        enter(last.querySelectorAll('.report-button'), { opacity: [0, 1] }, { duration: dur.sm, delay: 0.3 });
+        enter(
+          aside?.querySelectorAll('.source-list > li'),
+          { opacity: [0, 1], x: [14, 0] },
+          { duration: dur.md, delay: stagger(0.06, { startDelay: 0.26 }) },
+        );
       },
     ),
   );
   return (
     <div class="workspace" classList={{ 'reader-open': !!props.citation }}>
       <div class="answer-column" ref={column}>
-        <div class="thread-head" data-titled={props.turns[0]?.question ? '' : undefined}>
+        <div class="thread-head">
           <Show
             when={props.origin === 'history'}
             fallback={
@@ -324,12 +342,6 @@ export default function AnswerView(props: {
         }}
       >
         <h2>{t(lang(), 'supportingSources')}</h2>
-        <Show when={props.citation}>
-          <Show when={accessScope()} keyed>
-            {(_scope) => <Sources institution={props.institution} citation={props.citation} lang={lang()} personal={props.personal} onClose={close} />}
-          </Show>
-        </Show>
-
         <Show when={answered().length > 1 && activeAnswer()}>
           <p class="sources-of">
             {t(lang(), 'answerN')} {activeIndex()} {t(lang(), 'of')} {answered().length}
@@ -359,6 +371,11 @@ export default function AnswerView(props: {
             }
           >
             <SourceList answer={activeAnswer()!} citation={props.citation} setCitation={choose} hot={hot()} setHot={setHot} personal={props.personal} />
+          </Show>
+        </Show>
+        <Show when={props.citation}>
+          <Show when={accessScope()} keyed>
+            {(_scope) => <Sources institution={props.institution} citation={props.citation} lang={lang()} personal={props.personal} onClose={close} />}
           </Show>
         </Show>
       </aside>
