@@ -1,7 +1,11 @@
 import { For, Show, type JSX } from 'solid-js';
 import { BookOpen, Globe, SearchX } from 'lucide-solid';
 import type { AnswerOutput } from '@noti/contracts';
-import { fill, t } from './ui/i18n';
+import { fill, t, tx } from './ui/i18n';
+import { get } from './api';
+import { createRemoteResource } from './resource';
+import { scoped } from './App';
+import type { Lang } from './ui/format';
 import { ConfidenceDetails, ConfidenceTag } from './ui/Confidence';
 import { FetchedDate, OriginTag } from './ui/Origin';
 import { confidenceLevel, sentenceKey } from './ui/confidence-level';
@@ -98,6 +102,7 @@ export function TurnView(
                       <li>{t(a().language, 'rephrase')}</li>
                       <li>{t(a().language, 'askOffice')}</li>
                     </ul>
+                    <SearchedDocuments institution={a().institution_id} lang={a().language} />
                   </div>
                 </div>
               }
@@ -196,5 +201,38 @@ export function SourceList(
         }}
       </For>
     </ol>
+  );
+}
+
+const SHOWN = 5;
+/** What an abstained answer searched: the institution's current approved documents, so the reader
+ *  can judge whether the gap is a missing document or a question the documents do not cover. */
+function SearchedDocuments(props: { institution: string; lang: Lang }) {
+  const [page] = createRemoteResource(
+    () => props.institution,
+    (institution) => get(scoped(institution, '/sources') + '?limit=20', 'SourcePage'),
+  );
+  const current = () => page()?.items.filter((s) => s.current_version_id !== null && s.institution_id === props.institution) ?? [];
+  return (
+    <Show when={page()}>
+      <div class="abstain-searched">
+        <p class="abstain-next">
+          {current().length
+            ? tx(props.lang, `Searched ${current().length}${page()?.next_cursor ? '+' : ''} approved documents:`, `Đã tìm trong ${current().length}${page()?.next_cursor ? '+' : ''} tài liệu đã duyệt:`)
+            : tx(props.lang, 'This collection has no approved documents yet.', 'Bộ tài liệu này chưa có tài liệu nào được duyệt.')}
+        </p>
+        <Show when={current().length}>
+          <ul>
+            <For each={current().slice(0, SHOWN)}>
+              {(source) => (
+                <li>
+                  <a href={`#/sources/${source.id}`}>{source.title}</a>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      </div>
+    </Show>
   );
 }
