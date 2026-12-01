@@ -9,7 +9,8 @@ import Pagination, { pageSuffix } from './Pagination';
 import { LoadingStatus } from './ui/Loader';
 import { ConfidenceDetails } from './ui/Confidence';
 import { formatDate, type Lang } from './ui/format';
-import { t, type StringKey } from './ui/i18n';
+import { t, tx, type StringKey } from './ui/i18n';
+import { confidenceLevel } from './ui/confidence-level';
 import { parseDomains } from './ui/domains';
 import type { Act } from './ui/actions';
 
@@ -111,6 +112,8 @@ export function WebPages(props: {
   personal?: boolean;
   /** A promoted page became a document waiting for review; the document picker should show it. */
   promoted?: () => unknown;
+  /** The school's own domains: pages from elsewhere are grouped apart and never the primary action. */
+  domains?: readonly string[];
 }) {
   const [cursor, setCursor] = createSignal('');
   const [confirming, setConfirming] = createSignal('');
@@ -139,19 +142,14 @@ export function WebPages(props: {
       await refetch();
       if (action === 'promote') await props.promoted?.();
     }, t(props.lang, action === 'promote' && props.personal ? 'saveDone' : doneKey[action]));
-  return (
-    <div class="web-pages" lang={props.lang}>
-      <Show when={pages.loading && !pages()}>
-        <LoadingStatus>{t(props.lang, 'webPagesLoading')}</LoadingStatus>
-      </Show>
-      <Show when={pages.error}>
-        <p role="alert">{errorText(pages.error)}</p>
-      </Show>
-      <Show when={pages()}>
-        {(page) => (
-          <>
-            <For each={page().items} fallback={<p class="muted admin-empty">{t(props.lang, props.personal ? 'spacePagesEmpty' : 'webPagesEmpty')}</p>}>
-              {(doc) => {
+  // Without school domains every page is shown as before; with them, other sites are grouped apart.
+  const offDomain = (doc: WebDocument) =>
+    !props.personal && !!props.domains?.length && !props.domains.some((d) => doc.domain === d || doc.domain.endsWith(`.${d}`));
+  // Best-supported pages first on this page of results; unscored pages last.
+  const score = (doc: WebDocument) => doc.confidence?.overall ?? -1;
+  const own = (items: readonly WebDocument[]) => items.filter((doc) => !offDomain(doc)).sort((a, b) => score(b) - score(a));
+  const other = (items: readonly WebDocument[]) => items.filter(offDomain);
+  const renderDoc = (doc: WebDocument, other: boolean) => {
                 const titleId = `web-page-${createUniqueId()}`;
                 let keep: HTMLButtonElement | undefined;
                 return (
@@ -179,7 +177,7 @@ export function WebPages(props: {
                       <Show
                         when={doc.source_id}
                         fallback={
-                          <button class="admin-primary" disabled={props.busy} aria-describedby={titleId} onClick={() => void run(doc, 'promote')}>
+                          <button class={!other && confidenceLevel(score(doc)) === 'high' ? 'admin-primary' : undefined} disabled={props.busy} aria-describedby={titleId} onClick={() => void run(doc, 'promote')}>
                             <Show when={props.personal} fallback={<FileUp size={16} aria-hidden="true" />}>
                               <Bookmark size={16} aria-hidden="true" />
                             </Show>
@@ -233,8 +231,39 @@ export function WebPages(props: {
                     </Show>
                   </article>
                 );
-              }}
-            </For>
+                };
+  return (
+    <div class="web-pages" lang={props.lang}>
+      <Show when={pages.loading && !pages()}>
+        <LoadingStatus>{t(props.lang, 'webPagesLoading')}</LoadingStatus>
+      </Show>
+      <Show when={pages.error}>
+        <p role="alert">{errorText(pages.error)}</p>
+      </Show>
+      <Show when={pages()}>
+        {(page) => (
+          <>
+            <Show
+              when={own(page().items).length || other(page().items).length}
+              fallback={<p class="muted admin-empty">{t(props.lang, props.personal ? 'spacePagesEmpty' : 'webPagesEmpty')}</p>}
+            >
+              <For each={own(page().items)}>{(doc) => renderDoc(doc, false)}</For>
+              <Show when={other(page().items).length}>
+                <details class="web-other">
+                  <summary>
+                    {tx(props.lang, `Other sites (${other(page().items).length})`, `Trang ngoài trường (${other(page().items).length})`)}
+                    <span class="muted">
+                      {tx(
+                        props.lang,
+                        'Found on the open web, outside your school domains. They score low as school sources; block the ones that do not belong.',
+                        'Tìm thấy trên web mở, ngoài tên miền của trường. Các trang này có điểm thấp như nguồn của trường; hãy chặn những trang không phù hợp.',
+                      )}
+                    </span>
+                  </summary>
+                  <For each={other(page().items)}>{(doc) => renderDoc(doc, true)}</For>
+                </details>
+              </Show>
+            </Show>
             <Pagination cursor={cursor()} next={page().next_cursor} change={setCursor} label={t(props.lang, 'webPagesNav')} />
           </>
         )}

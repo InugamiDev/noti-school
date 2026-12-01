@@ -543,6 +543,31 @@ button.admin-quiet {
   gap: 12px;
   min-width: 0;
 }
+.web-other {
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: rgb(251 248 243 / 0.6);
+  box-shadow: var(--clay-sm);
+}
+.web-other > summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 44px;
+  justify-content: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.web-other > summary .muted {
+  font-size: 13px;
+  font-weight: 400;
+}
+.web-other[open] > summary {
+  margin-bottom: 12px;
+}
+.web-other .web-page + .web-page {
+  margin-top: 12px;
+}
 .web-page .confirm-row {
   margin-top: 12px;
 }

@@ -673,7 +673,7 @@ function CollectionAdmin(props: AdminProps) {
             </div>
           </div>
           <div class="admin-web-layout">
-            <WebPages institution={props.institution} lang={props.lang} busy={busy()} act={act} promoted={refreshSources} />
+            <WebPages institution={props.institution} lang={props.lang} busy={busy()} act={act} promoted={refreshSources} domains={props.domains} />
             <div class="admin-domains">
               <h3>{t(props.lang, 'schoolDomains')}</h3>
               <p class="muted">{t(props.lang, 'schoolDomainsAbout')}</p>

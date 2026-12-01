@@ -410,7 +410,7 @@ test('the chosen language sets the document language, localises the site chrome 
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('vi');
   expect(await page.evaluate(() => localStorage.getItem('noti.language'))).toBe('vi');
   const header = page.locator('header.site-header');
-  await expect(header.getByRole('navigation', { name: 'Điều hướng sản phẩm' }).getByRole('link')).toHaveText(['Sản phẩm', 'Sinh viên', 'Trường đại học', 'Chi phí']);
+  await expect(header.getByRole('navigation', { name: 'Điều hướng sản phẩm' }).getByRole('link')).toHaveText(['Sản phẩm', 'Sinh viên', 'Trường đại học', 'Bảng giá']);
   await expect(header.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link')).toHaveText(['Nguồn', 'Lịch sử', 'Đăng nhập']);
   await expect(page.getByRole('link', { name: 'Chuyển đến nội dung chính' })).toHaveCount(1);
   await expect(page.locator('.promise')).toHaveText(/Câu hỏi về trường của bạn,\s*được trả lời kèm nguồn\./);
