@@ -369,117 +369,129 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
           </Band>
         </Match>
         <Match when={props.route === '/privacy'}>
+          {/* intent: bilingual pilot privacy notice; Vietnamese approved by Danny 2026-12-02. The
+              processing section names every external service that receives question text.
+              status: done | confidence: high */}
           <Band motion={props.motion} class="site-reading">
-            <Show when={props.lang === 'vi'}>
-              <p class="site-draft-notice" lang="vi">Bản tiếng Việt của trang này đang chờ duyệt. Nội dung bên dưới là bản tiếng Anh.</p>
-            </Show>
-            <div lang="en">
-            <p class="site-draft-notice">Draft pilot notice · subject to release review</p>
-            <TextSection title="Information used by the pilot">
+            <p class="site-draft-notice">{x('Draft pilot notice · subject to release review', 'Thông báo thử nghiệm dạng nháp · sẽ được rà soát trước khi phát hành')}</p>
+            <TextSection title={x('Information used by the pilot', 'Thông tin chương trình thử nghiệm sử dụng')}>
               <p>
-                Account details and institution membership support sign-in and access. Questions,
-                conversation history and feedback support the answer experience. Source documents
-                and extracted passages support retrieval and citations.
+                {x(
+                  'Account details and institution membership support sign-in and access. Questions, conversation history and feedback support the answer experience. Source documents and extracted passages support retrieval and citations.',
+                  'Thông tin tài khoản và tư cách thành viên của trường dùng để đăng nhập và cấp quyền truy cập. Câu hỏi, lịch sử trò chuyện và góp ý dùng để tạo câu trả lời. Tài liệu nguồn và các đoạn trích từ tài liệu dùng để tìm kiếm và trích dẫn.',
+                )}
               </p>
               <p>
-                Question drafts and selected preferences can be kept in this browser tab’s session
-                storage. Avoid using a shared browser for sensitive information.
-              </p>
-            </TextSection>
-            <TextSection title="External processing">
-              <p>
-                When live answers are enabled, OpenAI processes material for embeddings and answer
-                generation, and TypeSafe AI’s Jev checks evidence. Questions and relevant source
-                passages may be sent to these external services as part of that work.
-              </p>
-              <p>
-                Provider-specific retention and processing terms, as well as the pilot’s final
-                retention settings, require confirmation before public release. Do not assume the
-                entire answer process stays on a local machine.
+                {x(
+                  'Question drafts and selected preferences can be kept in this browser tab’s session storage. Avoid using a shared browser for sensitive information.',
+                  'Bản nháp câu hỏi và các tùy chọn bạn chọn có thể được lưu trong bộ nhớ phiên của thẻ trình duyệt này. Không nên dùng trình duyệt dùng chung cho thông tin nhạy cảm.',
+                )}
               </p>
             </TextSection>
-            <TextSection title="What not to include">
+            <TextSection title={x('External processing', 'Xử lý bởi dịch vụ bên ngoài')}>
               <p>
-                Do not enter passwords, student IDs, grades, health records or private
-                correspondence. Ask about general rules and procedures. This pilot is not intended
-                to handle personal student records.
+                {x(
+                  'When live answers are enabled, OpenAI processes questions and source passages to index documents, rank passages and write answers. TypeSafe AI’s Jev classifies passages: it scores how relevant and trustworthy each one is, and checks whether the evidence is sufficient and whether each claim is supported. When web search is on, the question text is sent to TinyFish to search the web, and pages it finds are fetched.',
+                  'Khi câu trả lời trực tiếp được bật, OpenAI xử lý câu hỏi và các đoạn tài liệu để lập chỉ mục tài liệu, xếp hạng đoạn trích và viết câu trả lời. Jev của TypeSafe AI phân loại các đoạn trích: chấm mức liên quan và độ tin cậy của từng đoạn, và kiểm tra bằng chứng có đủ không, từng nhận định có được nguồn hỗ trợ không. Khi tìm kiếm web được bật, nội dung câu hỏi được gửi đến TinyFish để tìm trên web, và các trang tìm thấy sẽ được tải về.',
+                )}
+              </p>
+              <p>
+                {x(
+                  'Provider-specific retention and processing terms, as well as the pilot’s final retention settings, require confirmation before public release. Do not assume the entire answer process stays on a local machine.',
+                  'Điều khoản lưu trữ và xử lý của từng nhà cung cấp, cũng như thời hạn lưu trữ cuối cùng của chương trình thử nghiệm, cần được xác nhận trước khi phát hành công khai. Đừng cho rằng toàn bộ quá trình trả lời chỉ diễn ra trên một máy cục bộ.',
+                )}
               </p>
             </TextSection>
-            <TextSection title="Account controls and requests">
+            <TextSection title={x('What not to include', 'Những gì không nên nhập')}>
               <p>
-                The account interface includes deletion controls when the required services are
-                available. Deletion may involve confirmation and can fail if a dependency is
-                unavailable; an unavailable response is not confirmation of deletion.
+                {x(
+                  'Do not enter passwords, student IDs, grades, health records or private correspondence. Ask about general rules and procedures. This pilot is not intended to handle personal student records.',
+                  'Không nhập mật khẩu, mã số sinh viên, điểm số, hồ sơ sức khỏe hay thư từ riêng tư. Hãy hỏi về quy định và thủ tục chung. Chương trình thử nghiệm này không dùng để xử lý hồ sơ cá nhân của sinh viên.',
+                )}
+              </p>
+            </TextSection>
+            <TextSection title={x('Account controls and requests', 'Quản lý tài khoản và yêu cầu')}>
+              <p>
+                {x(
+                  'The account interface includes deletion controls when the required services are available. Deletion may involve confirmation and can fail if a dependency is unavailable; an unavailable response is not confirmation of deletion.',
+                  'Trang tài khoản có chức năng xóa tài khoản khi các dịch vụ cần thiết hoạt động. Việc xóa có thể cần xác nhận và có thể thất bại nếu một dịch vụ phụ thuộc không khả dụng; thông báo “không khả dụng” không có nghĩa là đã xóa.',
+                )}
               </p>
               <p>
-                Questions about access, correction or retention can be raised with the owner. Ask
-                for a private channel before sharing identifying details. This draft does not
-                promise a retention period or deletion deadline.
+                {x(
+                  'Questions about access, correction or retention can be raised with the owner. Ask for a private channel before sharing identifying details. This draft does not promise a retention period or deletion deadline.',
+                  'Bạn có thể gửi câu hỏi về quyền truy cập, chỉnh sửa hoặc lưu trữ dữ liệu cho người vận hành. Hãy đề nghị một kênh liên hệ riêng trước khi chia sẻ thông tin định danh. Bản nháp này không cam kết thời hạn lưu trữ hay thời hạn xóa.',
+                )}
               </p>
               <a class="site-inline-link" href="#/contact">
-                Contact about privacy <ArrowRight size={17} />
+                {x('Contact about privacy', 'Liên hệ về quyền riêng tư')} <ArrowRight size={17} />
               </a>
             </TextSection>
-            <TextSection title="This website’s example">
+            <TextSection title={x('This website’s example', 'Ví dụ trên trang web này')}>
               <p>
-                The interactive example uses fictional text stored with the website.
-                Selecting a sample question does not send it to an answer service. The marketing
-                pages add no external analytics or advertising scripts.
+                {x(
+                  'The interactive example uses fictional text stored with the website. Selecting a sample question does not send it to an answer service. The marketing pages add no external analytics or advertising scripts.',
+                  'Ví dụ tương tác dùng nội dung hư cấu lưu sẵn cùng trang web. Chọn một câu hỏi mẫu không gửi câu hỏi đó đến dịch vụ trả lời. Các trang giới thiệu không chèn mã phân tích hay quảng cáo của bên ngoài.',
+                )}
               </p>
             </TextSection>
-            </div>
           </Band>
         </Match>
         <Match when={props.route === '/terms'}>
+          {/* intent: bilingual pilot terms; Vietnamese approved by Danny 2026-12-02. status: done | confidence: high */}
           <Band motion={props.motion} class="site-reading">
-            <Show when={props.lang === 'vi'}>
-              <p class="site-draft-notice" lang="vi">Bản tiếng Việt của trang này đang chờ duyệt. Nội dung bên dưới là bản tiếng Anh.</p>
-            </Show>
-            <div lang="en">
-            <p class="site-draft-notice">Draft pilot material · pending public-release review</p>
-            <TextSection title="Purpose and status">
+            <p class="site-draft-notice">{x('Draft pilot material · pending public-release review', 'Tài liệu thử nghiệm dạng nháp · đang chờ rà soát trước khi phát hành')}</p>
+            <TextSection title={x('Purpose and status', 'Mục đích và tình trạng')}>
               <p>
-                noti.school is an independent university information assistant in development.{' '}
-                <span lang={props.lang}>{access('accessTermsInvite', 'accessTermsDomains')}</span> These notes describe
-                intended use; they are not presented as a finalized legal agreement.
+                {x('noti.school is an independent university information assistant in development.', 'noti.school là trợ lý thông tin đại học độc lập, đang trong giai đoạn phát triển.')}{' '}
+                {access('accessTermsInvite', 'accessTermsDomains')}{' '}
+                {x(
+                  'These notes describe intended use; they are not presented as a finalized legal agreement.',
+                  'Các ghi chú này mô tả cách sử dụng dự kiến; chúng không phải là một thỏa thuận pháp lý chính thức.',
+                )}
               </p>
             </TextSection>
-            <TextSection title="Confirm important decisions">
+            <TextSection title={x('Confirm important decisions', 'Xác nhận các quyết định quan trọng')}>
               <p>
-                Answers are informational and may be incomplete, outdated or unsupported. Inspect
-                the original document and its version. Confirm deadlines, eligibility and individual
-                academic decisions with the responsible university office.
+                {x(
+                  'Answers are informational and may be incomplete, outdated or unsupported. Inspect the original document and its version. Confirm deadlines, eligibility and individual academic decisions with the responsible university office.',
+                  'Câu trả lời chỉ mang tính tham khảo và có thể chưa đầy đủ, đã cũ hoặc thiếu căn cứ. Hãy xem tài liệu gốc và phiên bản của nó. Hãy xác nhận thời hạn, điều kiện và các quyết định học vụ của riêng bạn với phòng ban phụ trách của trường.',
+                )}
               </p>
               <p>
-                No official university affiliation or authority to make academic decisions is
-                claimed.
-              </p>
-            </TextSection>
-            <TextSection title="Use sources responsibly">
-              <p>
-                Only contribute material you are authorized to share. Respect document access
-                restrictions and the rights of source owners. An uploaded document requires review
-                before it is shown as an approved source.
+                {x(
+                  'No official university affiliation or authority to make academic decisions is claimed.',
+                  'noti.school không tuyên bố có liên kết chính thức với trường đại học nào, cũng không có thẩm quyền đưa ra quyết định học vụ.',
+                )}
               </p>
             </TextSection>
-            <TextSection title="Protect accounts and people">
+            <TextSection title={x('Use sources responsibly', 'Sử dụng nguồn tài liệu có trách nhiệm')}>
               <p>
-                Do not share credentials, attempt to access another person’s information or submit
-                private student records. Report questionable answers with the relevant claim and
-                source rather than unnecessary personal details.
+                {x(
+                  'Only contribute material you are authorized to share. Respect document access restrictions and the rights of source owners. An uploaded document requires review before it is shown as an approved source.',
+                  'Chỉ đóng góp tài liệu bạn được phép chia sẻ. Tôn trọng giới hạn truy cập tài liệu và quyền của chủ sở hữu nguồn. Tài liệu tải lên phải được duyệt trước khi hiển thị như một nguồn đã duyệt.',
+                )}
               </p>
             </TextSection>
-            <TextSection title="Availability and change">
+            <TextSection title={x('Protect accounts and people', 'Bảo vệ tài khoản và mọi người')}>
               <p>
-                Features and pilot access may change during development. No uninterrupted
-                availability, answer accuracy or public price is promised here. If a service is
-                unavailable, use the original source or contact the responsible office.
+                {x(
+                  'Do not share credentials, attempt to access another person’s information or submit private student records. Report questionable answers with the relevant claim and source rather than unnecessary personal details.',
+                  'Không chia sẻ thông tin đăng nhập, không tìm cách truy cập thông tin của người khác và không gửi hồ sơ riêng của sinh viên. Khi báo một câu trả lời đáng ngờ, hãy nêu nhận định và nguồn liên quan thay vì các chi tiết cá nhân không cần thiết.',
+                )}
+              </p>
+            </TextSection>
+            <TextSection title={x('Availability and change', 'Tính sẵn sàng và thay đổi')}>
+              <p>
+                {x(
+                  'Features and pilot access may change during development. No uninterrupted availability, answer accuracy or public price is promised here. If a service is unavailable, use the original source or contact the responsible office.',
+                  'Tính năng và quyền tham gia thử nghiệm có thể thay đổi trong quá trình phát triển. Trang này không cam kết hoạt động liên tục, độ chính xác của câu trả lời hay mức giá công khai. Nếu dịch vụ không khả dụng, hãy dùng nguồn gốc hoặc liên hệ phòng ban phụ trách.',
+                )}
               </p>
               <a class="site-inline-link" href="#/contact">
-                Ask about these pilot notes <ArrowRight size={17} />
+                {x('Ask about these pilot notes', 'Hỏi về các ghi chú thử nghiệm này')} <ArrowRight size={17} />
               </a>
             </TextSection>
-            </div>
           </Band>
         </Match>
         <Match when={props.route === '/changelog'}>
