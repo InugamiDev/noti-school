@@ -1109,3 +1109,58 @@ button.admin-quiet {
     margin-bottom: 0;
   }
 }
+
+/* Collection status list under the document picker. */
+.admin-doc-summary {
+  margin: 14px 0 6px;
+  font-size: 0.875rem;
+}
+.admin-doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.admin-doc-row {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'title chip' 'meta chip';
+  align-items: center;
+  column-gap: 10px;
+  padding: 8px 12px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.admin-doc-row:hover {
+  border-color: var(--line-strong);
+}
+.admin-doc-row[aria-pressed='true'] {
+  background: var(--raised);
+  border-color: var(--cyan);
+  box-shadow: var(--clay-sm);
+}
+.admin-doc-title {
+  grid-area: title;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.admin-doc-meta {
+  grid-area: meta;
+  font-size: 0.8125rem;
+  opacity: 0.7;
+}
+.admin-doc-row .admin-chip {
+  grid-area: chip;
+}

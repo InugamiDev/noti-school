@@ -273,6 +273,31 @@ function CollectionAdmin(props: AdminProps) {
                 onChange={pickSource}
                 options={[{ value: '', label: 'Choose a source' }, ...(sources()?.items ?? []).map((s) => ({ value: s.id, label: s.title }))]}
               />
+              {/* intent: show at a glance which documents answers can use (an approved current version)
+                  and which still wait; a row picks the document like the select above.
+                  status: done | confidence: high */}
+              <Show when={sources()?.items.length}>
+                <p class="admin-doc-summary muted">
+                  {sources()!.items.filter((s) => s.current_version_id).length} of {sources()!.items.length} on this page used in answers
+                </p>
+                <ul class="admin-doc-list" aria-label="Documents on this page">
+                  <For each={sources()!.items}>
+                    {(s) => (
+                      <li>
+                        <button type="button" class="admin-doc-row" aria-pressed={selected() === s.id} onClick={() => pickSource(s.id)}>
+                          <span class="admin-doc-title" title={s.title}>{s.title}</span>
+                          <span class="admin-doc-meta">
+                            {s.kind === 'url' ? 'Web page' : s.kind === 'pdf' ? 'PDF' : 'Text'} · added {formatDate(s.created_at, 'en')}
+                          </span>
+                          <span class="admin-chip" data-tone={s.current_version_id ? 'sage' : 'butter'}>
+                            {s.current_version_id ? 'Used in answers' : 'No approved version'}
+                          </span>
+                        </button>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </Show>
               <Pagination cursor={sourceCursor()} next={sources()?.next_cursor} change={setSourceCursor} label="Source pages"/>
               <Show when={selected()}>
                 <a class="text-link admin-link" href={`#/sources/${selected()}`}>
