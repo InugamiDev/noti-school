@@ -713,10 +713,14 @@ export default function App() {
   // With neither, a browser set to Vietnamese starts in Vietnamese. The document's lang follows it,
   // so assistive technology reads the page with the right voice.
   // status: done | confidence: high
+  // The site language (header, footer, marketing pages) follows only a hand choice or the browser,
+  // so a guess from a half-typed question never rewrites the page around the composer.
   const [language, setLanguage] = createSignal<Lang>(initialLanguage());
+  const [siteLanguage, setSiteLanguage] = createSignal<Lang>(language());
   const chooseLanguage = (value: Lang) => {
     languageChosen = true;
     setLanguage(value);
+    setSiteLanguage(value);
     try {
       localStorage.setItem('noti.language', value);
     } catch {
@@ -725,7 +729,7 @@ export default function App() {
   };
   createEffect(() => writePreference('language', language()));
   createEffect(() => {
-    document.documentElement.lang = language();
+    document.documentElement.lang = siteLanguage();
   });
   // Sign-in methods the server reports as available; public copy names only these.
   const methods = () => {
@@ -834,7 +838,7 @@ export default function App() {
           </filter>
         </svg>
       </Show>
-      <SiteHeader route={route()} signedIn={!!me()} app={!siteChrome()} lang={language()} setLang={chooseLanguage} />
+      <SiteHeader route={route()} signedIn={!!me()} app={!siteChrome()} lang={siteLanguage()} setLang={chooseLanguage} />
       <main id="main" tabIndex={-1}>
         <div class="scroll-sentinel" ref={sentinel} aria-hidden="true" />
         <Show when={route() === '/' || transitioning()}>
@@ -972,7 +976,7 @@ export default function App() {
               </Show>
             </section>
             <Show when={route() === '/'}>
-              <HomeSections motion={siteMotion()} institution={institution()} lang={language()} registration={registration()} methods={methods()} />
+              <HomeSections motion={siteMotion()} institution={institution()} lang={siteLanguage()} registration={registration()} methods={methods()} />
             </Show>
           </div>
         </Show>
@@ -984,7 +988,7 @@ export default function App() {
           }
           keyed
         >
-          {(page) => <MarketingPages route={page} motion={siteMotion()} lang={language()} registration={registration()} methods={methods()} />}
+          {(page) => <MarketingPages route={page} motion={siteMotion()} lang={siteLanguage()} registration={registration()} methods={methods()} />}
         </Show>
         <Show when={isAnswer()}>
           <AnswerView
@@ -1172,7 +1176,7 @@ export default function App() {
           </div>
         </Show>
       </main>
-      <SiteFooter slim={!siteChrome()} lang={language()} />
+      <SiteFooter slim={!siteChrome()} lang={siteLanguage()} />
     </div>
   );
 }

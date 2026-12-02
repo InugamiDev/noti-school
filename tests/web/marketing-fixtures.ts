@@ -228,9 +228,24 @@ export async function assertGeometry(page: Page) {
 
 export async function screenshot(page: Page, testInfo: TestInfo, name: string) {
   await mkdir(artifactRoot, { recursive: true });
-  const path = `${artifactRoot}/${name}.png`;
-  await page.screenshot({ path, fullPage: true, animations: "disabled" });
-  await testInfo.attach(name, { path, contentType: "image/png" });
+  // Software WebGL (SwiftShader) cannot capture a surface taller than 8192 px while the clay
+  // canvas is live; the context is lost and the capture fails. Tall pages are saved in segments.
+  const { width, height } = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    height: document.documentElement.scrollHeight,
+  }));
+  const segment = 8000;
+  for (let top = 0, part = 1; top < height; top += segment, part++) {
+    const label = part === 1 ? name : `${name}-${part}`;
+    const path = `${artifactRoot}/${label}.png`;
+    await page.screenshot({
+      path,
+      fullPage: true,
+      animations: "disabled",
+      clip: { x: 0, y: top, width, height: Math.min(segment, height - top) },
+    });
+    await testInfo.attach(label, { path, contentType: "image/png" });
+  }
 }
 
 export async function tabTo(page: Page, target: Locator, backwards = false) {
