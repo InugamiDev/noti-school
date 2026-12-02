@@ -280,6 +280,11 @@ test('admin web pages: promote, refresh and block send the frozen actions, and b
   await expect(page.getByRole('heading', { name: 'Web pages', exact: true })).toBeVisible();
   const row = (title: string) => page.getByRole('article', { name: title });
   const registry = row('Synthetic registry page'), news = row('Synthetic campus news'), forum = row('Synthetic forum thread');
+  // Pages outside the school's domains (example.edu) are grouped and collapsed below the school's own.
+  const other = page.locator('details.web-other');
+  await expect(other.locator('summary')).toContainText('Other sites (2)');
+  await expect(news).toBeHidden();
+  await other.locator('summary').click();
   await expect(registry).toContainText('example.edu · Fetched 3 Nov 2026');
   await expect(registry.locator('.admin-chip')).toHaveText(['Fresh']);
   await expect(registry.getByRole('button', { name: 'Confidence: High 88%' })).toBeVisible();
@@ -461,6 +466,7 @@ test('Vietnamese labels: confidence, origin, notice, waiting text, picker and ad
 
   await page.goto('/#/admin');
   await expect(page.getByRole('heading', { name: 'Trang web', exact: true })).toBeVisible();
+  await page.locator('details.web-other summary').filter({ hasText: 'Trang ngoài trường (2)' }).click();
   const forum = page.getByRole('article', { name: 'Synthetic forum thread' });
   await expect(forum.locator('.admin-chip')).toHaveText(['Còn mới']);
   await expect(forum).toContainText('Tải về ngày 3 thg 11, 2026');
