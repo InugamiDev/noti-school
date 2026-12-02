@@ -281,7 +281,10 @@ export function Invitations(props: TabProps) {
                 <div class="people-actions">
                   <span class="admin-chip" data-tone={stateTone[invitation.state]}>{label(stateLabel[invitation.state])}</span>
                   <Show when={invitation.state === 'pending'}>
-                    <button type="button" class="admin-quiet" disabled={busy()} aria-label={label('inviteResendNamed', { email: addressOf(invitation) })} onClick={() => void resend(invitation)}>{label('inviteResend')}</button>
+                    {/* The API cannot resend an older invitation that stores no address (409); only revoke is offered. */}
+                    <Show when={invitation.email}>
+                      <button type="button" class="admin-quiet" disabled={busy()} aria-label={label('inviteResendNamed', { email: addressOf(invitation) })} onClick={() => void resend(invitation)}>{label('inviteResend')}</button>
+                    </Show>
                     <button type="button" class="admin-quiet" disabled={busy()} aria-label={label('inviteRevokeNamed', { email: addressOf(invitation) })} onClick={() => setRevoking(invitation.id)}>{label('inviteRevoke')}</button>
                   </Show>
                 </div>
