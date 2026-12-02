@@ -97,9 +97,12 @@ test('OAuth errors are readable, hash reset is scrubbed, and draft survives acco
 
 test('transition leaves one composer and disabled identity remains explicit',async({page})=>{
  await setup(page);await page.emulateMedia({reducedMotion:'no-preference'});
- await page.route('**/api/v1/answers',async route=>{await new Promise(r=>setTimeout(r,800));await route.fulfill({json:answer});});
+ // The answer is held until the pending-state checks finish, so a slow machine cannot race past them.
+ let release!:()=>void;const held=new Promise<void>(r=>{release=r;});
+ await page.route('**/api/v1/answers',async route=>{await held;await route.fulfill({json:answer});});
  await page.goto('/');await page.getByRole('textbox', { name: /^(Your question|Câu hỏi của bạn)$/ }).fill('Synthetic transition');await page.getByRole('button', { name: /^(Ask|Hỏi)$/ }).click();
  await expect(page.locator('#question')).toHaveCount(1);await expect(page.locator('.hero')).toHaveAttribute('inert','');
+ release();await expect(page.locator('#question')).toHaveCount(1);
  await page.route('**/capabilities',route=>{const cap={state:'disabled',reason:'not_configured'};return route.fulfill({json:{mode:'disabled',answers:cap,indexing:cap,discovery:cap,google:cap,email:cap,password:cap,passkey:cap,identity:cap}});});
  await page.goto('/#/auth');await expect(page.getByRole('heading',{name:'Your account'})).toBeVisible();await expect(page.getByRole('button',{name:'Continue with Google'})).toHaveCount(0);await expect(page.locator('.auth-card form')).toHaveCount(0);await expect(page.locator('.auth-card input')).toHaveCount(0);await page.getByText('Delete account',{exact:true}).click();await expect(page.getByRole('button',{name:'Request account deletion'})).toHaveCount(0);await expect(page.getByText('Account deletion needs email, which is not set up yet.')).toBeVisible();
  await page.route('**/api/v1/me',route=>route.fulfill({status:401,json:{error:{code:'unauthenticated',message:'Synthetic signed out',request_id:id,retryable:false}}}));await page.reload();await expect(page.getByText('Sign-in availability is not confirmed.',{exact:false})).toBeVisible();await expect(page.getByRole('button',{name:'Continue with Google'})).toHaveCount(0);await expect(page.locator('form').getByRole('button',{name:'Sign in',exact:true})).toHaveCount(0);
