@@ -25,6 +25,24 @@ Update this file when a task finishes or a decision changes.
 | Rust API | 62 pass, 2 fail, 14 not run | Failures are Mac-only (`/usr/bin/prlimit` missing; port 3811 held by SSH forward). Database tests have not run anywhere. **Not a pass.** |
 | Not tested | | Real email delivery, Google sign-in, sign-in on the public site, backup restore, live answer quality. |
 
+## 2a. Live site check, 2026-12-05 (`https://noti.school`, signed out, no credentials used)
+
+| Check | Result |
+|---|---|
+| 12 marketing pages + auth, sources, history; desktop 1440 px and phone 390 px | All load (200), one `h1` each, no horizontal overflow, no script errors. Only 401s are the expected signed-out `/api/v1/me` and sources reads. |
+| `/healthz`, `/readyz` | 200; `readyz` says `"status":"degraded"`. |
+| `/api/v1/capabilities` | 200, `mode: live`, answers/indexing/discovery/email/password available, `registration: invite_only`. |
+| **Sign-in page** | **Broken.** No sign-in form; it shows "Sign-in availability is not confirmed." Home shows "Answer availability could not be checked." Likely cause: the Worker serves a web build uploaded 2026-11-23 that does not know the newer API's `registration` field, so its strict contract rejects the capabilities reply. |
+| **Sign-in POST from `https://noti.school`** | **403 `forbidden`** at the API CSRF check (`apps/api/src/auth.rs` `csrf`): live `api.env` and `auth.env` both have `APP_ORIGIN=http://localhost:3000` and `NODE_ENV=development`. Every signed-in write (sign-in, ask) is refused from the public origin. |
+| Privacy page | Still the old draft text; `38767a5` is not deployed. |
+| Language switch | Not in the live build (added in `800f092`, not deployed). |
+| Security headers | `x-frame-options`, `nosniff`, `referrer-policy` present. **No HSTS, no CSP.** |
+| `www.noti.school` | Does not resolve. |
+| Signed-in flows, answers | **Not testable** until the two sign-in faults above are fixed. |
+| Backups | Only the 2026-11-24 pre-migration dumps; no schedule. |
+
+Conclusion: a visitor today cannot sign in on `noti.school`. The site works only as a brochure.
+
 ## 3. Done (this cycle, on `polish-web`)
 
 - `6d56cb0` History and answers show the owner's own question after reload.
@@ -42,7 +60,8 @@ Update this file when a task finishes or a decision changes.
 
 ### Blockers before open public use (need owner approval: live server changes)
 
-1. **Public sign-in.** Live `auth.env` has `NODE_ENV=development` and `APP_ORIGIN=http://localhost:3000`. Requests from `https://noti.school` get 403; cookies are not `Secure`.
+0. **Stale web on the Worker.** Web assets were last uploaded 2026-11-23 and do not accept the current API reply, so no sign-in form appears. Needs a web build + `wrangler deploy` (hard gate).
+1. **Public sign-in.** Live `api.env` and `auth.env` has `NODE_ENV=development` and `APP_ORIGIN=http://localhost:3000`. Requests from `https://noti.school` get 403; cookies are not `Secure`.
 2. **PM2 saved list.** The dump dates from 2026-11-02 and has no noti processes. A reboot takes the site down. Needs `pm2 save` (hard gate).
 3. **Backups.** No scheduled database backup and no restore test.
 4. **Rate limits.** No `TRUSTED_PROXY` / `EDGE_SECRET`; `edge.mjs` does not add `X-Noti-Edge`. All visitors share one rate-limit bucket.
