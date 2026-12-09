@@ -8,3 +8,9 @@ test('worker routes: api and health to origin, /internal refused, everything els
   for (const path of ['/internal', '/internal/', '/internal/users/lookup', '/internal/accounts/delete']) assert.equal(routeFor(path), 'refuse', path);
   for (const path of ['/', '/index.html', '/assets/index-abc.js', '/api', '/internalx', '/brand/favicon.svg']) assert.equal(routeFor(path), 'assets', path);
 });
+
+test('www redirect keeps path, query and hash target on the apex over https', async () => {
+  const { apexUrl } = await import('../../infra/worker/src/www.ts');
+  assert.equal(apexUrl('http://www.noti.school/'), 'https://noti.school/');
+  assert.equal(apexUrl('https://www.noti.school/pricing?x=1'), 'https://noti.school/pricing?x=1');
+});
