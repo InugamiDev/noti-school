@@ -12,7 +12,7 @@ import { readConfig } from '../../apps/auth/src/config.js';
 import { Invitations } from '../../apps/auth/src/invitations.js';
 import type { IdentityMail, Mailer } from '../../apps/auth/src/mail.js';
 import { guardedRuntimeDatabase } from '../../scripts/database.js';
-import { cookies, fixture, origin, secret } from '../auth/helpers.js';
+import { authHost, authUrl, cookies, fixture, origin, secret } from '../auth/helpers.js';
 
 test('bounded signed admission: stateless issuance, activation on first presentation, forgery and expiry fall back to shared', () => {
   const admission = new Admission(), now = 1_800_000_000_000;
@@ -44,7 +44,7 @@ test('real HTTP and PostgreSQL identity: A cannot spend B session or Google call
   const emails = [0, 1, 2].map(() => `quota-${randomUUID()}@example.invalid`);
   const sent: IdentityMail[] = [];
   const mail: Mailer = { enabled: true, failed: false, close() {}, async send(value) { sent.push(value); } };
-  const invitations = new Invitations(secret, async () => Response.json({ valid: true }));
+  const invitations = new Invitations(secret, 'http://127.0.0.1:3810', async () => Response.json({ valid: true }));
   const config = readConfig({ NODE_ENV: 'test', AUTH_DATABASE_URL: url('auth'), BETTER_AUTH_SECRET: secret,
     INTERNAL_AUTH_SECRET: secret, GOOGLE_CLIENT_ID: 'synthetic', GOOGLE_CLIENT_SECRET: 'synthetic' });
   const auth = createIdentity(config, pool, mail, invitations);
@@ -110,8 +110,8 @@ test('public in-flight load is bounded independently from internal capabilities'
   const request = () => service(new Request(`${origin}/api/auth/get-session`));
   const pending = Array.from({ length: 48 }, request);
   assert.equal((await request()).status, 503);
-  const internal = await service(new Request('http://127.0.0.1:3811/internal/capabilities', {
-    method: 'POST', headers: { host: '127.0.0.1:3811', authorization: `Bearer ${secret}` },
+  const internal = await service(new Request(`${authUrl}/internal/capabilities`, {
+    method: 'POST', headers: { host: authHost, authorization: `Bearer ${secret}` },
   }));
   assert.equal(internal.status, 200);
   release(); assert.ok((await Promise.all(pending)).every(response => response.status === 200));

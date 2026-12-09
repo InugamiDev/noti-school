@@ -20,10 +20,12 @@ Update this file when a task finishes or a decision changes.
 | Suite | Result | Note |
 |---|---|---|
 | Web unit tests | 43 / 43 pass (2026-12-09) | Includes the CSP hash test. |
-| Web (Playwright, mocked services) | 198 / 198 pass | Run against the built `dist`; build first. Run in two parts (over 10 min total). |
+| Web (Playwright, mocked services) | 198 / 198 pass (2026-12-09) | Run against the built `dist`; build first. Run in two parts (over 10 min total). |
 | Web after Privacy/Terms change | 105 / 105 (marketing, saas, confidence) | |
-| Auth service | 56 / 56 pass | |
-| Rust API | 79 / 79 pass (HomeLab, 2026-12-09, `6e4a94a`) | Includes all database tests on a disposable cluster. On the Mac the PDF sandbox test still fails (`prlimit` is Linux-only). |
+| Auth service | 56 / 56 pass (2026-12-09) |
+| Integration (TypeScript + PostgreSQL) | 9 / 9 pass (HomeLab disposable cluster, 2026-12-09) | Two stale tests fixed: old `Invitations`/`Accounts` constructor calls, and a hard-coded port 3811. Script: `.integ.sh` in the build checkout. |
+| Root check, worker, infra | 20/20, 2/2, infra check pass (2026-12-09) | `infra:check` needs `cloudflared`; run it on the HomeLab. | |
+| Rust API | 79 / 79 pass (HomeLab, 2026-12-09, `d809ec0`) | Includes all database tests on a disposable cluster. On the Mac the PDF sandbox test still fails (`prlimit` is Linux-only). |
 | Not tested | | Real email delivery, Google sign-in, signed-in use of the public site, live answer quality. |
 
 ## 2a. Live site check, 2026-12-05 (`https://noti.school`, signed out, no credentials used)
@@ -91,6 +93,10 @@ Still open:
 6. **Uptime alerts.** Choose a channel (for example the homelab Discord bot) before the check sends messages.
 7. **Turnstile** on public forms (institution request, sign-in). Not started; registration is invite-only and per-visitor rate limits are live.
 8. **Labelled EN/VI evaluation set.** Not started; needs questions with answers taken from approved HCMIU documents.
+9. **Cloudflare Web Analytics script (found 2026-12-09).** Cloudflare injects `static.cloudflareinsights.com/beacon.min.js` into live pages; the CSP blocks it and every page logs a console error. Owner choice: turn the injection off in Cloudflare (recommended, no tracking in user-facing pages) or allow it in the CSP.
+10. **School console mixed language (found 2026-12-09).** In the Collection tab, the cards Existing documents, Add document, Monthly AI budget, Feedback and Evidence graph administration are hard-coded English; with Vietnamese selected the page mixes both. Move the strings into `i18n.ts`.
+
+Screens and test report: `.verification/noti-school-screens-2026-12-09.pdf` (44 screens, local only, not in Git).
 
 Finding 2026-12-09: the HCMIU web cache holds pages from other schools (`uhi.ac.uk`, `www.lboro.ac.uk`, `mech.hku.hk`, `www.maastrichtuniversity.nl`) and `www.facebook.com`, from open search on 2026-12-01. The `school` score rejects them as designed (Maastricht 0.05), and no answer cites a web page (all 44 citations are uploaded documents). No code change.
 
