@@ -69,6 +69,13 @@ All entries are P2/medium. None is silently waived by the passing test counts ab
 | R6-01 | A definitively completed question retains its operation key, so explicit New question with identical input replays the old answer. Browser reproduction uses backend-equivalent mock replay. | Retire completed operation identity while retaining keys for ambiguous stop/disconnect/timeout/conflict outcomes; no automatic paid retries. |
 | R6-02 | Initial sign-in clears a deletion-confirmation callback despite telling the visitor to keep the tab open. Reproduced in a synthetic browser flow. | Preserve the transient initial-sign-in callback with server account binding, or truthfully require reopening the link; keep logout/account-switch cleanup. |
 
+Re-check 2026-12-09 (source read on `polish-web`):
+
+- R4-02 fixed in code: `personal::feedback_context` builds the answer on its locked transaction (`answers::assemble_in`). No concurrent-read regression test yet.
+- R5-02 fixed: `ssrf::public_ip` rejects 192.88.99.0/24; boundary test in `tests/api/security.rs`.
+- R6-01 fixed: a definitive outcome retires the operation key (`api.ts` `retireOperation`, `App.tsx`).
+- R6-02 fixed: the deletion callback survives the first sign-in in the tab, bound to that account (`App.tsx`).
+
 Full scoped reports and reproduction artifacts are retained in the private development evidence
 directory, outside the application repository. The review did not find another animation defect.
 Corrected application source requires fresh relevant tests and independent review before rollout.

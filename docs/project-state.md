@@ -1,6 +1,6 @@
 # Project state, tasks and pending work
 
-Last updated: 2026-12-05. Owner: Danny. Status: **not ready for open public use** (Fable 5.2 review, verified).
+Last updated: 2026-12-09. Owner: Danny. Status: **not ready for open public use** (Fable 5.2 review, verified).
 Update this file when a task finishes or a decision changes.
 
 ## 1. Current state
@@ -19,11 +19,12 @@ Update this file when a task finishes or a decision changes.
 
 | Suite | Result | Note |
 |---|---|---|
+| Web unit tests | 43 / 43 pass (2026-12-09) | Includes the CSP hash test. |
 | Web (Playwright, mocked services) | 198 / 198 pass | Run against the built `dist`; build first. Run in two parts (over 10 min total). |
 | Web after Privacy/Terms change | 105 / 105 (marketing, saas, confidence) | |
 | Auth service | 56 / 56 pass | |
-| Rust API | 62 pass, 2 fail, 14 not run | Failures are Mac-only (`/usr/bin/prlimit` missing; port 3811 held by SSH forward). Database tests have not run anywhere. **Not a pass.** |
-| Not tested | | Real email delivery, Google sign-in, sign-in on the public site, backup restore, live answer quality. |
+| Rust API | 79 / 79 pass (HomeLab, 2026-12-09, `6e4a94a`) | Includes all database tests on a disposable cluster. On the Mac the PDF sandbox test still fails (`prlimit` is Linux-only). |
+| Not tested | | Real email delivery, Google sign-in, signed-in use of the public site, live answer quality. |
 
 ## 2a. Live site check, 2026-12-05 (`https://noti.school`, signed out, no credentials used)
 
@@ -70,16 +71,28 @@ Done 2026-12-09 (owner approved: "upload the web build ... do the sign-in and ev
 - Note: `/readyz` returning 200 with `"status":"degraded"` is the designed ready reply (`apps/api/src/lib.rs` `ready`), not a fault.
 - Note: Danny's `ssh -L 3000:127.0.0.1:3840` loopback access no longer signs in (origin is now `https://noti.school`). Use the public site.
 
+Done 2026-12-09, second pass ("fix everything"):
+
+- [x] **HSTS and CSP** in `apps/web/public/_headers` (Worker `aef9deda`). CSP allows only the splash script, by sha256; `apps/web/tests/headers.test.ts` fails if `index.html` changes without the hash. Checked live: no CSP violations, sign-in form loads.
+- [x] **`www.noti.school`**: Worker `noti-school-www` (custom domain) answers 301 to `https://noti.school` with path and query.
+- [x] **Uptime check**: `shared/uptime.sh`, cron every 5 min, checks public `/readyz`; logs each UP/DOWN change and every DOWN check with PM2 state to `shared/logs/uptime.log`. It does not alert anyone yet (no alert channel chosen).
+- [x] **Restore test**: the 2026-12-09 dumps restore into a scratch database with no errors; 26 sources, 130 chunks, 49 answers, 3 users, equal to live.
+- [x] **Rust DB tests**: disposable cluster on 127.0.0.1:54390 (`.dbtest.sh` in the build checkout; created and deleted per run). Commit `6e4a94a`, every test including ignored DB tests: lib 47/47, rag 6/6, saas 9/9, security 17/17 = **79/79 pass**; fmt and clippy (`-D warnings`) clean.
+- [x] **Test fixes**: fake identity/API services in the tests now bind free ports instead of 3811/3810. Before this, one test reached the **live** identity service with a synthetic cookie (refused, no harm). The web evidence test expects the `question` field from `6d56cb0`; the institution-request paging test makes its own second request.
+- [x] **R4-02, R5-02, R6-01, R6-02**: already fixed in code; recorded in `docs/verification-status.md`.
+
 Still open:
 
-1. **Signed-in test on the live site.** Test account `qa-live-20261209@noti.test` (student, HCMIU) invited by operator bootstrap; invitation file `shared/qa/invite-live-20261209.json` (expires 2026-12-11). Owner types the password; then drive ask, answer, sources, history.
+1. **Signed-in test on the live site.** Test account `qa-live-20261209@noti.test` (student, HCMIU) invited by operator bootstrap; invitation file `shared/qa/invite-live-20261209.json` (expires 2026-12-11). Owner types the password; then drive ask, answer, sources, history, and the 4 test questions.
 2. **Merge.** Merge `polish-web` into `main` (hard gate).
-3. **Rust tests.** Run the database tests on the HomeLab and get a green run.
-4. **Full restore test** of a backup into a scratch database.
-5. **HSTS and CSP** headers in `apps/web/public/_headers`.
+3. **Calendar answers.** Re-extraction cannot fix this: the PDF never states a semester start date as text; it is only implied by grid position (class week 1 under the calendar-week column whose Monday is 7 Sep 2026). `pdftotext -layout` keeps columns only roughly aligned. An admin must approve an HCMIU text source that states the dates (for example an OUAA notice). Dates must not be typed in by hand.
+4. **USD 0.35 November holds.** 4 reservations in state `uncertain` (USD 0.347). `product.reconcile_ai` writes an immutable record and needs the actual charge. Owner decision: enter amounts from the OpenAI/Jev usage pages, or record them at the full hold (over-counts, never under-counts).
+5. **Old `@noti.test` account and 64 sessions.** Permanent deletion; needs the owner's yes.
+6. **Uptime alerts.** Choose a channel (for example the homelab Discord bot) before the check sends messages.
+7. **Turnstile** on public forms (institution request, sign-in). Not started; registration is invite-only and per-visitor rate limits are live.
+8. **Labelled EN/VI evaluation set.** Not started; needs questions with answers taken from approved HCMIU documents.
 
-6. **Calendar PDF extraction.** The Academic Calendar 2026-2027 chunks are a garbled table grid; the semester start date is not in readable text, so Jev correctly scores it insufficient (0.27). Re-extract the PDF (table-aware) before expecting calendar answers.
-7. **Live answer check** of the Jev fix with the 4 test questions, after item 1.
+Finding 2026-12-09: the HCMIU web cache holds pages from other schools (`uhi.ac.uk`, `www.lboro.ac.uk`, `mech.hku.hk`, `www.maastrichtuniversity.nl`) and `www.facebook.com`, from open search on 2026-12-01. The `school` score rejects them as designed (Maastricht 0.05), and no answer cites a web page (all 44 citations are uploaded documents). No code change.
 
 ### Jev conflict check: fixed 2026-12-09 (`486cb0b`, live)
 
@@ -89,14 +102,8 @@ Still open:
 
 ### Should fix soon
 
-- Uptime check (`/readyz` returns 200 with "degraded").
-- Turnstile bot check on public forms.
-- HSTS and CSP headers.
-- Resolve the USD 0.35 November reservations.
-- Remove the leftover `@noti.test` account and its 64 sessions.
-- Labelled EN/VI evaluation set.
-- Tunnel DNS refresh timeouts; `www.noti.school` does not resolve.
-- Unverified items R4-02, R5-02, R6-01, R6-02 in `docs/verification-status.md`.
+- Tunnel DNS refresh timeouts.
+- R4-01, R5-01, R5-03 in `docs/verification-status.md` not re-checked.
 
 ### Optional (owner's choice)
 
