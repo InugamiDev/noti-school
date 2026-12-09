@@ -50,7 +50,7 @@ export const sitePages = {
   ],
   '/changelog': [
     'Changelog',
-    'What noti.school can do today.',
+    'Changes you can see in the pilot, newest first.',
   ],
 } as const;
 

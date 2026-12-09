@@ -52,8 +52,8 @@ const introductions = {
     vi: ['Điều khoản', 'Hướng dẫn sử dụng chương trình thử nghiệm có trách nhiệm.', 'Quy định sử dụng noti.school trong giai đoạn thử nghiệm. Các điều khoản này là bản nháp trước khi phát hành công khai.'],
   },
   '/changelog': {
-    en: ['Changelog', 'A clearer view of the current pilot.', 'What noti.school can do today.'],
-    vi: ['Nhật ký thay đổi', 'Nhìn rõ hơn về chương trình thử nghiệm hiện tại.', 'Những gì noti.school làm được hôm nay.'],
+    en: ['Changelog', 'What changed in noti.school.', 'Changes you can see in the pilot, newest first.'],
+    vi: ['Nhật ký thay đổi', 'Những thay đổi của noti.school.', 'Các thay đổi bạn thấy được trong giai đoạn thử nghiệm, mới nhất trước.'],
   },
 } as const;
 
@@ -495,48 +495,69 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
           </Band>
         </Match>
         <Match when={props.route === '/changelog'}>
+          {/* intent: a real changelog. Dated entries of changes a user can see, newest first, each taken
+              from the commit history on that date; internal test and tooling work is left out.
+              status: done | next: add an entry with each release | confidence: high */}
           <Band motion={props.motion} class="site-changelog">
-            <span class="site-label">{x('In noti.school today', 'Trong noti.school hôm nay')}</span>
             <For
               each={[
-                [
-                  x('Question and evidence workspace', 'Không gian hỏi đáp và căn cứ'),
-                  x(
-                    'Direct questions, cited passages, source versions and feedback are part of the application. Unavailable and unsupported answers have explicit states.',
-                    'Câu hỏi trực tiếp, đoạn trích dẫn, phiên bản nguồn và góp ý đều có trong ứng dụng. Câu trả lời không khả dụng hoặc thiếu căn cứ đều có trạng thái riêng, rõ ràng.',
-                  ),
-                ],
-                [x('Accounts and collections', 'Tài khoản và bộ tài liệu'), access('accessChangelogInvite', 'accessChangelogDomains')],
-                [
-                  x('Product website and example', 'Trang giới thiệu và ví dụ'),
-                  x(
-                    'Guides for students and universities, searchable help, and an interactive example that shows an answer beside its source.',
-                    'Hướng dẫn cho sinh viên và trường đại học, trợ giúp có tìm kiếm, và một ví dụ tương tác đặt câu trả lời cạnh nguồn của nó.',
-                  ),
-                ],
-                [
-                  x('Accessible archive motion', 'Chuyển động thư viện dễ tiếp cận'),
-                  x(
-                    'The 3D archive can be paused, follows your system’s reduced-motion setting and falls back to a still image when 3D is unavailable.',
-                    'Thư viện 3D có thể tạm dừng, tuân theo cài đặt giảm chuyển động của hệ thống và chuyển sang ảnh tĩnh khi không hỗ trợ 3D.',
-                  ),
-                ],
+                {
+                  date: '2026-12-09',
+                  items: [
+                    x('Fewer correct answers are refused. Evidence checks now treat a passage as conflicting only when the conflict is likely, not merely possible.', 'Ít câu trả lời đúng bị từ chối hơn. Bước kiểm tra căn cứ chỉ coi một đoạn là mâu thuẫn khi khả năng mâu thuẫn cao, không chỉ khi có thể.'),
+                    x('The site now always uses HTTPS and a stricter content security policy. www.noti.school opens noti.school.', 'Trang web luôn dùng HTTPS và chính sách bảo mật nội dung chặt hơn. www.noti.school chuyển về noti.school.'),
+                  ],
+                },
+                {
+                  date: '2026-12-02',
+                  items: [
+                    x('The public pages, the example answer and Help are available in Vietnamese, with a language switch in the header.', 'Các trang công khai, câu trả lời ví dụ và Trợ giúp có bản tiếng Việt, kèm nút đổi ngôn ngữ trên đầu trang.'),
+                    x('Your recent questions appear under the question box and open the conversation again.', 'Các câu hỏi gần đây hiện dưới ô câu hỏi và mở lại cuộc trò chuyện.'),
+                    x('When no source covers a question, the answer lists the approved documents that were searched.', 'Khi không có nguồn nào trả lời được, câu trả lời liệt kê các tài liệu đã duyệt đã được tìm.'),
+                    x('Privacy and Terms are available in Vietnamese and name the AI providers that process questions.', 'Quyền riêng tư và Điều khoản có bản tiếng Việt và nêu tên các nhà cung cấp AI xử lý câu hỏi.'),
+                  ],
+                },
+                {
+                  date: '2026-12-01',
+                  items: [
+                    x('Questions in Vietnamese now find matching passages reliably.', 'Câu hỏi bằng tiếng Việt nay tìm được đoạn phù hợp ổn định hơn.'),
+                    x('History and answers show your own question again after a reload.', 'Lịch sử và câu trả lời hiển thị lại câu hỏi của bạn sau khi tải lại trang.'),
+                  ],
+                },
+                {
+                  date: '2026-11-24',
+                  items: [
+                    x('noti.school is public at noti.school.', 'noti.school ra mắt công khai tại noti.school.'),
+                    access('accessChangelogInvite', 'accessChangelogDomains'),
+                    x('Universities can request a space; school administrators manage members, invitations and email domains.', 'Các trường có thể yêu cầu một không gian; quản trị viên của trường quản lý thành viên, lời mời và tên miền email.'),
+                  ],
+                },
+                {
+                  date: '2026-11-19',
+                  items: [x('Sign-in by password from an invitation, with a redesigned sign-in screen.', 'Đăng nhập bằng mật khẩu từ lời mời, với màn hình đăng nhập được thiết kế lại.')],
+                },
+                {
+                  date: '2026-11-18',
+                  items: [
+                    x('Answers can use web pages, labelled as web pages, each with a confidence score. Pages are kept for 7 days.', 'Câu trả lời có thể dùng trang web, được ghi rõ là trang web và có điểm tin cậy. Trang được lưu 7 ngày.'),
+                    x('Each person can keep a private space for their own web pages.', 'Mỗi người có thể có một không gian riêng cho các trang web của mình.'),
+                  ],
+                },
               ]}
             >
-              {([title, body]) => (
+              {(entry) => (
                 <section>
-                  <h2>{title}</h2>
-                  <p>{body}</p>
+                  <h2>
+                    <time datetime={entry.date}>
+                      {new Date(`${entry.date}T00:00:00Z`).toLocaleDateString(props.lang === 'vi' ? 'vi-VN' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}
+                    </time>
+                  </h2>
+                  <ul>
+                    <For each={entry.items}>{(item) => <li>{item}</li>}</For>
+                  </ul>
                 </section>
               )}
             </For>
-            <div class="site-changelog-pending">
-              <h2>{x('Try it with your own question', 'Thử với câu hỏi của bạn')}</h2>
-              <p>{x('Ask in English or Vietnamese and open the source behind the answer.', 'Hỏi bằng tiếng Anh hoặc tiếng Việt và mở nguồn đằng sau câu trả lời.')}</p>
-              <a class="site-inline-link" href="#/">
-                {x('Ask a question', 'Đặt câu hỏi')} <ArrowRight size={17} />
-              </a>
-            </div>
           </Band>
         </Match>
       </Switch>

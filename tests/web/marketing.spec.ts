@@ -46,7 +46,7 @@ const expectedHeadings: Record<MarketingRoute, string> = {
   security: "Trust needs boundaries.",
   privacy: "Know what you are sharing.",
   terms: "A guide to using the pilot responsibly.",
-  changelog: "A clearer view of the current pilot.",
+  changelog: "What changed in noti.school.",
 };
 
 async function checkPage(page: Page, route: MarketingRoute) {

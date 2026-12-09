@@ -52,7 +52,7 @@ import Admin from './Admin';
 import Operator from './Operator';
 import { isSiteRoute, sitePages, SiteHeader, SiteFooter } from './site/SiteShell';
 import { ScrollFx, Words, heroIntro } from './site/Flash';
-import { t, type StringKey } from './ui/i18n';
+import { t, tx, type StringKey } from './ui/i18n';
 import type { Lang } from './ui/format';
 import { style, scrollTimeline } from './ui/style-flag';
 import './ui/glass.css';
@@ -1162,16 +1162,36 @@ export default function App() {
             )
           }
         >
-          <div class="page not-found">
-            <h1 tabIndex={-1}>Page not found</h1>
-            <p class="muted">There is nothing at this address. These places exist:</p>
-            <nav class="not-found-links" aria-label="Where to go instead">
-              <a class="primary" href="#/">Home</a>
-              <a href="#/sources">Sources</a>
-              <a href="#/history">History</a>
-              <Show when={draft().trim()}>
-                <a href="#/">Return to your question</a>
-              </Show>
+          {/* intent: a 404 that helps: it names the address that was not found and offers the four
+              places people usually want, as tiles, in the site language.
+              status: done | confidence: high */}
+          <div class="page not-found" lang={siteLanguage()}>
+            <p class="not-found-code" aria-hidden="true">404</p>
+            <h1 tabIndex={-1}>{tx(siteLanguage(), 'Page not found', 'Không tìm thấy trang')}</h1>
+            <p class="muted">
+              {tx(siteLanguage(), 'Nothing is at ', 'Không có gì tại ')}
+              <code class="not-found-path">{route()}</code>
+              {tx(siteLanguage(), '. The link may be incomplete, or the page may have moved.', '. Liên kết có thể chưa đầy đủ, hoặc trang đã được chuyển.')}
+            </p>
+            <nav class="not-found-links" aria-label={tx(siteLanguage(), 'Where to go instead', 'Nơi bạn có thể đến')}>
+              <For
+                each={[
+                  { href: '#/', primary: true, title: draft().trim() ? tx(siteLanguage(), 'Return to your question', 'Quay lại câu hỏi của bạn') : tx(siteLanguage(), 'Ask a question', 'Đặt câu hỏi'), about: tx(siteLanguage(), 'Get an answer with its sources.', 'Nhận câu trả lời kèm nguồn.') },
+                  { href: '#/sources', title: tx(siteLanguage(), 'Browse sources', 'Xem nguồn'), about: tx(siteLanguage(), 'Read the approved documents.', 'Đọc các tài liệu đã duyệt.') },
+                  { href: '#/history', title: tx(siteLanguage(), 'History', 'Lịch sử'), about: tx(siteLanguage(), 'Open your earlier questions.', 'Mở các câu hỏi trước của bạn.') },
+                  { href: '#/help', title: tx(siteLanguage(), 'Help', 'Trợ giúp'), about: tx(siteLanguage(), 'Guides and answers about the pilot.', 'Hướng dẫn và giải đáp về chương trình thử nghiệm.') },
+                ]}
+              >
+                {(item) => (
+                  <a href={item.href} classList={{ 'not-found-tile': true, lead: !!item.primary }}>
+                    <span>
+                      <strong>{item.title}</strong>
+                      <small>{item.about}</small>
+                    </span>
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </a>
+                )}
+              </For>
             </nav>
           </div>
         </Show>

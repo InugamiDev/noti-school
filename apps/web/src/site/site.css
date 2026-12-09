@@ -677,15 +677,35 @@
 .site-changelog {
   max-width: none;
 }
+.site-band.site-changelog {
+  padding-top: 0;
+}
 .site-changelog > section {
   display: grid;
-  grid-template-columns: 0.8fr 1.2fr;
+  grid-template-columns: minmax(180px, 260px) 1fr;
+  align-items: start;
   gap: 70px;
   padding: 28px 0;
   border-bottom: 1px solid var(--line);
 }
 .site-changelog h2 {
-  font-size: 25px;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.55;
+}
+.site-changelog li {
+  line-height: 1.55;
+}
+/* A dated entry: the date on the left, what changed on the right. */
+.site-changelog ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding-left: 1.1em;
+  max-width: 62ch;
+}
+.site-changelog li::marker {
+  color: var(--action-deep);
 }
 .site-changelog-pending {
   max-width: 720px;
