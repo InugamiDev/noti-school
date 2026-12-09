@@ -58,15 +58,25 @@ Conclusion: a visitor today cannot sign in on `noti.school`. The site works only
 
 ## 4. Pending tasks
 
-### Blockers before open public use (need owner approval: live server changes)
+### Blockers before open public use
 
-0. **Stale web on the Worker.** Web assets were last uploaded 2026-11-23 and do not accept the current API reply, so no sign-in form appears. Needs a web build + `wrangler deploy` (hard gate).
-1. **Public sign-in.** Live `api.env` and `auth.env` has `NODE_ENV=development` and `APP_ORIGIN=http://localhost:3000`. Requests from `https://noti.school` get 403; cookies are not `Secure`.
-2. **PM2 saved list.** The dump dates from 2026-11-02 and has no noti processes. A reboot takes the site down. Needs `pm2 save` (hard gate).
-3. **Backups.** No scheduled database backup and no restore test.
-4. **Rate limits.** No `TRUSTED_PROXY` / `EDGE_SECRET`; `edge.mjs` does not add `X-Noti-Edge`. All visitors share one rate-limit bucket.
-5. **Deploy.** Merge `polish-web` and deploy the reviewed build (hard gate).
-6. **Rust tests.** Run the database tests on the HomeLab and get a green run.
+Done 2026-12-09 (owner approved: "upload the web build ... do the sign-in and everything"):
+
+- [x] **Web on the Worker.** `polish-web` web build uploaded with `wrangler deploy` (Worker version `ee4564d3`, bundle `index-DauZgj9T.js`). Sign-in form, language switch and new Privacy/Terms are live. No API/auth code changed since `6d56cb0`, so the HomeLab release stays `6d56cb0`.
+- [x] **Public sign-in config.** `api.env` and `auth.env`: `NODE_ENV=production`, `APP_ORIGIN=https://noti.school`. Backups: `*.bak-20261209-193613-pre-public`. Public sign-in probe now 400 (accepted) instead of 403.
+- [x] **PM2 saved list.** `pm2 save` now holds the 4 other apps plus the 4 noti processes. Old dump: `~/.pm2/dump.pm2.bak-20261209`.
+- [x] **Backups.** `shared/db-backup.sh` (product + noti_meta schemas, auth schema; 14 days) runs daily at 03:20 (cron). First run checked by converting each dump back to SQL: 26 sources, 130 chunks, 49 answers, 3 users. A full restore into a scratch database is **not done yet**.
+- [x] **Rate limits.** `edge.mjs` now has two loopback listeners: 3840 (SSH/local, no proof) and 3841 (cloudflared only, adds `X-Noti-Edge`). Tunnel ingress points at 3841. `TRUSTED_PROXY=cloudflare` + `EDGE_SECRET` (from `shared/edge.env`) in both env files. Edge log confirms `cf-connecting-ip` arrives. Backups: `edge.mjs.bak-20261209`, `~/.cloudflared/noti-school.yml.bak-20261209`.
+- Note: `/readyz` returning 200 with `"status":"degraded"` is the designed ready reply (`apps/api/src/lib.rs` `ready`), not a fault.
+- Note: Danny's `ssh -L 3000:127.0.0.1:3840` loopback access no longer signs in (origin is now `https://noti.school`). Use the public site.
+
+Still open:
+
+1. **Signed-in test on the live site.** Test account `qa-live-20261209@noti.test` (student, HCMIU) invited by operator bootstrap; invitation file `shared/qa/invite-live-20261209.json` (expires 2026-12-11). Owner types the password; then drive ask, answer, sources, history.
+2. **Merge.** Merge `polish-web` into `main` (hard gate).
+3. **Rust tests.** Run the database tests on the HomeLab and get a green run.
+4. **Full restore test** of a backup into a scratch database.
+5. **HSTS and CSP** headers in `apps/web/public/_headers`.
 
 Open decision: take the site offline until 1 to 4 are fixed, or leave it up and fix it live.
 
