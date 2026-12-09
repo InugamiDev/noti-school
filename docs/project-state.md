@@ -78,11 +78,14 @@ Still open:
 4. **Full restore test** of a backup into a scratch database.
 5. **HSTS and CSP** headers in `apps/web/public/_headers`.
 
-Open decision: take the site offline until 1 to 4 are fixed, or leave it up and fix it live.
+6. **Calendar PDF extraction.** The Academic Calendar 2026-2027 chunks are a garbled table grid; the semester start date is not in readable text, so Jev correctly scores it insufficient (0.27). Re-extract the PDF (table-aware) before expecting calendar answers.
+7. **Live answer check** of the Jev fix with the 4 test questions, after item 1.
 
-### Approved work (no further approval needed)
+### Jev conflict check: fixed 2026-12-09 (`486cb0b`, live)
 
-- **Jev conflict check.** Jev rejects good HCMIU passages as "sources may conflict". Find the cause in `apps/api/src/pipeline.rs` / `confidence.rs` and fix it in code. Test on the 2 approved PDFs (877/QĐ-ĐHQT, Academic Calendar 2026-2027) within the USD 50 cap. Until then most live questions are refused.
+- Cause: `pipeline.rs` refused when Jev's "conflict" probability was > 0.1 and dropped passages below 0.9. Measured on the approved PDFs (`~/noti-diag/jev_probe.py` on the HomeLab, 4 questions): non-conflicting passages score 0.06-0.39 on conflict; correct passages 0.5-0.96 on relevance.
+- Fix: `providers::JEV_CONFLICT_AT = 0.5` (evidence and claim checks), `JEV_EVIDENCE_AT = 0.5` (passage keep + sufficiency); `JEV_CLAIM_AT = 0.9` per claim is unchanged. Test `jev_claim_thresholds_are_probabilities`.
+- HomeLab gates on `486cb0b`: fmt, clippy, lib 42/42, security 16/16 (1 skipped: port 3811 held by live auth), release build. Release `releases/486cb0b` = `6d56cb0` + new API binary; rollback `ln -sfn releases/6d56cb0 current` and restart.
 
 ### Should fix soon
 
