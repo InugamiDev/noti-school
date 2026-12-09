@@ -617,10 +617,43 @@
 }
 
 /* Closing: a slow glowing slab */
+/* intent: no hard-edged strip. The glow fades in from the page at the top and runs on behind the
+   footer, whose rounded top sits on the glow instead of on a band of plain page.
+   status: done | confidence: high */
 .site-closing {
+  --closing-fade: 140px;
+  --closing-under-footer: 56px;
   position: relative;
   overflow: hidden;
   isolation: isolate;
+}
+.site-band.site-closing {
+  padding-bottom: calc(88px + var(--closing-under-footer));
+}
+@media (max-width: 1099px) {
+  .site-band.site-closing {
+    padding-bottom: calc(60px + var(--closing-under-footer));
+  }
+}
+@media (max-width: 700px) {
+  .site-band.site-closing {
+    padding-bottom: calc(48px + var(--closing-under-footer));
+  }
+}
+/* Painted above the glow (same layer, later in order): page colour melting into it. */
+.site-closing::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--closing-fade);
+  z-index: -1;
+  background: linear-gradient(to bottom, var(--bg), rgb(239 232 223 / 0));
+  pointer-events: none;
+}
+.app-shell:has(.site-closing) .site-footer {
+  position: relative;
+  z-index: 1;
+  margin-top: -56px;
 }
 .site-closing::before {
   content: '';
