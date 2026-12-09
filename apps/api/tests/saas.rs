@@ -1669,6 +1669,8 @@ async fn institution_requests_and_atomic_operator_approval() {
         .0,
         StatusCode::BAD_REQUEST
     );
+    // A second request, so a one-item page has a next page even on an empty database.
+    assert_eq!(submit(form(&tag())).await.0, StatusCode::CREATED);
     let (_, one) = api
         .call(
             "GET",

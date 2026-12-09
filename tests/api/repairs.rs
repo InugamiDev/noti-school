@@ -1288,6 +1288,7 @@ async fn native_pdf(s: &AppState, i: Uuid, source: Uuid, admin: &str) {
         .env("NODE_ENV", "test")
         .env("API_BIND_ADDRESS", &api)
         .env("API_INTERNAL_URL", format!("http://{api}"))
+        .env("AUTH_INTERNAL_URL", &s.config.auth_url)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true)
