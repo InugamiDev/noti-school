@@ -231,11 +231,13 @@ async fn session_cookie_forwarding_revocation_and_redirect_fail_closed() {
             Json(caps)
         }
     }));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3811")
-        .await
-        .expect("fixed internal test port must be unused; no existing service is contacted");
+    // A free loopback port, never 3811: a live identity service may hold that port on this host.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let identity_url = format!("http://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let c = Config::parse(&HashMap::from([
+        ("NODE_ENV".into(), "test".into()),
+        ("AUTH_INTERNAL_URL".into(), identity_url),
         (
             "INTERNAL_AUTH_SECRET".into(),
             "01234567890123456789012345678901".into(),

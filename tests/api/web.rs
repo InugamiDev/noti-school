@@ -290,9 +290,9 @@ async fn web_evidence_discovery_runtime() {
         .route("/internal/capabilities", post(|| async {
             Json(json!({"identity":{"state":"available","reason":"ready"},"google":{"state":"disabled","reason":"not_configured"},"email":{"state":"disabled","reason":"not_configured"},"password":{"state":"available","reason":"ready"},"passkey":{"state":"available","reason":"ready"}}))
         }));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3811")
-        .await
-        .expect("loopback identity mock port");
+    // A free loopback port, never 3811: a live identity service may hold that port on this host.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let identity_url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, identity).await.unwrap() });
     let mock = Arc::new(Mutex::new(Mock {
         fees_version: 1,
@@ -318,6 +318,8 @@ async fn web_evidence_discovery_runtime() {
         ("OPENAI_CHAT_MODEL".into(), "synthetic-model".into()),
         ("TYPESAFE_API_KEY".into(), "synthetic-only".into()),
         ("UPLOAD_DIR".into(), upload_dir),
+        ("NODE_ENV".into(), "test".into()),
+        ("AUTH_INTERNAL_URL".into(), identity_url),
     ]);
     // Without a TinyFish key, an explicit discovery request is visibly unavailable.
     let mut unconfigured = AppState::new(Config::parse(&vars).unwrap()).unwrap();

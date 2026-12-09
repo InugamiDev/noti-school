@@ -256,12 +256,12 @@ async fn runtime_sql_and_complete_pipeline() {
         }
     })).route("/internal/capabilities",post(|h:HeaderMap| async move {
         assert_eq!(h["authorization"],format!("Bearer {SECRET}"));
-        assert_eq!(h["host"],"127.0.0.1:3811");
+        assert!(h["host"].to_str().unwrap().starts_with("127.0.0.1:"));
         Json(json!({"identity":{"state":"available","reason":"ready"},"google":{"state":"available","reason":"ready"},"email":{"state":"disabled","reason":"not_configured"},"password":{"state":"available","reason":"ready"},"passkey":{"state":"available","reason":"ready"}}))
     }));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3811")
-        .await
-        .expect("campaign services.lock required; never contact an existing service");
+    // A free loopback port, never 3811: a live identity service may hold that port on this host.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let identity_url = format!("http://{}", listener.local_addr().unwrap());
     let identity_task = tokio::spawn(async move { axum::serve(listener, identity).await.unwrap() });
     let hits = Arc::new(AtomicUsize::new(0));
     let mode = Arc::new(AtomicUsize::new(0));
@@ -336,6 +336,8 @@ async fn runtime_sql_and_complete_pipeline() {
         // The suite's Jev fixtures pin the older accepted model; the default is jev-1.14.0.
         ("JEV_MODEL".into(), "jev-1.13.0".into()),
         ("UPLOAD_DIR".into(), upload_dir.clone()),
+        ("NODE_ENV".into(), "test".into()),
+        ("AUTH_INTERNAL_URL".into(), identity_url.clone()),
     ]);
     let mut s = AppState::new(Config::parse(&vars).unwrap()).unwrap();
     s.providers.endpoint = Some(endpoint);
