@@ -2,6 +2,17 @@ import { test, expect, type Locator, type Page } from '../../apps/web/node_modul
 import { fixture, fixtureInstitution, invitedPreview, noOverflow, password, prepareArtifacts, shot, signInButton, startDemo, stored, type Demo } from './auth-fixtures';
 import { choose } from './choose';
 
+// The language switch lives in the header (in the menu on phones); the card has none.
+async function toVietnamese(page: Page) {
+  // The choice is remembered; switching again would toggle back to English.
+  if ((await page.evaluate(() => document.documentElement.lang)) === 'vi') return;
+  const bar = page.getByRole('button', { name: 'Chuyển sang tiếng Việt' }).first();
+  if (await bar.isVisible()) return bar.click();
+  await page.locator('.site-menu-toggle').click();
+  await page.locator('.site-mobile-lang').click();
+}
+
+
 // intent: the self-serve SaaS screens (owner decisions and contract of 24 Nov 2026): an invitation
 // link that shows who invites and locks the invited address, university-email sign-up with its
 // eligibility check and "Check your inbox", the public request-a-space form, the Members /
@@ -31,7 +42,7 @@ const smallTargets = (root: Locator) => root.evaluate((element) =>
     .filter(({ rect }) => rect.height < 44 || rect.width < 44)
     .map(({ name, rect }) => `${name}: ${Math.round(rect.width)}x${Math.round(rect.height)}`));
 const vietnamese = async (page: Page) => {
-  await card(page).getByRole('group', { name: /^(Language|Ngôn ngữ)$/ }).getByRole('button', { name: 'Tiếng Việt' }).click();
+  await toVietnamese(page);
   await expect(page.locator('section.auth')).toHaveAttribute('lang', 'vi');
 };
 
@@ -214,7 +225,8 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) 
   await expect(page.locator('form').getByRole('button', { name: 'Tạo tài khoản', exact: true })).toBeEnabled();
   // The document language follows the choice, and so does the site chrome around the card.
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('vi');
-  await expect(page.locator('header.site-header').getByRole('link', { name: 'Nguồn', exact: true })).toBeVisible();
+  // Signed out, the header shows no Sources link; its language switch marks Vietnamese as chosen.
+  await expect(page.locator('header.site-header .site-lang-opt.on')).toHaveText('VI');
   expect(await page.locator('section.auth').innerText()).not.toMatch(/[–—]/);
   expect(await noOverflow(page)).toBe(true);
   expect(await smallTargets(card(page))).toEqual([]);
@@ -411,7 +423,7 @@ test('the chosen language sets the document language, localises the site chrome 
   expect(await page.evaluate(() => localStorage.getItem('noti.language'))).toBe('vi');
   const header = page.locator('header.site-header');
   await expect(header.getByRole('navigation', { name: 'Điều hướng sản phẩm' }).getByRole('link')).toHaveText(['Sản phẩm', 'Sinh viên', 'Trường đại học', 'Bảng giá']);
-  await expect(header.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link')).toHaveText(['Nguồn', 'Lịch sử', 'Đăng nhập']);
+  await expect(header.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link')).toHaveText(['Đăng nhập']);
   await expect(page.getByRole('link', { name: 'Chuyển đến nội dung chính' })).toHaveCount(1);
   await expect(page.locator('.promise')).toHaveText(/Câu hỏi về trường của bạn,\s*được trả lời kèm nguồn\./);
   await expect(page.locator('.suggestions > span')).toHaveText('Bắt đầu bằng một câu hỏi');
@@ -471,8 +483,7 @@ test('public access copy follows the registration mode and names only available 
   await page.goto('/#/help');
   await join.locator('summary').click();
   await expect(join.locator('p')).toContainText('create an account with your university email and confirm it from your inbox');
-  await page.goto('/');
-  await expect(page.locator('.site-pilot-band').last()).toContainText('Students at a registered university join with their university email; everyone else joins by invitation.');
+  // The home page no longer repeats the access copy; Pricing and Help above carry it.
 });
 
 test('"Answers are not enabled yet" is explained in the chosen language', async ({ page }) => {
@@ -539,7 +550,7 @@ test('Universities: the request form validates, requires a contact at the claime
   await expect(contact).toHaveAttribute('aria-invalid', 'true');
   await expect(contact).toBeFocused();
   await expect(form.getByText('Use an address at synthetic.example. We can only accept a request from someone with a mailbox at the university.')).toBeVisible();
-  await expect(form.getByText('Must be an address at the domain above.', { exact: false })).toBeVisible();
+  await expect(form.getByText('Use an address at the domain above.', { exact: false })).toBeVisible();
   expect(state.api).toEqual([]);
   await shot(page, 'saas-request-space-1280');
 

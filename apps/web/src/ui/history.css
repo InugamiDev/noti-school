@@ -84,6 +84,23 @@
   background: var(--surface);
   box-shadow: var(--clay-well);
 }
+/* Closed, it is a quiet link under the follow-up box, not a panel as heavy as the box itself. */
+.danger-zone:not([open]) {
+  margin-top: 12px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  display: flex;
+  justify-content: flex-end;
+}
+.danger-zone:not([open]) summary {
+  font-size: 13px;
+  min-height: 44px;
+  padding: 0 4px;
+}
+.danger-zone:not([open]) .danger-chevron {
+  display: none;
+}
 .danger-zone summary {
   display: flex;
   align-items: center;

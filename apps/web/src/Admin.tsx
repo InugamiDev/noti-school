@@ -625,7 +625,9 @@ function CollectionAdmin(props: AdminProps) {
                       </div>
                       <p class="muted admin-date">Reported {formatDate(f.created_at)}</p>
                       <Show when={f.comment}><p class="admin-comment">{f.comment}</p></Show>
-                      <button class="admin-quiet" onClick={() => reportId() === f.id ? void refreshContext() : setReportId(f.id)}>Review report context</button>
+                      {/* intent: until the context is open, the one clear action is to open it; the status buttons
+                          stay in the page (disabled) but are not shown, so they never look switched off. */}
+                      <button classList={{ 'admin-quiet': !locked(), 'admin-primary': locked() }} onClick={() => reportId() === f.id ? void refreshContext() : setReportId(f.id)}>Review report context</button>
                       <Show when={reportId() === f.id}>
                         <Show when={context.loading}><LoadingStatus>Loading report context…</LoadingStatus></Show>
                         <Show when={context.error}><p role="alert">Report context unavailable. Review status has not been changed. {errorText(context.error)}</p></Show>
@@ -654,7 +656,7 @@ function CollectionAdmin(props: AdminProps) {
                           </article>}</For>
                         </section>}</Show>
                       </Show>
-                      <div class="actions">
+                      <div class="actions" classList={{ 'admin-locked': locked() }}>
                         <For each={['reviewed', 'resolved'] as const}>
                           {(status) => (
                             <button

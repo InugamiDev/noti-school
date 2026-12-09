@@ -499,16 +499,44 @@ a.primary:active {
   color: var(--vermilion);
 }
 .coverage {
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13px;
+  color: var(--ink-soft);
   margin-top: 20px;
 }
 .motion-control {
   position: absolute;
   right: 4%;
   bottom: 24px;
-  width: 44px;
-  padding: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .motion-control {
+    padding: 10px;
+  }
+  .motion-label {
+    display: none;
+  }
+}
+/* Starters sit in one row on wide screens instead of wrapping two plus one. */
+@media (min-width: 1100px) {
+  .suggestions {
+    width: min(960px, 92vw);
+    margin-inline: calc((100% - min(960px, 92vw)) / 2);
+    justify-content: center;
+    flex-flow: row wrap;
+  }
+  .suggestions > span {
+    flex-basis: 100%;
+  }
+  .suggestions button {
+    white-space: nowrap;
+  }
 }
 .collection-preview {
   padding: 40px 7% 50px;

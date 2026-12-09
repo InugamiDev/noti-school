@@ -1,6 +1,17 @@
 import { test, expect, type Locator, type Page } from '../../apps/web/node_modules/@playwright/test/index.mjs';
 import { createLink, fixture, googleButton, noOverflow, passkeyButton, password, prepareArtifacts, shot, signInButton, startDemo, stored, type Demo } from './auth-fixtures';
 
+// The language switch lives in the header (in the menu on phones); the card has none.
+async function toVietnamese(page: Page) {
+  // The choice is remembered; switching again would toggle back to English.
+  if ((await page.evaluate(() => document.documentElement.lang)) === 'vi') return;
+  const bar = page.getByRole('button', { name: 'Chuyển sang tiếng Việt' }).first();
+  if (await bar.isVisible()) return bar.click();
+  await page.locator('.site-menu-toggle').click();
+  await page.locator('.site-mobile-lang').click();
+}
+
+
 // intent: the pilot's password-only sign-in (owner decision, 19 Nov 2026) and the redesigned account
 // card. With the passkey capability off nothing about passkeys may render or be requested, in a
 // browser that could use them. Covers the invitation create mode, the header, Vietnamese copy, the
@@ -96,14 +107,14 @@ test('password-only sign-in: email, password and Sign in, with no passkey button
   await expect(page.locator('.auth-divider')).toHaveCount(0);
   await expect(page.getByText(/passkey/i)).toHaveCount(0);
   // One quiet line where the reset link would be, and no length rule on a sign-in.
-  await expect(page.getByText('Password reset is not available yet.')).toBeVisible();
+  await expect(page.getByText('Forgot your password? Ask your school administrator.')).toBeVisible();
   await expect(page.getByText('Password reset needs email', { exact: false })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Forgot password?' })).toHaveCount(0);
   await expect(lengthRule(page)).toHaveCount(0);
   await expect(page.getByText('New to noti.school?')).toBeVisible();
   await expect(createLink(page)).toBeVisible();
-  // Only the card's own controls: language, show password, sign in, create account.
-  await expect(card(page).getByRole('button')).toHaveCount(5);
+  // Only the card's own controls: show password, sign in, create account (language is in the header).
+  await expect(card(page).getByRole('button')).toHaveCount(3);
   expect(await noOverflow(page)).toBe(true);
   await shot(page, 'signin-password-only-1280');
 
@@ -252,7 +263,7 @@ test('"Use a different invitation" swaps the chip for the invitation link field;
   }).length)).toBe(0);
 });
 
-test('the header drops its "Sign in" pill on the account page while signed out; Sources and History stay', async ({ page }) => {
+test('the header drops its "Sign in" pill on the account page while signed out; Sources and History appear only after sign-in', async ({ page }) => {
   const state = await fixture(page, { user: null, available: ['identity', 'password'] });
   const header = page.locator('header.site-header');
   await page.goto('/');
@@ -261,8 +272,8 @@ test('the header drops its "Sign in" pill on the account page while signed out; 
   await expect(page.locator('form h2')).toHaveText('Sign in');
   await expect(header.locator('.site-account')).toHaveCount(0);
   await expect(header.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
-  await expect(header.getByRole('link', { name: 'Sources', exact: true })).toBeVisible();
-  await expect(header.getByRole('link', { name: 'History', exact: true })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'Sources', exact: true })).toHaveCount(0);
+  await expect(header.getByRole('link', { name: 'History', exact: true })).toHaveCount(0);
   // The account page keeps the full public navigation and footer (owner feedback 2026-11-24).
   if ((page.viewportSize()?.width ?? 0) >= 1100) {
     const product = header.getByRole('navigation', { name: 'Product navigation' });
@@ -270,7 +281,7 @@ test('the header drops its "Sign in" pill on the account page while signed out; 
   }
   await expect(page.locator('footer.site-footer')).not.toHaveClass(/site-footer-slim/);
   // The pill returns on every other page, and reads "Account" once signed in.
-  await header.getByRole('link', { name: 'Sources', exact: true }).click();
+  await page.goto('/#/sources');
   await expect(header.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
   state.user = 'synthetic-member';
   await page.goto('/#/auth');
@@ -290,12 +301,11 @@ test('the brand column is short, and mentions the question draft only while one 
     'Answers cite the original document and page.',
   ]);
   await expect(page.getByText('Your question draft is kept in this tab.')).toHaveCount(0);
-  // The pill sits on the heading's left edge, above it; the language switch lives in the card.
+  // The pill sits on the heading's left edge, above it; the language switch lives in the header.
   const [badge, heading] = await Promise.all([box(page.locator('.auth-badge')), box(intro(page).locator('h1'))]);
   expect(Math.abs(badge.x - heading.x)).toBeLessThanOrEqual(1);
   expect(badge.y + badge.height).toBeLessThanOrEqual(heading.y);
-  await expect(page.getByRole('group', { name: 'Language' })).toHaveCount(1);
-  await expect(card(page).getByRole('group', { name: 'Language' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Language' })).toHaveCount(0);
   await expect(intro(page).getByRole('button')).toHaveCount(0);
 
   await page.goto('/');
@@ -312,7 +322,7 @@ test('Vietnamese: every new line of the sign-in and invitation screens reads in 
   await fixture(page, { user: null, available: ['identity', 'password'] });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(invitationLink);
-  await card(page).getByRole('group', { name: 'Language' }).getByRole('button', { name: 'Tiếng Việt' }).click();
+  await toVietnamese(page);
   await expect(page.locator('section.auth')).toHaveAttribute('lang', 'vi');
   await expect(page.getByRole('heading', { level: 1, name: 'Chào mừng đến với noti.school' })).toBeVisible();
   await expect(intro(page).locator('p')).toHaveText(['Đăng nhập để đặt câu hỏi về trường của bạn.']);
@@ -337,7 +347,7 @@ test('Vietnamese: every new line of the sign-in and invitation screens reads in 
 
   await page.locator('.auth-switch').getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page.locator('form h2')).toHaveText('Đăng nhập');
-  await expect(page.getByText('Hiện chưa thể đặt lại mật khẩu.')).toBeVisible();
+  await expect(page.getByText('Quên mật khẩu? Hãy hỏi quản trị viên của trường.')).toBeVisible();
   await expect(page.getByText('Lần đầu dùng noti.school?')).toBeVisible();
   await expect(page.getByText(/passkey/i)).toHaveCount(0);
   expect(await page.locator('section.auth').innerText()).not.toMatch(/[–—]/);
@@ -354,7 +364,7 @@ for (const lang of ['en', 'vi'] as const) test(`390px (${lang}): the card comes 
     if (mode === 'signin') await page.reload();
     await expect(page.locator('form h2')).toBeVisible();
     if (lang === 'vi') {
-      await card(page).getByRole('group', { name: /^(Language|Ngôn ngữ)$/ }).getByRole('button', { name: 'Tiếng Việt' }).click();
+      await toVietnamese(page);
       await expect(page.locator('section.auth')).toHaveAttribute('lang', 'vi');
     }
     await expect(page.locator('form h2')).toHaveText(titles[mode][lang]);
@@ -443,7 +453,7 @@ test.describe('synthetic demo server as it ships (password-only)', () => {
     await expect(passkeyButton(page)).toHaveCount(0);
     await expect(page.getByText('or with email')).toHaveCount(0);
     await expect(emailField(page)).toHaveAttribute('autocomplete', 'email');
-    await expect(page.getByText('Password reset is not available yet.')).toBeVisible();
+    await expect(page.getByText('Forgot your password? Ask your school administrator.')).toBeVisible();
     await emailField(page).fill('invited.student@example.edu');
     await secretField(page).fill(password);
     await signInButton(page).click();

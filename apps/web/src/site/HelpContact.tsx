@@ -1,5 +1,4 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import { Select } from '../ui/Select';
 import { ArrowUpRight, Search, ArrowRight } from 'lucide-solid';
 import { questions } from './Sections';
 import type { Lang } from '../ui/format';
@@ -116,8 +115,6 @@ const topics = [
 
 export function Contact(props: { lang: Lang }) {
   const x = (en: string, vi: string) => tx(props.lang, en, vi);
-  const [topic, setTopic] = createSignal<string>('Pilot access');
-  const current = () => topics.find((item) => item.value === topic()) ?? topics[0];
   return (
     <div class="site-contact-grid" lang={props.lang}>
       <div>
@@ -138,20 +135,27 @@ export function Contact(props: { lang: Lang }) {
         </div>
         <p class="site-fine">{x('Please don’t post passwords or personal records in public.', 'Vui lòng không đăng mật khẩu hay hồ sơ cá nhân ở nơi công khai.')}</p>
       </div>
-      <div class="site-contact-prep">
-        <Select
-          id="contact-topic"
-          label={x('What would you like to discuss?', 'Bạn muốn trao đổi về điều gì?')}
-          value={topic()}
-          onChange={setTopic}
-          options={topics.map((item) => ({ value: item.value, label: x(item.value, item.vi) }))}
-        />
-        <div aria-live="polite" class="site-contact-guidance">
-          <h3>{x('Useful details to prepare', 'Thông tin nên chuẩn bị')}</h3>
-          <p>{props.lang === 'vi' ? current().vi_detail : current().en_detail}</p>
-        </div>
-        <p class="site-fine">{x('This selection stays on this page. Nothing is sent.', 'Lựa chọn này chỉ nằm trên trang. Không có gì được gửi đi.')}</p>
-      </div>
+      {/* intent: every topic and what to prepare is visible at once, each with a real next step; the
+          old topic menu only changed this text and led nowhere. status: done | confidence: high */}
+      <ul class="site-contact-topics">
+        <For each={topics}>
+          {(item) => (
+            <li>
+              <h3>{x(item.value, item.vi)}</h3>
+              <p>{props.lang === 'vi' ? item.vi_detail : item.en_detail}</p>
+              <Show when={item.value === 'Pilot access' || item.value === 'Institutional documents'}>
+                <a class="site-inline-link" href="#/universities">{t(props.lang, 'requestTitle')} <ArrowRight size={16} /></a>
+              </Show>
+              <Show when={item.value === 'Incorrect answer'}>
+                <span class="site-fine">{x('Use “Report an issue” under the answer.', 'Dùng nút “Báo lỗi” bên dưới câu trả lời.')}</span>
+              </Show>
+              <Show when={item.value === 'Account or privacy concern'}>
+                <a class="site-inline-link" href="https://github.com/InugamiDev">{x('Ask on GitHub for a private channel', 'Hỏi qua GitHub để có kênh riêng')} <ArrowUpRight size={16} /></a>
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
     </div>
   );
 }

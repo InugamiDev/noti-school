@@ -968,6 +968,8 @@ export default function App() {
                 onClick={() => setPaused((v) => !v)}
               >
                 {paused() ? <Play size={16} /> : <Pause size={16} />}
+                {/* A visible word, so the lone control reads as "pause the scene", not a stray icon. */}
+                <span class="motion-label" aria-hidden="true">{t(language(), paused() ? 'motionResume' : 'motionPause')}</span>
               </button>
               <Show when={reduced()}>
                 <span id="system-motion" class="sr-only">

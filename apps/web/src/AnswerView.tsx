@@ -192,6 +192,11 @@ export default function AnswerView(props: {
       },
     ),
   );
+  // The web-pages note is shown once per conversation: on the first answer that cites a web page.
+  const firstWebTurn = () => {
+    const i = props.turns.findIndex((turn) => turn.answer?.evidence.some((e) => e.origin === 'web'));
+    return i < 0 ? Number.POSITIVE_INFINITY : i;
+  };
   return (
     <div class="workspace" classList={{ 'reader-open': !!props.citation }}>
       <div class="answer-column" ref={column}>
@@ -239,9 +244,10 @@ export default function AnswerView(props: {
         </Show>
         <div class="thread">
           <For each={props.turns}>
-            {(turn) => (
+            {(turn, index) => (
               <TurnView
                 turn={turn}
+                hideWebNotice={index() > firstWebTurn()}
                 citation={props.citation}
                 setCitation={choose}
                 hot={hot()}

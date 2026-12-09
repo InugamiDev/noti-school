@@ -174,14 +174,19 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
           title={props.lang === 'vi' ? 'English' : 'Tiếng Việt'}
           onClick={() => props.setLang(props.lang === 'vi' ? 'en' : 'vi')}
         >
-          {props.lang === 'vi' ? 'EN' : 'VI'}
+          {/* intent: both languages are visible so the control reads as a switch, not a stray "VI". */}
+          <span class="site-lang-opt" classList={{ on: props.lang === 'en' }} aria-hidden="true">EN</span>
+          <span class="site-lang-opt" classList={{ on: props.lang === 'vi' }} aria-hidden="true">VI</span>
         </button>
-        <a href="#/sources" aria-current={props.route.startsWith('/sources') ? 'page' : undefined}>
-          {label('navSources')}
-        </a>
-        <a href="#/history" aria-current={props.route.startsWith('/history') ? 'page' : undefined}>
-          {label('navHistory')}
-        </a>
+        {/* Sources and History need an account; signed-out visitors would only be sent to sign in. */}
+        <Show when={props.signedIn}>
+          <a class="site-bar-link" href="#/sources" aria-current={props.route.startsWith('/sources') ? 'page' : undefined}>
+            {label('navSources')}
+          </a>
+          <a class="site-bar-link" href="#/history" aria-current={props.route.startsWith('/history') ? 'page' : undefined}>
+            {label('navHistory')}
+          </a>
+        </Show>
         {/* A signed-out visitor on the account page is already at sign-in, so the pill would point at itself. */}
         <Show when={props.signedIn || !props.route.startsWith('/auth')}>
           <a
@@ -207,6 +212,20 @@ export function SiteHeader(props: { route: string; signedIn: boolean; app?: bool
       </nav>
       <Show when={open()}>
         <nav id="site-mobile-navigation" class="site-mobile" aria-label={label('navSiteLabel')}>
+          {/* On phones the bar keeps only the logo, Account and this menu; the rest lives here. */}
+          <div class="site-mobile-workspace">
+            <Show when={props.signedIn}>
+              <a href="#/sources" onClick={close} aria-current={props.route.startsWith('/sources') ? 'page' : undefined}>
+                {label('navSources')}
+              </a>
+              <a href="#/history" onClick={close} aria-current={props.route.startsWith('/history') ? 'page' : undefined}>
+                {label('navHistory')}
+              </a>
+            </Show>
+            <button class="site-mobile-lang" lang={props.lang === 'vi' ? 'en' : 'vi'} onClick={() => { props.setLang(props.lang === 'vi' ? 'en' : 'vi'); close(); }}>
+              {props.lang === 'vi' ? 'English' : 'Tiếng Việt'}
+            </button>
+          </div>
           <div>
             <span>{label('navExplore')}</span>
             <For each={productLinks}>

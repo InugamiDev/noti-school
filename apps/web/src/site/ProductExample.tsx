@@ -52,7 +52,6 @@ const examples = {
 export default function ProductExample(props: { lang: Lang }) {
   const x = (en: string, vi: string) => tx(props.lang, en, vi);
   const [selected, setSelected] = createSignal(0);
-  const [sourceOpen, setSourceOpen] = createSignal(false);
   const example = () => examples[props.lang][selected()]!;
   let source!: HTMLDivElement;
   return (
@@ -68,10 +67,7 @@ export default function ProductExample(props: { lang: Lang }) {
           {(item, index) => (
             <button
               aria-pressed={selected() === index()}
-              onClick={() => {
-                setSelected(index());
-                setSourceOpen(false);
-              }}
+              onClick={() => setSelected(index())}
             >
               {item.question}
               <ArrowRight size={16} />
@@ -90,9 +86,8 @@ export default function ProductExample(props: { lang: Lang }) {
                 <button
                   class="site-citation"
                   aria-label={x('View example source', 'Xem nguồn ví dụ')}
-                  aria-expanded={sourceOpen()}
+                  aria-controls="site-example-source"
                   onClick={() => {
-                    setSourceOpen(true);
                     queueMicrotask(() => {
                       source.focus({ preventScroll: true });
                       source.scrollIntoView({ block: 'nearest', behavior: 'instant' });
@@ -114,32 +109,28 @@ export default function ProductExample(props: { lang: Lang }) {
             source = node;
           }}
           tabIndex={-1}
+          id="site-example-source"
           class="site-example-source"
           role="region"
           aria-label={x('Example source', 'Nguồn ví dụ')}
         >
-          <Show
-            when={sourceOpen()}
-            fallback={
-              <div class="site-source-prompt">
-                <FileText size={28} />
-                <h3>{x('Read the evidence.', 'Đọc căn cứ.')}</h3>
-                <p>{x('Open the source to see the exact passage behind this answer.', 'Mở nguồn để xem chính xác đoạn tài liệu đằng sau câu trả lời này.')}</p>
-              </div>
-            }
-          >
+          {/* intent: the passage is always visible beside the answer, so the example never shows an
+              empty half; the citation button moves focus to it. status: done | confidence: high */}
+          <Show when={example()} keyed>
+            {(item) => (
             <div class="site-fade">
               <span class="site-label">
                 <Check size={15} /> {x('Source passage', 'Đoạn tài liệu gốc')}
               </span>
-              <h3>{example().title}</h3>
+              <h3>{item.title}</h3>
               <p class="site-source-locator">
-                {example().version}
+                {item.version}
                 <br />
-                {example().locator}
+                {item.locator}
               </p>
-              <blockquote>{example().passage}</blockquote>
+              <blockquote>{item.passage}</blockquote>
             </div>
+            )}
           </Show>
         </div>
       </div>

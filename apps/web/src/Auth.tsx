@@ -38,10 +38,6 @@ type Preview = z.infer<typeof Schemas.InvitationPreview>;
 // The identity service's password length bounds, as the field's native limits.
 const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 128;
-const languages: { code: Lang; name: string }[] = [
-  { code: 'en', name: 'English' },
-  { code: 'vi', name: 'Tiếng Việt' },
-];
 
 // Every session change remounts this view (App keys it on the access scope), so what has to
 // outlive a sign-in is kept here: in memory only, never in storage. The outcome line, the email
@@ -603,20 +599,7 @@ export default function Auth(props: {
       <div class="auth-stage">
       <div class="auth-card">
         <div class="auth-card-top">
-          <div class="auth-lang" role="group" aria-label={label('authLanguage')}>
-            <For each={languages}>
-              {(language) => (
-                <button
-                  type="button"
-                  lang={language.code}
-                  aria-pressed={props.lang === language.code}
-                  onClick={() => props.setLang(language.code)}
-                >
-                  {language.name}
-                </button>
-              )}
-            </For>
-          </div>
+          {/* One language control per screen: the header's EN | VI switch. */}
         </div>
         <Show when={props.authenticated}>
           <section class="account-identity" aria-labelledby="account-identity-title">

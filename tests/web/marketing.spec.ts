@@ -225,8 +225,9 @@ test("primary audience CTAs navigate, focus content, and support back/forward", 
 
 test("workspace routes remain reachable and unknown routes offer recovery", async ({ page }) => {
   await visit(page, "home");
+  // Signed-out visitors no longer see Sources and History in the header; the routes still work.
   for (const href of ["#/sources", "#/auth", "#/history", "#/admin"]) {
-    await page.locator(`a[href="${href}"]`).first().click();
+    await page.goto(`/${href}`);
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await expect(page.getByRole("main")).toContainText(
       /source|sign in|account|conversation|administrator/i,
@@ -393,7 +394,8 @@ test("Help filters real FAQ answers by search and category, with empty-state rec
 test("approval workflow changes substantive preview through all four keyboard-selectable stages", async ({
   page,
 }) => {
-  await visit(page, "home");
+  // The approval workflow now lives on the Universities page only.
+  await visit(page, "universities");
   const stages = page.getByRole("group", { name: "Document approval stages" });
   const preview = page.locator("#workflow-preview");
   const headings = new Set<string>();
@@ -442,10 +444,10 @@ for (const route of ["home", "product"] as const) {
       await expect(choice).toHaveAttribute("aria-pressed", "true");
       await expect(questions.locator('button[aria-pressed="true"]')).toHaveCount(1);
       await expect(answer.getByText(evidence.answer, { exact: true })).toBeVisible();
-      await expect(source.locator("blockquote")).toHaveCount(0);
+      // The passage shows with the answer; the citation moves focus to it.
+      await expect(source.locator("blockquote")).toHaveText(evidence.passage);
       const citation = demo.getByRole("button", { name: "View example source", exact: true });
       await citation.click();
-      await expect(citation).toHaveAttribute("aria-expanded", "true");
       await expect(source).toBeFocused();
       await expect(source.locator("blockquote")).toHaveText(evidence.passage);
       await expect(source).toContainText(evidence.title);
@@ -651,19 +653,14 @@ test("contact preparation and public link remain usable without the Clipboard AP
   });
   const surface = await visit(page, "contact");
   const before = marketingAudit.api.length;
-  const topic = surface.getByRole("combobox", {
-    name: "What would you like to discuss?",
-    exact: true,
-  });
-  const guidance = surface.locator(".site-contact-guidance");
-  await expect(guidance).toContainText("Describe your role");
-  await choose(topic, "Institutional documents");
-  await expect(guidance).toContainText("who owns them");
-  await choose(topic, "Incorrect answer");
-  await expect(guidance).toContainText("questionable claim");
-  await choose(topic, "Account or privacy concern");
-  await expect(guidance).toContainText("private contact method");
-  await expect(surface).toContainText("Nothing is sent.");
+  // Every topic and what to prepare is shown at once, with a real next step; nothing is sent.
+  const topics = surface.locator(".site-contact-topics > li");
+  await expect(topics).toHaveCount(4);
+  await expect(topics.nth(0)).toContainText("Describe your role");
+  await expect(topics.nth(1)).toContainText("who owns them");
+  await expect(topics.nth(2)).toContainText("questionable claim");
+  await expect(topics.nth(3)).toContainText("private contact method");
+  await expect(topics.nth(0).getByRole("link")).toHaveAttribute("href", "#/universities");
   const profile = surface.getByRole("link", { name: "Open GitHub profile", exact: true });
   await expect(profile).toBeVisible();
   await expect(profile).toHaveAttribute("href", "https://github.com/InugamiDev");

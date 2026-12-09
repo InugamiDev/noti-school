@@ -113,13 +113,21 @@ function ConversationRow(props: {
   );
   // The API returns the owner's own question; the in-tab memory covers an answer still in flight.
   const known = () => conversationTitle(props.row.id) ?? preview()?.items[0]?.question;
-  const snippet = () => preview()?.items[0]?.claims[0]?.text;
+  const firstClaim = () => preview()?.items[0]?.claims[0]?.text;
+  // intent: every row reads the same way: a title, then one line about the answer. Without the
+  // question, the answer's first claim becomes the title instead of a bare date; an answer without
+  // claims says "Not enough evidence". status: done | confidence: high
+  const title = () => known() ?? firstClaim();
+  const snippet = () =>
+    !known()
+      ? undefined
+      : firstClaim() ?? (preview()?.items[0]?.status === 'abstained' ? t(props.lang, 'notEnoughEvidence') : undefined);
   const turns = () => preview()?.items.length;
   return (
     <li class="stagger-in" style={{ '--i': props.index }}>
       <a class="conversation-row" href={`#/answer/${props.row.id}`} onClick={props.open}>
         <span class="conversation-text">
-          <strong>{known() ?? fallbackTitle(props.row.created_at, props.lang)}</strong>
+          <strong>{title() ?? fallbackTitle(props.row.created_at, props.lang)}</strong>
           <Show when={snippet()}>
             <span class="conversation-snippet">{snippet()}</span>
           </Show>

@@ -3,14 +3,13 @@ import {
   ArrowRight,
   BookOpen,
   FileText,
-  Languages,
   Library,
   ListChecks,
 } from 'lucide-solid';
 import { Band } from './Band';
 import ProductExample from './ProductExample';
 import CollectionPreview from '../CollectionPreview';
-import { Kinetic, Marquee, Story } from './Flash';
+import { Marquee, Story } from './Flash';
 import { t, tx } from '../ui/i18n';
 import type { Lang } from '../ui/format';
 import { byRegistration, methodsLine, type Access } from './access';
@@ -266,7 +265,7 @@ export function DocumentRows(props: { lang: Lang }) {
     <div class="site-document-rows" lang={props.lang}>
       <For each={rows}>
         {(item) => (
-          <div class="fx-card">
+          <div>
             <item.icon size={23} />
             <h3>{item.title[props.lang]}</h3>
             <p>{item.detail[props.lang]}</p>
@@ -341,59 +340,9 @@ export function HomeSections(props: { motion: boolean; institution: string; lang
         </div>
         <CollectionPreview institution={props.institution} lang={props.lang} />
       </Band>
-      <Band motion={props.motion} class="site-audiences">
-        <div>
-          <Languages size={25} />
-          <span class="site-label">{x('For students', 'Dành cho sinh viên')}</span>
-          <h2>
-            {x('Your question.', 'Câu hỏi của bạn.')}
-            <br />
-            {x('Your next step.', 'Bước tiếp theo của bạn.')}
-          </h2>
-          <p>
-            {x(
-              'Ask in English or Vietnamese, inspect the passage behind the answer and carry a clearer question to the right office.',
-              'Hỏi bằng tiếng Anh hoặc tiếng Việt, xem đoạn tài liệu đằng sau câu trả lời và mang câu hỏi rõ ràng hơn đến đúng phòng ban.',
-            )}
-          </p>
-          <a class="site-inline-link" href="#/students">
-            {x('Explore the student experience', 'Xem trải nghiệm của sinh viên')} <ArrowRight size={18} />
-          </a>
-        </div>
-        <div>
-          <Library size={25} />
-          <span class="site-label">{x('For universities', 'Dành cho trường đại học')}</span>
-          <h2>
-            {x('Reconnect with', 'Gắn kết lại')}
-            <br />
-            {x('your students.', 'với sinh viên.')}
-          </h2>
-          <p>
-            {x(
-              'Give institutional knowledge a path from reviewed documents to the questions students are asking. Pages from the web stay labelled as web pages.',
-              'Đưa tri thức của trường từ các tài liệu đã duyệt đến đúng những câu hỏi sinh viên đang đặt ra. Trang lấy từ web luôn được ghi nhãn là trang web.',
-            )}
-          </p>
-          <a class="site-inline-link" href="#/universities">
-            {x('Explore the institutional pilot', 'Tìm hiểu chương trình thử nghiệm cho trường')} <ArrowRight size={18} />
-          </a>
-        </div>
-      </Band>
-      <Band motion={props.motion}>
-        <div class="site-section-heading">
-          <div>
-            <span class="site-label">{x('A considered collection', 'Bộ tài liệu được chọn lọc')}</span>
-            <h2>
-              {x('Useful answers start', 'Câu trả lời hữu ích bắt đầu')}
-              <br />
-              {x('before the question.', 'từ trước khi có câu hỏi.')}
-            </h2>
-          </div>
-          <p>{x('Source ownership and human review stay part of the process. Explore each stage.', 'Quyền sở hữu nguồn và việc con người xem xét luôn là một phần của quy trình. Xem từng bước.')}</p>
-        </div>
-        <Workflow lang={props.lang} />
-      </Band>
-      <Kinetic motion={props.motion} lang={props.lang} />
+      {/* intent: the home page keeps hero, example, how it works, the collection, trust, FAQ and the
+          closing. The audience slab, the workflow and the pilot band repeated the Students, Universities
+          and Pricing pages and are left to those pages. status: done | confidence: high */}
       <Band motion={props.motion} class="site-trust-band">
         <h2>
           {x('Know what an answer can tell you,', 'Biết câu trả lời cho bạn biết điều gì,')}
@@ -425,23 +374,6 @@ export function HomeSections(props: { motion: boolean; institution: string; lang
           </div>
           <a class="site-inline-link" href="#/security">
             {x('Read about trust and security', 'Đọc về độ tin cậy và bảo mật')} <ArrowRight size={17} />
-          </a>
-        </div>
-      </Band>
-      <Band motion={props.motion} class="site-pilot-band">
-        <span class="site-label">{x('Current pilot', 'Chương trình thử nghiệm hiện tại')}</span>
-        <h2>
-          {x('Small enough to learn.', 'Đủ nhỏ để học hỏi.')}
-          <br />
-          {x('Careful enough to question.', 'Đủ cẩn trọng để đặt câu hỏi.')}
-        </h2>
-        <p>{t(props.lang, byRegistration(props, 'accessHomeInvite', 'accessHomeDomains'))}</p>
-        <div class="site-actions">
-          <a class="site-inline-link" href="#/pricing">
-            {x('Pilot access & pricing', 'Quyền tham gia & bảng giá')} <ArrowRight size={18} />
-          </a>
-          <a class="site-inline-link" href="#/contact">
-            {x('Get in touch', 'Liên hệ')} <ArrowRight size={18} />
           </a>
         </div>
       </Band>

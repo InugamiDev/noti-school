@@ -1,6 +1,24 @@
 import { test, expect, type Page } from '../../apps/web/node_modules/@playwright/test/index.mjs';
 import { createLink, failure, fixture, googleButton, noOverflow, passkeyButton, password, prepareArtifacts, shot, signInButton, startDemo, stored, type Demo } from './auth-fixtures';
 
+// The language switch lives in the header (in the menu on phones); the card has none.
+async function toEnglish(page: Page) {
+  if ((await page.evaluate(() => document.documentElement.lang)) === 'en') return;
+  const bar = page.getByRole('button', { name: 'Switch to English' }).first();
+  if (await bar.isVisible()) return bar.click();
+  await page.locator('.site-menu-toggle').click();
+  await page.locator('.site-mobile-lang').click();
+}
+async function toVietnamese(page: Page) {
+  // The choice is remembered; switching again would toggle back to English.
+  if ((await page.evaluate(() => document.documentElement.lang)) === 'vi') return;
+  const bar = page.getByRole('button', { name: 'Chuyển sang tiếng Việt' }).first();
+  if (await bar.isVisible()) return bar.click();
+  await page.locator('.site-menu-toggle').click();
+  await page.locator('.site-mobile-lang').click();
+}
+
+
 // intent: password and passkey sign-in on the account page with passkeys switched ON. Real WebAuthn
 // ceremonies run in Chromium against a virtual authenticator (CDP) and the synthetic demo server on
 // loopback, started with its passkey opt-in; the capability and fallback cases use intercepted
@@ -139,7 +157,7 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     await page.goto(`${demo.site}/#/auth`);
     await expect(page.locator('form h2')).toHaveText('Sign in');
     // The demo has no mail and no Google: neither a dead reset link nor a Google button is shown.
-    await expect(page.getByText('Password reset is not available yet.')).toBeVisible();
+    await expect(page.getByText('Forgot your password? Ask your school administrator.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Forgot password?' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Resend verification email' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0);
@@ -291,7 +309,7 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     const authenticator = await virtualAuthenticator(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${demo.site}/#/auth?invitation=demo-invite`);
-    await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'Tiếng Việt' }).click();
+    await toVietnamese(page);
     await expect(page.locator('section.auth')).toHaveAttribute('lang', 'vi');
     await expect(page.getByRole('heading', { name: 'Chào mừng đến với noti.school' })).toBeVisible();
     await expect(page.locator('form h2')).toHaveText('Chấp nhận lời mời của bạn');
@@ -322,7 +340,7 @@ test.describe('synthetic demo server with a virtual authenticator', () => {
     const offered = autofillRequest(page);
     await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Đã đăng xuất.');
-    await expect(page.getByText('Hiện chưa thể đặt lại mật khẩu.')).toBeVisible();
+    await expect(page.getByText('Quên mật khẩu? Hãy hỏi quản trị viên của trường.')).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
     await shot(page, 'passkey-signin-vi-390');
     await pressPasskey(page, authenticator, 'Đăng nhập bằng passkey', offered);
@@ -350,7 +368,7 @@ test('the sign-in screen offers exactly the methods the server reports as availa
   await expect(page.getByRole('button', { name: 'Forgot password?' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resend verification email' })).toBeVisible();
   await expect(createLink(page)).toBeVisible();
-  await expect(page.getByText('Password reset is not available yet.')).toHaveCount(0);
+  await expect(page.getByText('Forgot your password? Ask your school administrator.')).toHaveCount(0);
 
   // Password only, no mail: the form stays, the mail-dependent paths become one calm line.
   state.available = ['identity', 'password'];
@@ -361,7 +379,7 @@ test('the sign-in screen offers exactly the methods the server reports as availa
   await expect(page.getByText('or with email')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Forgot password?' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Resend verification email' })).toHaveCount(0);
-  await expect(page.getByText('Password reset is not available yet.')).toBeVisible();
+  await expect(page.getByText('Forgot your password? Ask your school administrator.')).toBeVisible();
   await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute('autocomplete', 'email');
   await expect(createLink(page)).toBeVisible();
 
@@ -540,8 +558,9 @@ test('the sign-in screen reads in Vietnamese and fits 390x844 and 1440x900', asy
   for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(size);
     await page.goto('/#/auth');
-    await page.getByRole('group', { name: /^(Language|Ngôn ngữ)$/ }).getByRole('button', { name: 'Tiếng Việt' }).click();
-    await expect(page.getByRole('group', { name: 'Ngôn ngữ' }).getByRole('button', { name: 'Tiếng Việt' })).toHaveAttribute('aria-pressed', 'true');
+    await toVietnamese(page);
+    // The header switch marks Vietnamese as chosen (the card has no switch of its own).
+    await expect(page.locator('header.site-header .site-lang-opt.on')).toHaveText('VI');
     await expect(page.getByRole('button', { name: 'Tiếp tục với Google', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Đăng nhập bằng passkey', exact: true })).toBeVisible();
     await expect(page.getByText('hoặc bằng email')).toBeVisible();
@@ -557,7 +576,7 @@ test('the sign-in screen reads in Vietnamese and fits 390x844 and 1440x900', asy
     // The choice is shared with the rest of the app and survives a reload in this tab.
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Chào mừng đến với noti.school' })).toBeVisible();
-    await page.getByRole('group', { name: 'Ngôn ngữ' }).getByRole('button', { name: 'English' }).click();
+    await toEnglish(page);
     await expect(page.getByRole('heading', { name: 'Welcome to noti.school' })).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
   }

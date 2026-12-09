@@ -19,8 +19,9 @@ const fields: { name: Field; label: StringKey; hint?: StringKey; type?: string; 
   { name: 'website', label: 'requestWebsite', hint: 'requestWebsiteHint', type: 'url', inputmode: 'url', autocomplete: 'url', maxLength: 500 },
   { name: 'email_domain', label: 'requestDomain', hint: 'requestDomainHint', maxLength: 253 },
   { name: 'contact_name', label: 'requestContactName', autocomplete: 'name', maxLength: 200 },
-  { name: 'contact_email', label: 'requestContactEmail', hint: 'requestContactEmailHint', type: 'email', inputmode: 'email', autocomplete: 'email', maxLength: 254 },
+  // Name and role share a row; the university email runs full width so its rule reads on one line.
   { name: 'role_title', label: 'requestRole', autocomplete: 'organization-title', maxLength: 200, optional: true },
+  { name: 'contact_email', label: 'requestContactEmail', hint: 'requestContactEmailHint', type: 'email', inputmode: 'email', autocomplete: 'email', maxLength: 254 },
 ];
 
 export default function RequestSpace(props: { lang: Lang }) {
@@ -82,7 +83,7 @@ export default function RequestSpace(props: { lang: Lang }) {
         <form class="site-request-form" ref={form} noValidate onSubmit={submit}>
           <For each={fields}>
             {(field) => (
-              <div class="site-request-field" classList={{ 'site-request-wide': field.name === 'name' }}>
+              <div class="site-request-field" classList={{ 'site-request-wide': field.name === 'name' || field.name === 'contact_email' }}>
                 <label for={`${id}-${field.name}`}>{label(field.label)}</label>
                 <input
                   id={`${id}-${field.name}`}

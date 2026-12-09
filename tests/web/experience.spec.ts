@@ -28,7 +28,7 @@ for(const size of [{name:'desktop',width:1440,height:900},{name:'wide',width:192
  // The Vietnamese question set the answer language, and the account page follows it; site navigation keeps the chosen language.
  await expect(page.getByRole('heading',{name:/^(Welcome to noti\.school|Chào mừng đến với noti\.school)$/})).toBeVisible();
  await expect(page.getByText(/Sign-in availability is not confirmed\.|Chưa xác nhận được tình trạng đăng nhập\./)).toBeVisible();await expect(page.locator('form').getByRole('button',{name:/^(Sign in|Đăng nhập)$/})).toHaveCount(0);await expect(page.getByRole('button',{name:/passkey/i})).toHaveCount(0);
- await page.getByRole('link',{name:/^(Sources|Nguồn)$/}).click();await expect(page.getByRole('alert')).toContainText('unavailable');
+ await page.goto('/#/sources');await expect(page.getByRole('alert')).toContainText('unavailable');
  await page.goto('/#/');await expect(page.getByRole('textbox', { name: /^(Your question|Câu hỏi của bạn)$/ })).toHaveValue(/Tôi có thể/);
 });
 test('available identity still reports a failed sign-in request without claiming success',async({page})=>{

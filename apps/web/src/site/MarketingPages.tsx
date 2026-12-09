@@ -1,7 +1,7 @@
 import { For, Match, Show, Switch, type JSX } from 'solid-js';
 import { ArrowUpRight, BookOpen, Languages, ArrowRight } from 'lucide-solid';
 import { Band } from './Band';
-import { Closing, DocumentRows, Workflow } from './Sections';
+import { Closing, Workflow } from './Sections';
 import ProductExample from './ProductExample';
 import { Contact, Help } from './HelpContact';
 import type { SiteRoute } from './SiteShell';
@@ -117,20 +117,6 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
               </a>
             </TextSection>
           </Band>
-          <Band motion={props.motion}>
-            <div class="site-section-heading" lang={props.lang}>
-              <h2>
-                {x('One collection.', 'Một bộ tài liệu.')}
-                <br />
-                {x('Several ways in.', 'Nhiều cách tiếp cận.')}
-              </h2>
-              <p>{x(
-                'Documents in the collection are reviewed before they are shown as approved, and you see the ones your account can access. Pages found on the web are labelled as web pages.',
-                'Tài liệu trong bộ sưu tập được xem xét trước khi hiển thị là đã duyệt, và bạn chỉ thấy những tài liệu tài khoản của bạn được xem. Trang tìm thấy trên web được ghi nhãn là trang web.',
-              )}</p>
-            </div>
-            <DocumentRows lang={props.lang} />
-          </Band>
         </Match>
         <Match when={props.route === '/students'}>
           <Band motion={props.motion} class="site-student-guide">
@@ -224,17 +210,6 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
               </a>
             </TextSection>
           </Band>
-          <Band motion={props.motion} class="site-pilot-band">
-            <h2 lang={props.lang}>
-              {x('Bring a collection.', 'Mang đến một bộ tài liệu.')}
-              <br />
-              {x('Start a conversation.', 'Bắt đầu một cuộc trao đổi.')}
-            </h2>
-            <p lang={props.lang}>{x('Tell us which documents your students need and who reviews them. We will help you plan a pilot around them.', 'Cho chúng tôi biết sinh viên của bạn cần tài liệu nào và ai sẽ duyệt chúng. Chúng tôi sẽ giúp bạn lên kế hoạch thử nghiệm quanh các tài liệu đó.')}</p>
-            <a class="primary" href="#/contact" lang={props.lang}>
-              {x('Discuss a pilot', 'Trao đổi về thử nghiệm')} <ArrowRight size={18} />
-            </a>
-          </Band>
           <Band motion={props.motion} class="site-request-band">
             <RequestSpace lang={props.lang} />
           </Band>
@@ -299,6 +274,12 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
                 'University information is spread across handbooks, procedures and course documents. noti.school brings it into one place to ask, and every answer leads back to the original document.',
                 'Thông tin của trường nằm rải rác trong sổ tay, quy trình và tài liệu môn học. noti.school gom chúng vào một nơi để hỏi, và mỗi câu trả lời đều dẫn về tài liệu gốc.',
               )}</p>
+            {/* intent: fill the slab's second column with facts stated elsewhere on this page, not filler. */}
+            <dl class="site-about-facts">
+              <div><dt>{x('First pilot', 'Thử nghiệm đầu tiên')}</dt><dd>{x('HCMIU students', 'Sinh viên HCMIU')}</dd></div>
+              <div><dt>{x('Languages', 'Ngôn ngữ')}</dt><dd>{x('English and Vietnamese', 'Tiếng Anh và tiếng Việt')}</dd></div>
+              <div><dt>{x('Every answer', 'Mỗi câu trả lời')}</dt><dd>{x('Cites the document version and page', 'Dẫn phiên bản tài liệu và số trang')}</dd></div>
+            </dl>
           </Band>
           <Band motion={props.motion} class="site-reading">
             <TextSection title={x('An independent project', 'Một dự án độc lập')}>
@@ -561,7 +542,9 @@ export default function MarketingPages(props: { route: Exclude<SiteRoute, '/'>; 
           </Band>
         </Match>
       </Switch>
-      <Closing motion={props.motion} lang={props.lang} />
+      <Show when={props.route !== '/pricing'}>
+        <Closing motion={props.motion} lang={props.lang} />
+      </Show>
     </article>
   );
 }

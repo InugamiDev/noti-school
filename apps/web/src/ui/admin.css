@@ -1052,16 +1052,22 @@ button.admin-quiet {
   }
 }
 @media (max-width: 560px) {
-  /* Four tabs do not fit one line at 390px, and a hidden scroller hid the last one: two rows instead. */
+  /* One row that scrolls sideways; the next tab stays partly visible so the row reads as scrollable
+     (a 2×2 grid looked like two separate controls). Focused tabs scroll themselves into view. */
   .admin-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
     max-width: none;
-    border-radius: 26px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 4px;
+    scrollbar-width: none;
+  }
+  .admin-tabs::-webkit-scrollbar {
+    display: none;
   }
   .admin-tabs [role='tab'] {
-    padding: 8px 10px;
-    white-space: normal;
+    padding: 8px 14px;
+    scroll-snap-align: start;
   }
   .people-row {
     padding: 14px;
@@ -1163,4 +1169,63 @@ button.admin-quiet {
 }
 .admin-doc-row .admin-chip {
   grid-area: chip;
+}
+
+/* intent: the operator console uses the full width: requests on the left, domains beside them, and
+   a request reads as a bordered panel instead of a second raised card inside the first.
+   status: done | confidence: high */
+@media (min-width: 1100px) {
+  .operator-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .operator-page > .admin-head,
+  .operator-page > .admin-gate {
+    grid-column: 1 / -1;
+  }
+  .operator-page > .admin-card.people {
+    max-width: none;
+  }
+  .operator-page > .admin-card.people + .admin-card.people {
+    margin-top: 0;
+  }
+}
+.operator-page .people-row.operator-request {
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+/* Feedback status buttons appear once the report context is open (see Admin.tsx). */
+.admin-report .actions.admin-locked {
+  /* Visually hidden, still in the accessibility tree as disabled buttons. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  /* Document titles wrap to two lines, the chip moves under them, and the list grows with the page. */
+  .admin-doc-list {
+    max-height: none;
+    overflow: visible;
+  }
+  .admin-doc-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'meta' 'chip';
+    row-gap: 4px;
+  }
+  .admin-doc-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .admin-doc-row .admin-chip {
+    justify-self: start;
+  }
 }

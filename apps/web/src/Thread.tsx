@@ -40,6 +40,8 @@ export function TurnView(
     school?: string | undefined;
     /** The answer was asked in the reader's private space, which has no staff. */
     personal?: boolean;
+    /** An earlier answer in this conversation already showed the web-pages note. */
+    hideWebNotice?: boolean;
     children?: JSX.Element;
   },
 ) {
@@ -48,7 +50,7 @@ export function TurnView(
   // Web pages are never presented as approved: any cited web evidence adds the notice.
   const webNotice = () => {
     const a = answer();
-    if (!a?.evidence.some((e) => e.origin === 'web')) return '';
+    if (props.hideWebNotice || !a?.evidence.some((e) => e.origin === 'web')) return '';
     if (props.personal) return t(a.language, 'webNoticePersonal');
     return props.school
       ? fill(t(a.language, 'webNotice'), { school: props.school })
@@ -133,7 +135,8 @@ export function TurnView(
                         )}
                       </For>
                     </span>
-                    <Show when={claim.confidence !== null}>
+                    {/* With one claim the overall score above is the same number; show it once. */}
+                    <Show when={claim.confidence !== null && !(a().claims.length === 1 && a().confidence !== null)}>
                       <ConfidenceTag class="claim-confidence" value={claim.confidence} lang={a().language} />
                     </Show>
                   </p>

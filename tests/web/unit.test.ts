@@ -90,8 +90,8 @@ test('an invitation link is consumed into memory and scrubbed from the address',
   assert.equal(takeAuthCallback('https://noti.school/#/auth').invitation,'');
 });
 test('account copy is bilingual and says plainly what needs email',()=>{
-  assert.equal(t('en','authResetNeedsEmail'),'Password reset is not available yet.');
-  assert.equal(t('vi','authResetNeedsEmail'),'Hiện chưa thể đặt lại mật khẩu.');
+  assert.equal(t('en','authResetNeedsEmail'),'Forgot your password? Ask your school administrator.');
+  assert.equal(t('vi','authResetNeedsEmail'),'Quên mật khẩu? Hãy hỏi quản trị viên của trường.');
   // The invitation screen's wording, as the owner gave it.
   assert.equal(t('en','authModeAccept'),'Accept your invitation');
   assert.equal(t('en','authIntroCreateInvited'),'Create a password for the email address your invitation was sent to.');
