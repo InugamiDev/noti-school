@@ -285,6 +285,18 @@ pub fn generated(value: Value) -> Result<Generated> {
     }
     Ok(generated)
 }
+// intent: Jev `noul` answers are probabilities. Measured on the approved HCMIU PDFs (2026-12-09),
+//         passages with no real conflict score 0.06-0.39 on "conflict", and correct passages score
+//         0.5-0.96 on relevance. The old cut-offs (conflict > 0.1, relevance/sufficiency >= 0.9)
+//         refused nearly every answerable question. Conflict and the evidence gate now use
+//         "more likely than not"; the strict guard stays on each generated claim (>= 0.9).
+// status: done | confidence: medium (4 live questions measured; widen the EN/VI eval set)
+/// A Jev conflict probability at or above this means the sources conflict.
+pub const JEV_CONFLICT_AT: f64 = 0.5;
+/// Evidence gate: a passage is kept, and the set is sufficient, at or above this probability.
+pub const JEV_EVIDENCE_AT: f64 = 0.5;
+/// Every generated claim must be supported at or above this probability.
+pub const JEV_CLAIM_AT: f64 = 0.9;
 // Evidence IDs alone are insufficient: every atomic claim needs a separate Jev support result.
 pub fn validate_claims(
     claims: &[Claim],
@@ -294,7 +306,11 @@ pub fn validate_claims(
     if claims.is_empty() || claims.len() > 50 || support.answers.len() != claims.len() + 1 {
         return Err(Error("provider_unavailable"));
     }
-    if support.answers.get("conflict").is_none_or(|v| v.noul > 0.1) {
+    if support
+        .answers
+        .get("conflict")
+        .is_none_or(|v| v.noul >= JEV_CONFLICT_AT)
+    {
         return Err(Error("provider_unavailable"));
     }
     for (n, c) in claims.iter().enumerate() {
@@ -307,7 +323,7 @@ pub fn validate_claims(
             || support
                 .answers
                 .get(&format!("claim_{n}"))
-                .is_none_or(|v| v.noul < 0.9)
+                .is_none_or(|v| v.noul < JEV_CLAIM_AT)
         {
             return Err(Error("provider_unavailable"));
         }

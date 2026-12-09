@@ -557,11 +557,13 @@ impl Ctx<'_> {
                         questions,
                     )
                     .await?;
-                let conflict = noul(&selected, "conflict")? > 0.1;
-                let sufficient = noul(&selected, "sufficient")? >= 0.9 && !conflict;
+                // Thresholds and their measurement: providers::JEV_CONFLICT_AT / JEV_EVIDENCE_AT.
+                let conflict = noul(&selected, "conflict")? >= providers::JEV_CONFLICT_AT;
+                let sufficient =
+                    noul(&selected, "sufficient")? >= providers::JEV_EVIDENCE_AT && !conflict;
                 let mut kept = Vec::new();
                 for (n, e) in evidence.into_iter().enumerate() {
-                    if noul(&selected, &format!("passage_{n}"))? >= 0.9 {
+                    if noul(&selected, &format!("passage_{n}"))? >= providers::JEV_EVIDENCE_AT {
                         kept.push(e);
                     }
                 }

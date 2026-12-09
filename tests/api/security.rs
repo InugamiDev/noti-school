@@ -139,6 +139,36 @@ fn jev_schema_ids_usage_and_support_fail_closed() {
     };
     assert!(providers::validate_claims(&[claim], &BTreeSet::new(), &response).is_err());
 }
+// Jev answers are probabilities: a background conflict score (measured 0.06-0.39 on real HCMIU
+// passages) must not refuse a supported claim, but a likely conflict or a weakly supported claim must.
+#[test]
+fn jev_claim_thresholds_are_probabilities() {
+    let id = uuid::Uuid::new_v4();
+    let authorized = BTreeSet::from([id]);
+    let claim = providers::Claim {
+        text: "Synthetic fixture claim".into(),
+        evidence_ids: vec![id],
+    };
+    let expected = BTreeSet::from(["claim_0".into(), "conflict".into()]);
+    let verdict = |claim_p: f64, conflict_p: f64| {
+        let raw = serde_json::json!({"model":"jev-1.13.0","answers":{"claim_0":{"type":"noul","noul":claim_p},"conflict":{"type":"noul","noul":conflict_p}},"usage":{"input_tokens":100,"output_tokens":10}});
+        let response =
+            providers::validate_jev(&serde_json::to_vec(&raw).unwrap(), &expected, "jev-1.13.0")
+                .unwrap();
+        providers::validate_claims(std::slice::from_ref(&claim), &authorized, &response).is_ok()
+    };
+    assert!(verdict(0.95, 0.0));
+    assert!(
+        verdict(0.95, 0.39),
+        "background conflict score must not refuse"
+    );
+    assert!(
+        !verdict(0.95, providers::JEV_CONFLICT_AT),
+        "likely conflict refuses"
+    );
+    assert!(!verdict(0.89, 0.0), "each claim still needs >= 0.9 support");
+    assert_eq!(providers::JEV_CLAIM_AT, 0.9);
+}
 #[test]
 fn cursor_bound_to_requester_and_tamper_evident() {
     let raw = pagination::encode(
