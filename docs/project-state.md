@@ -101,7 +101,7 @@ Still open:
 
 Security check 2026-12-09: no secrets in the built or live bundle, no source maps served (the `.map` path returns the HTML fallback), no `import.meta.env` values, gitleaks over the full history finds only test passwords; the live API sends no CORS headers, refuses a foreign-origin sign-in POST with 403, and sets the admission cookie `HttpOnly; Secure; SameSite=Lax`.
 
-Screens: `.verification/noti-school-screens-2026-12-10.pdf` (41 English screens, local only, not in Git). UI gaps: `docs/design/ui-gaps-2026-12-09.html`.
+Screens: `.verification/noti-school-screens-2026-12-10.pdf` (41 English screens, local only, not in Git). Design review 2026-12-10: 22 items in `.verification/noti-school-design-review-2026-12-10.pdf`, all fixed in `a10e787` (browser suite 198/198); after-screens in `.verification/noti-school-screens-after-review-2026-12-10.pdf`. Not deployed. UI gaps: `docs/design/ui-gaps-2026-12-09.html`.
 
 Finding 2026-12-09: the HCMIU web cache holds pages from other schools (`uhi.ac.uk`, `www.lboro.ac.uk`, `mech.hku.hk`, `www.maastrichtuniversity.nl`) and `www.facebook.com`, from open search on 2026-12-01. The `school` score rejects them as designed (Maastricht 0.05), and no answer cites a web page (all 44 citations are uploaded documents). No code change.
 
