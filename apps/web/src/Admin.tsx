@@ -5,7 +5,7 @@ import { LoadingStatus, SkeletonLines, SkeletonList } from './ui/Loader';
 import { Select } from './ui/Select';
 import { enter } from './ui/motion';
 import { formatDate, type Lang } from './ui/format';
-import { t, type StringKey } from './ui/i18n';
+import { t, tx, type StringKey } from './ui/i18n';
 import { EmailDomains, Invitations, Members } from './People';
 import { ConfidenceDetails, ConfidenceTag } from './ui/Confidence';
 import { FetchedDate, OriginTag } from './ui/Origin';
@@ -27,6 +27,8 @@ const categoryLabel: Record<string, string> = {
   outdated: 'Outdated',
   other: 'Other',
 };
+const categoryVi: Record<string, string> = { unsupported: 'Nhận định thiếu căn cứ', incorrect: 'Sai', outdated: 'Lỗi thời', other: 'Khác' };
+const statusVi: Record<string, string> = { open: 'Mới', reviewed: 'Đã xem', resolved: 'Đã xử lý' };
 const feedbackStatus: Record<string, { label: string; tone: string }> = {
   open: { label: 'New', tone: 'warm' },
   reviewed: { label: 'Reviewed', tone: 'teal' },
@@ -48,6 +50,7 @@ const indexingLabel: Record<string, string> = {
   disabled: 'off',
 };
 const steps = ['Details', 'Upload or fetch', 'Review & approve'] as const;
+const stepVi: Record<(typeof steps)[number], string> = { Details: 'Thông tin', 'Upload or fetch': 'Tải lên hoặc lấy về', 'Review & approve': 'Xem & duyệt' };
 const jobWords: Record<string, string> = {
   queued: 'Waiting to start. This page checks again automatically.',
   running: 'Indexing in progress. This page checks again automatically.',
@@ -60,11 +63,11 @@ const actionDone: Record<string, string> = {
   retry_index: 'Indexing retry requested. Watch the indexing status above.',
 };
 const usd = (micro: number) => `$${(micro / 1e6).toFixed(2)}`;
-const monthName = (month: string) => {
+const monthName = (month: string, lang?: string) => {
   const date = new Date(`${month}-01T00:00:00Z`);
   return Number.isNaN(date.getTime())
     ? month
-    : new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+    : new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
 };
 
 type AdminProps = {
@@ -106,6 +109,8 @@ export default function Admin(props: AdminProps) {
 }
 
 function CollectionAdmin(props: AdminProps) {
+  // intent: the console cards follow the chosen language like the title and tabs above them.
+  const L = (en: string, vi: string) => tx(props.lang, en, vi);
   const { busy, message, act, line: messageLine } = createActions();
   const [selected, setSelected] = createSignal(''),
     [jobId, setJobId] = createSignal('');
@@ -262,23 +267,23 @@ function CollectionAdmin(props: AdminProps) {
               <div class="admin-card-head">
                 <span class="admin-icon" aria-hidden="true"><FolderOpen size={18} /></span>
                 <div>
-                  <h2 id="admin-existing">Existing documents</h2>
-                  <p class="muted">Pick a document to upload a new version or review its versions.</p>
+                  <h2 id="admin-existing">{L('Existing documents', 'Tài liệu hiện có')}</h2>
+                  <p class="muted">{L('Pick a document to upload a new version or review its versions.', 'Chọn một tài liệu để tải lên phiên bản mới hoặc xem các phiên bản của nó.')}</p>
                 </div>
               </div>
               <Select
-                label="Select source"
-                placeholder="Choose a source"
+                label={L('Select source', 'Chọn nguồn')}
+                placeholder={L('Choose a source', 'Chọn một nguồn')}
                 value={selected()}
                 onChange={pickSource}
-                options={[{ value: '', label: 'Choose a source' }, ...(sources()?.items ?? []).map((s) => ({ value: s.id, label: s.title }))]}
+                options={[{ value: '', label: L('Choose a source', 'Chọn một nguồn') }, ...(sources()?.items ?? []).map((s) => ({ value: s.id, label: s.title }))]}
               />
               {/* intent: show at a glance which documents answers can use (an approved current version)
                   and which still wait; a row picks the document like the select above.
                   status: done | confidence: high */}
               <Show when={sources()?.items.length}>
                 <p class="admin-doc-summary muted">
-                  {sources()!.items.filter((s) => s.current_version_id).length} of {sources()!.items.length} on this page used in answers
+                  {sources()!.items.filter((s) => s.current_version_id).length} {L('of', '/')} {sources()!.items.length} {L('on this page used in answers', 'trên trang này được dùng trong câu trả lời')}
                 </p>
                 <ul class="admin-doc-list" aria-label="Documents on this page">
                   <For each={sources()!.items}>
@@ -287,10 +292,10 @@ function CollectionAdmin(props: AdminProps) {
                         <button type="button" class="admin-doc-row" aria-pressed={selected() === s.id} onClick={() => pickSource(s.id)}>
                           <span class="admin-doc-title" title={s.title}>{s.title}</span>
                           <span class="admin-doc-meta">
-                            {s.kind === 'url' ? 'Web page' : s.kind === 'pdf' ? 'PDF' : 'Text'} · added {formatDate(s.created_at, 'en')}
+                            {s.kind === 'url' ? L('Web page', 'Trang web') : s.kind === 'pdf' ? 'PDF' : L('Text', 'Văn bản')} · {L('added', 'thêm ngày')} {formatDate(s.created_at, props.lang)}
                           </span>
                           <span class="admin-chip" data-tone={s.current_version_id ? 'sage' : 'butter'}>
-                            {s.current_version_id ? 'Used in answers' : 'No approved version'}
+                            {s.current_version_id ? L('Used in answers', 'Dùng trong câu trả lời') : L('No approved version', 'Chưa có phiên bản được duyệt')}
                           </span>
                         </button>
                       </li>
@@ -310,8 +315,8 @@ function CollectionAdmin(props: AdminProps) {
               <div class="admin-card-head">
                 <span class="admin-icon" aria-hidden="true"><FilePlus size={18} /></span>
                 <div>
-                  <h2 id="admin-flow-title">{selected() ? current()?.title ?? 'Selected document' : 'Add document'}</h2>
-                  <p class="muted">New versions stay out of answers until you read the passages and approve them.</p>
+                  <h2 id="admin-flow-title">{selected() ? current()?.title ?? L('Selected document', 'Tài liệu đã chọn') : L('Add document', 'Thêm tài liệu')}</h2>
+                  <p class="muted">{L('New versions stay out of answers until you read the passages and approve them.', 'Phiên bản mới không được dùng trong câu trả lời cho đến khi bạn đọc và duyệt các đoạn trích.')}</p>
                 </div>
               </div>
               <ol class="admin-steps" aria-label="Progress">
@@ -321,7 +326,7 @@ function CollectionAdmin(props: AdminProps) {
                       <span class="admin-step-dot" aria-hidden="true">
                         <Show when={stepState(i() + 1) === 'done'} fallback={i() + 1}><Check size={14} /></Show>
                       </span>
-                      <span class="admin-step-name"><span class="sr-only">Step {i() + 1}: </span>{name}</span>
+                      <span class="admin-step-name"><span class="sr-only">{L('Step', 'Bước')} {i() + 1}: </span>{L(name, stepVi[name])}</span>
                     </li>
                   )}
                 </For>
@@ -354,26 +359,26 @@ function CollectionAdmin(props: AdminProps) {
                       }}
                     >
                       <label>
-                        Document title
+                        {L('Document title', 'Tên tài liệu')}
                         <input name="title" required maxLength={300} />
                       </label>
                       <div class="form-row">
                         <Select
-                          label="Format"
+                          label={L('Format', 'Định dạng')}
                           name="kind"
                           onChange={setDraftKind}
                           options={[
                             { value: 'pdf', label: 'PDF' },
-                            { value: 'text', label: 'Text' },
-                            { value: 'url', label: 'Official URL' },
+                            { value: 'text', label: L('Text', 'Văn bản') },
+                            { value: 'url', label: L('Official URL', 'URL chính thức') },
                           ]}
                         />
                         <Select
-                          label="Visibility"
+                          label={L('Visibility', 'Phạm vi hiển thị')}
                           name="visibility"
                           options={[
-                            { value: 'institution', label: 'Institution' },
-                            { value: 'admin', label: 'Administrators' },
+                            { value: 'institution', label: L('Institution', 'Cả trường') },
+                            { value: 'admin', label: L('Administrators', 'Quản trị viên') },
                           ]}
                         />
                       </div>
@@ -383,8 +388,8 @@ function CollectionAdmin(props: AdminProps) {
                           <input name="url" type="url" placeholder="https://" required />
                         </label>
                       </Show>
-                      <p class="admin-hint"><Info size={15} aria-hidden="true" />Next you will {draftKind() === 'url' ? 'fetch the page from this URL' : 'upload the file'}, then review and approve it.</p>
-                      <button class="admin-primary" disabled={busy()}>Create source</button>
+                      <p class="admin-hint"><Info size={15} aria-hidden="true" />{draftKind() === 'url' ? L('Next you will fetch the page from this URL, then review and approve it.', 'Tiếp theo bạn sẽ lấy trang từ URL này, rồi xem và duyệt.') : L('Next you will upload the file, then review and approve it.', 'Tiếp theo bạn sẽ tải tệp lên, rồi xem và duyệt.')}</p>
+                      <button class="admin-primary" disabled={busy()}>{L('Create source', 'Tạo nguồn')}</button>
                     </form>
                   </div>
                 }
@@ -571,7 +576,7 @@ function CollectionAdmin(props: AdminProps) {
             <section class="admin-card stagger-in" style={{ '--i': 1 }} aria-labelledby="admin-budget">
               <div class="admin-card-head">
                 <span class="admin-icon" aria-hidden="true"><Wallet size={18} /></span>
-                <div><h2 id="admin-budget">Monthly AI budget</h2></div>
+                <div><h2 id="admin-budget">{L('Monthly AI budget', 'Ngân sách AI hằng tháng')}</h2></div>
               </div>
               <Show when={budget()} fallback={<p class="muted">Budget unavailable.</p>}>
                 {(b) => {
@@ -579,7 +584,7 @@ function CollectionAdmin(props: AdminProps) {
                   const share = (micro: number) => (b().cap_micro_usd > 0 ? Math.min(100, (micro / b().cap_micro_usd) * 100) : 0);
                   return (
                     <>
-                      <p class="admin-budget-total">{usd(used())} of {usd(b().cap_micro_usd)} this month</p>
+                      <p class="admin-budget-total">{usd(used())} {L('of', '/')} {usd(b().cap_micro_usd)} {L('this month', 'tháng này')}</p>
                       <div
                         class="admin-meter"
                         role="meter"
@@ -593,16 +598,16 @@ function CollectionAdmin(props: AdminProps) {
                         <span class="admin-meter-reserved" style={{ width: `${Math.max(0, share(used()) - share(b().spent_micro_usd))}%` }} />
                       </div>
                       <dl class="admin-budget">
-                        <dt>Month</dt>
-                        <dd>{monthName(b().month)}</dd>
-                        <dt><i class="admin-swatch spent" aria-hidden="true" />Spent</dt>
+                        <dt>{L('Month', 'Tháng')}</dt>
+                        <dd>{monthName(b().month, props.lang)}</dd>
+                        <dt><i class="admin-swatch spent" aria-hidden="true" />{L('Spent', 'Đã chi')}</dt>
                         <dd>{usd(b().spent_micro_usd)}</dd>
-                        <dt><i class="admin-swatch reserved" aria-hidden="true" />Reserved</dt>
+                        <dt><i class="admin-swatch reserved" aria-hidden="true" />{L('Reserved', 'Đang giữ')}</dt>
                         <dd>{usd(b().reserved_micro_usd)}</dd>
-                        <dt>Application ceiling</dt>
+                        <dt>{L('Application ceiling', 'Mức trần của ứng dụng')}</dt>
                         <dd>{usd(b().cap_micro_usd)}</dd>
                       </dl>
-                      <p class="admin-hint"><Info size={15} aria-hidden="true" />Reserved is money held for answers still being generated; whatever they do not use is released.</p>
+                      <p class="admin-hint"><Info size={15} aria-hidden="true" />{L('Reserved is money held for answers still being generated; whatever they do not use is released.', 'Khoản đang giữ dành cho các câu trả lời đang được tạo; phần không dùng đến sẽ được hoàn lại.')}</p>
                     </>
                   );
                 }}
@@ -612,22 +617,22 @@ function CollectionAdmin(props: AdminProps) {
             <section class="admin-card stagger-in" style={{ '--i': 2 }} aria-labelledby="admin-feedback">
               <div class="admin-card-head">
                 <span class="admin-icon" aria-hidden="true"><MessageSquareWarning size={18} /></span>
-                <div><h2 id="admin-feedback">Feedback</h2></div>
+                <div><h2 id="admin-feedback">{L('Feedback', 'Góp ý')}</h2></div>
               </div>
-              <For each={feedback()?.items} fallback={<p class="muted admin-empty">No feedback loaded.</p>}>
+              <For each={feedback()?.items} fallback={<p class="muted admin-empty">{L('No feedback loaded.', 'Chưa có góp ý.')}</p>}>
                 {(f) => {
                   const locked = () => reportId() !== f.id || !context() || context.loading || !!context.error;
                   return (
                     <article class="admin-report">
                       <div class="admin-version-head">
-                        <h3>{categoryLabel[f.category] ?? f.category}</h3>
-                        <span class="admin-chip" data-tone={feedbackStatus[f.status]?.tone ?? 'plain'}>{feedbackStatus[f.status]?.label ?? f.status}</span>
+                        <h3>{props.lang === 'vi' ? categoryVi[f.category] ?? f.category : categoryLabel[f.category] ?? f.category}</h3>
+                        <span class="admin-chip" data-tone={feedbackStatus[f.status]?.tone ?? 'plain'}>{props.lang === 'vi' ? statusVi[f.status] ?? f.status : feedbackStatus[f.status]?.label ?? f.status}</span>
                       </div>
-                      <p class="muted admin-date">Reported {formatDate(f.created_at)}</p>
+                      <p class="muted admin-date">{L('Reported', 'Báo ngày')} {formatDate(f.created_at, props.lang)}</p>
                       <Show when={f.comment}><p class="admin-comment">{f.comment}</p></Show>
                       {/* intent: until the context is open, the one clear action is to open it; the status buttons
                           stay in the page (disabled) but are not shown, so they never look switched off. */}
-                      <button classList={{ 'admin-quiet': !locked(), 'admin-primary': locked() }} onClick={() => reportId() === f.id ? void refreshContext() : setReportId(f.id)}>Review report context</button>
+                      <button classList={{ 'admin-quiet': !locked(), 'admin-primary': locked() }} onClick={() => reportId() === f.id ? void refreshContext() : setReportId(f.id)}>{L('Review report context', 'Xem ngữ cảnh báo cáo')}</button>
                       <Show when={reportId() === f.id}>
                         <Show when={context.loading}><LoadingStatus>Loading report context…</LoadingStatus></Show>
                         <Show when={context.error}><p role="alert">Report context unavailable. Review status has not been changed. {errorText(context.error)}</p></Show>
@@ -680,7 +685,7 @@ function CollectionAdmin(props: AdminProps) {
                         </For>
                       </div>
                       <Show when={locked() && !(reportId() === f.id && (context.loading || context.error))}>
-                        <p class="admin-hint"><Info size={15} aria-hidden="true" />Open the report context to review it before changing its status.</p>
+                        <p class="admin-hint"><Info size={15} aria-hidden="true" />{L('Open the report context to review it before changing its status.', 'Hãy mở ngữ cảnh báo cáo để xem trước khi đổi trạng thái.')}</p>
                       </Show>
                     </article>
                   );
@@ -713,8 +718,8 @@ function CollectionAdmin(props: AdminProps) {
           <summary>
             <span class="admin-icon" aria-hidden="true"><Network size={18} /></span>
             <span class="admin-disclosure-text">
-              <span class="admin-disclosure-title">Evidence graph administration</span>
-              <span class="muted">Link entities with relations backed by a cited passage.</span>
+              <span class="admin-disclosure-title">{L('Evidence graph administration', 'Quản trị đồ thị căn cứ')}</span>
+              <span class="muted">{L('Link entities with relations backed by a cited passage.', 'Liên kết các thực thể bằng quan hệ có đoạn trích dẫn làm căn cứ.')}</span>
             </span>
             <ChevronDown class="admin-disclosure-chevron" size={18} aria-hidden="true" />
           </summary>
