@@ -1270,11 +1270,10 @@ async fn native_pdf(s: &AppState, i: Uuid, source: Uuid, admin: &str) {
     doc.trailer.set("Root", catalog);
     let mut bytes = vec![];
     doc.save_to(&mut bytes).unwrap();
-    let probe = tokio::net::TcpSocket::new_v4().unwrap();
-    probe.set_reuseaddr(true).unwrap();
-    probe
-        .bind("127.0.0.1:3810".parse().unwrap())
-        .expect("native API port must be unused under services.lock");
+    // A free loopback port, never 3810: a live API may hold that port on this host. NODE_ENV=test
+    // lets the binary bind it (and still refuses any database that is not noti_school_test_*).
+    let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let api = probe.local_addr().unwrap().to_string();
     drop(probe);
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map(std::path::PathBuf::from)
@@ -1286,6 +1285,9 @@ async fn native_pdf(s: &AppState, i: Uuid, source: Uuid, admin: &str) {
         .env("DATABASE_URL", DB)
         .env("INTERNAL_AUTH_SECRET", SECRET)
         .env("UPLOAD_DIR", &s.config.uploads)
+        .env("NODE_ENV", "test")
+        .env("API_BIND_ADDRESS", &api)
+        .env("API_INTERNAL_URL", format!("http://{api}"))
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true)
@@ -1299,7 +1301,7 @@ async fn native_pdf(s: &AppState, i: Uuid, source: Uuid, admin: &str) {
     let mut ready = false;
     for _ in 0..100 {
         if client
-            .get("http://127.0.0.1:3810/healthz")
+            .get(format!("http://{api}/healthz"))
             .send()
             .await
             .is_ok()
@@ -1312,7 +1314,7 @@ async fn native_pdf(s: &AppState, i: Uuid, source: Uuid, admin: &str) {
     assert!(ready);
     let response = client
         .post(format!(
-            "http://127.0.0.1:3810/api/v1/institutions/{i}/sources/{source}/versions"
+            "http://{api}/api/v1/institutions/{i}/sources/{source}/versions"
         ))
         .header("origin", "http://localhost:3000")
         .header("x-noti-csrf", "1")
@@ -1351,7 +1353,7 @@ async fn native_pdf(s: &AppState, i: Uuid, source: Uuid, admin: &str) {
     }
     let quarantine = client
         .post(format!(
-            "http://127.0.0.1:3810/api/v1/institutions/{i}/sources/{source}/versions"
+            "http://{api}/api/v1/institutions/{i}/sources/{source}/versions"
         ))
         .header("origin", "http://localhost:3000")
         .header("x-noti-csrf", "1")

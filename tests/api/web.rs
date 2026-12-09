@@ -451,6 +451,7 @@ async fn web_evidence_discovery_runtime() {
             "claims",
             "evidence",
             "explanation",
+            "question",
             "confidence",
             "created_at"
         ])
