@@ -15,6 +15,6 @@ try {
   await migration.runMigrations();
   await guard.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA auth TO noti_school_auth');
   await guard.query('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA auth TO noti_school_auth');
-  console.log('Better Auth 1.7.6 core and passkey plugin schema migrated; runtime config must use apps/auth/src/schema.ts, no other plugins or additional fields.');
+  console.log('Better Auth 1.7.7 core and passkey plugin schema migrated; runtime config must use apps/auth/src/schema.ts, no other plugins or additional fields.');
 } catch { console.error('Identity migration failed (details redacted); inspect auth schema with migration role.'); process.exitCode = 1; }
 finally { await pool.end(); await guard.end(); }

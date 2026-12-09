@@ -21,7 +21,7 @@ const publicPaths = new Set([
   '/request-password-reset', '/reset-password', '/send-verification-email', '/verify-email',
   '/change-password', '/list-sessions', '/revoke-session', '/revoke-sessions', '/revoke-other-sessions',
   '/delete-user',
-  // Exactly the @better-auth/passkey 1.7.6 routes the UI needs; update-passkey stays unexposed.
+  // Exactly the @better-auth/passkey 1.7.7 routes the UI needs; update-passkey stays unexposed.
   '/passkey/generate-register-options', '/passkey/verify-registration', '/passkey/generate-authenticate-options',
   '/passkey/verify-authentication', '/passkey/list-user-passkeys', '/passkey/delete-passkey',
 ]);

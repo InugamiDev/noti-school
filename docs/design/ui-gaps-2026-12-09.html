@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>noti.school UI gaps, 2026-12-09</title>
+<style>
+  body { font: 15px/1.6 -apple-system, Helvetica, Arial, sans-serif; color: #2b2521; background: #efe8df; margin: 0; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 28px 80px; }
+  h1 { font-size: 34px; letter-spacing: -0.02em; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; }
+  h3 { font-size: 16px; margin: 22px 0 6px; }
+  p.lead { color: #655b53; margin: 0 0 24px; }
+  table { width: 100%; border-collapse: collapse; background: #f6f1ea; border-radius: 16px; overflow: hidden; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid #e2d8cc; }
+  th { background: #e7ded2; }
+  .p1 { color: #a3402a; font-weight: 700; } .p2 { color: #8a6a14; font-weight: 700; } .p3 { color: #4b6f72; font-weight: 700; }
+  code { background: #f6f1ea; padding: 1px 5px; border-radius: 6px; font-size: 13px; }
+  ul { padding-left: 1.2em; } li { margin: 4px 0; }
+  .note { color: #655b53; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>noti.school UI: where the layout falls short</h1>
+<p class="lead">2026-12-09. A comparison of the 44 captured screens with layout patterns from design references. These are proposals: nothing below is built yet, and the Clay style stays.</p>
+
+<h2>Sources</h2>
+<ul>
+  <li><b>Read:</b> ReleasePad, "Release Notes Design: Patterns for Changelog Pages" (changelog layouts of Plausible, Clerk, Attio, Ghost, Intercom and Zed, loaded Nov 2026). AI/TLDR, "How to Show Citations in AI Answers" (2026-06-12). Superdesign library, "AI Answer Engine UI" (a Perplexity-style answer screen). Godly entry for Kira (an AI education site; screenshots only).</li>
+  <li><b>Not readable:</b> Dribbble refused the automated reader (bot blocked). Pinterest needs a signed-in account. Godly pages are screenshots without text, so I could not compare their layouts in detail.</li>
+  <li><b>What this means:</b> the gaps are verified against the screens; the reference patterns come from text descriptions, not from images I could see. To go further, open the Dribbble and Pinterest boards yourself, or send me screenshots of the shots you like.</li>
+</ul>
+
+<h2>Gaps, by priority</h2>
+<table>
+  <tr><th>Priority</th><th>Screen</th><th>What is wrong now</th><th>Pattern from the references</th><th>Proposal</th></tr>
+  <tr><td class="p1">1</td><td>Home (signed out)</td><td>The page is about 8,100 px tall on desktop and about 10,000 px on a phone. The collection list appears twice (example card and "Less searching" list). Twelve sections compete; the ask box is only at the top.</td><td>Answer-engine and education sites keep the landing to 5 to 7 sections: hero with the input, one proof (a real answer with sources), how it works, trust, call to action.</td><td>Cut to 6 sections. Merge the two collection lists. Keep one example answer. Repeat the ask box in the closing band.</td></tr>
+  <tr><td class="p1">2</td><td>Answer</td><td>Sources are only in the right panel; on a phone they fall below the answer. "Remove from history" is a full-width panel with the same weight as the follow-up box. No suggested follow-up questions.</td><td>Perplexity-style screens put a short source-chip strip above the answer (favicon, domain, number, "+3"), keep the rail on desktop, and list 3 to 4 related questions before the follow-up box.</td><td>Add a source-chip strip under the question. Move "Remove from history" into a small menu (three dots). Add related questions generated from the cited documents only (no invented facts).</td></tr>
+  <tr><td class="p2">3</td><td>School console</td><td>One long page of cards (documents, budget, feedback, web pages, graph) of about 2,400 px. Card text is English only (finding in the project state). No overview of what needs action.</td><td>Admin consoles open on a short "needs attention" summary (new feedback, pages waiting for review, budget used), then sections reachable from a side or top index.</td><td>Add a summary row at the top with counts that link to each card. Translate the card text.</td></tr>
+  <tr><td class="p2">4</td><td>Changelog</td><td>Fixed today: dated entries, newest first. Still missing: kind of change and a link to each entry.</td><td>Timeline feed (Plausible, Clerk): date column, 3 or 4 labels in text (New, Improved, Fixed), a permalink per entry, RSS.</td><td>Add a label word before each item and an anchor link per date. RSS is optional.</td></tr>
+  <tr><td class="p2">5</td><td>Sources list</td><td>A plain list; no search or filter by kind.</td><td>Source libraries show a filter row (kind, language) and a search field above the list.</td><td>Add a filter row and a search field that filters the loaded page.</td></tr>
+  <tr><td class="p3">6</td><td>Sign-in and invitation</td><td>Good. The brand column is mostly empty space on wide screens.</td><td>Split sign-in screens use the second column for one proof element (an example citation).</td><td>Optional: show one example answer with its citation in the left column.</td></tr>
+  <tr><td class="p3">7</td><td>404</td><td>Fixed today: names the address, four destination tiles.</td><td>Good 404s also offer search.</td><td>Optional: put the ask box on the 404 page.</td></tr>
+  <tr><td class="p3">8</td><td>Footer</td><td>App pages use a slim footer, site pages a full one. Fixed today: the closing band now runs under the footer.</td><td>Consistent footer per area.</td><td>No change needed.</td></tr>
+</table>
+
+<h2>Citation details worth keeping</h2>
+<ul>
+  <li>Inline numbered marks plus a source list is the pattern for document Q&amp;A; noti.school already does this. Keep one or two marks per sentence.</li>
+  <li>Each mark needs an accessible name such as "Source 1: Student Handbook, page 14".</li>
+  <li>Keep the cached passage visible when the original web page is gone; show the fetch date (already shown).</li>
+</ul>
+
+<h2>Next step</h2>
+<p>Choose which rows to build. I suggest 1 and 2 first: they affect every visitor and every answer. Each needs a look at the result on screen before the next.</p>
+<p class="note">File: docs/design/ui-gaps-2026-12-09.html. Screens: .verification/noti-school-screens-2026-12-09.pdf.</p>
+</main>
+</body>
+</html>
