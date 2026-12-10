@@ -65,23 +65,31 @@
 }
 .site-header .site-lang {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--r-pill);
-  background: rgb(251 248 243 / 0.6);
-  box-shadow: var(--clay-well);
+  align-items: center;
+  gap: 0;
+  padding: 8px 10px;
   letter-spacing: 0.04em;
-  font-size: 12px;
+  font-size: 13px;
 }
 .site-lang-opt {
-  padding: 4px 8px;
-  border-radius: var(--r-pill);
-  color: var(--muted);
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.site-lang-opt + .site-lang-opt::before {
+  content: '/';
+  margin: 0 6px;
+  color: var(--line-strong, var(--ink-soft));
+  font-weight: 400;
 }
 .site-lang-opt.on {
-  background: var(--raised);
   color: var(--ink);
-  box-shadow: var(--clay-sm);
+  font-weight: 720;
+}
+.site-header button.site-lang:hover {
+  background: transparent;
+}
+.site-header button.site-lang:hover .site-lang-opt:not(.on) {
+  color: var(--ink);
 }
 .site-mobile-workspace {
   display: none;
@@ -236,9 +244,10 @@
   min-height: 350px;
   border-radius: 26px;
 }
+/* One surface: the passage sits beside the answer on the same card, not in a card of its own. */
 .site-example-source {
-  background: var(--surface);
-  box-shadow: var(--clay-well);
+  background: transparent;
+  box-shadow: none;
 }
 .site-example-source h3,
 .site-example-answer h3 {
@@ -279,12 +288,11 @@
   font-size: 13px;
 }
 .site-example-source blockquote {
-  margin: 24px 0;
-  padding: 18px 20px;
-  border-radius: var(--r-md);
-  background: var(--raised);
-  box-shadow: var(--clay-sm);
+  margin: 20px 0;
+  padding: 0;
+  font-size: 16px;
   line-height: 1.7;
+  color: var(--ink);
 }
 .site-inline-link {
   color: var(--cyan);

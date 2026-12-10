@@ -321,40 +321,6 @@ export function Story(props: { motion: boolean; lang: Lang }) {
   );
 }
 
-const rows = [
-  [
-    'Where is the student handbook?',
-    'Tôi đăng ký môn học như thế nào?',
-    'Which form do I need to change my major?',
-    'Mẫu đơn xin nghỉ học tạm thời ở đâu?',
-    'What does this regulation mean for me?',
-  ],
-  [
-    'Quy chế học vụ nói gì về cách tính điểm?',
-    'Who approves a leave of absence?',
-    'Làm thế nào để chuyển ngành?',
-    'Where do I find the course syllabus?',
-    'Ai duyệt đơn bảo lưu kết quả học tập?',
-  ],
-];
-
-/** Two drifting rows of the kinds of questions students bring. Purely decorative. */
-export function Marquee() {
-  return (
-    <div class="site-marquee" aria-hidden="true">
-      <For each={rows}>
-        {(row, r) => (
-          <div class="marquee-row" data-reverse={r() === 1}>
-            <div class="marquee-track">
-              <For each={[...row, ...row]}>{(text) => <span>{text}</span>}</For>
-            </div>
-          </div>
-        )}
-      </For>
-    </div>
-  );
-}
-
 const statement = {
   en: 'Every answer shows its sources. Every source shows its version. And when nothing covers your question, noti.school says so.',
   vi: 'Mỗi câu trả lời đều ghi nguồn. Mỗi nguồn đều ghi phiên bản. Và khi chưa có tài liệu nào đề cập câu hỏi của bạn, noti.school sẽ nói rõ.',

@@ -9,7 +9,7 @@ import {
 import { Band } from './Band';
 import ProductExample from './ProductExample';
 import CollectionPreview from '../CollectionPreview';
-import { Marquee, Story } from './Flash';
+import { Story } from './Flash';
 import { t, tx } from '../ui/i18n';
 import type { Lang } from '../ui/format';
 import { byRegistration, methodsLine, type Access } from './access';
@@ -314,7 +314,6 @@ export function HomeSections(props: { motion: boolean; institution: string; lang
         <ProductExample lang={props.lang} />
       </Band>
       <Story motion={props.motion} lang={props.lang} />
-      <Marquee />
       <Band motion={props.motion}>
         <div class="site-section-heading">
           <div>
