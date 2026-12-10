@@ -1,6 +1,6 @@
 # Project state, tasks and pending work
 
-Last updated: 2026-12-09. Owner: Danny. Status: **not ready for open public use** (Fable 5.2 review, verified).
+Last updated: 2026-12-11. Owner: Danny. Status: **not ready for open public use** (Fable 5.2 review, verified).
 Update this file when a task finishes or a decision changes.
 
 ## 1. Current state
@@ -8,7 +8,7 @@ Update this file when a task finishes or a decision changes.
 | Item | State |
 |---|---|
 | Public site | `noti.school` has been public since 2026-11-24 (Cloudflare Worker + `noti-school-tunnel`), by owner decision. |
-| Deployed release | `6d56cb0` on the HomeLab. Later web work on `polish-web` is **not deployed**. |
+| Deployed release | 2026-12-11: web `7a7ef7b` on the Worker (version `1752b936`, bundle `index-rcqiWa0_.js`); HomeLab `releases/7a7ef7b` = API binary from `486cb0b` (API source unchanged) + identity on better-auth 1.7.7, passkey 1.7.7, zod 4.6.7, nodemailer 10.1.4. Rollback: `ln -sfn releases/486cb0b current`, restart `noti-school-auth`. |
 | Branches on GitHub | `main` (`825d684`), `polish-web` (43 commits ahead of `main`, not merged), `api-fix`, `saas-integration`, `jev-web`, `auth-password-only`, `clay/port`. All pushed 2026-12-05. |
 | Registration | `invite_only`. Asking needs a signed-in member. |
 | AI providers | OpenAI: embeddings, ranking, writing answers. Jev: passage classification, evidence sufficiency/conflict and claim support. TinyFish: web search. Live `EVIDENCE_PROVIDER=jev` (restored 2026-12-02). Change only with the owner's yes. |
@@ -97,11 +97,11 @@ Still open:
 10. **School console mixed language.** Fixed 2026-12-10 for the Collection tab's cards, form, budget and feedback labels. Still English: the version review panel, report context details and graph form.
 
 11. **Audit trail gaps (found 2026-12-09).** `product.audit_events` (API role: SELECT and INSERT only) covers members, invitations, email domains, institution requests and operator grants. Not recorded: who set feedback to reviewed/resolved and when; sign-ins and failed sign-ins (Better Auth session rows vanish at sign-out); account deletion. No screen or API reads the trail. Design change: take it to a council before building.
-12. **Deploy the dependency fixes.** 2026-12-09 audit: 16 advisories (2 critical, 6 high) in `better-auth` 1.7.6, `seroval` via `solid-js` 1.9.15, `zod` 4.6.5, `nodemailer` 10.0.10. Bumped to 1.7.7, 1.9.20, 4.6.7, 10.1.4 on `polish-web`; `pnpm audit --prod` is clean. The critical `better-auth` items need the OAuth state, magic-link or OAuth-proxy paths; live has Google disabled and no magic link, so exposure is low, but the identity service must be redeployed before Google sign-in is turned on.
+12. **Dependency fixes: deployed 2026-12-11.** Read-only `getMigrations` check on the live auth schema: nothing to create or add. Follow-up: the root `package.json` dev tools still pin `zod` 4.6.5 and `better-auth` 1.7.6 (used by `scripts/auth-migrate.ts`); bump them before the next identity migration. 2026-12-09 audit: 16 advisories (2 critical, 6 high) in `better-auth` 1.7.6, `seroval` via `solid-js` 1.9.15, `zod` 4.6.5, `nodemailer` 10.0.10. Bumped to 1.7.7, 1.9.20, 4.6.7, 10.1.4 on `polish-web`; `pnpm audit --prod` is clean. The critical `better-auth` items need the OAuth state, magic-link or OAuth-proxy paths; live has Google disabled and no magic link, so exposure is low, but the identity service must be redeployed before Google sign-in is turned on.
 
 Security check 2026-12-09: no secrets in the built or live bundle, no source maps served (the `.map` path returns the HTML fallback), no `import.meta.env` values, gitleaks over the full history finds only test passwords; the live API sends no CORS headers, refuses a foreign-origin sign-in POST with 403, and sets the admission cookie `HttpOnly; Secure; SameSite=Lax`.
 
-Screens: `.verification/noti-school-screens-2026-12-10.pdf` (41 English screens, local only, not in Git). Design review 2026-12-10: 22 items in `.verification/noti-school-design-review-2026-12-10.pdf`, all fixed in `a10e787` (browser suite 198/198); after-screens in `.verification/noti-school-screens-after-review-2026-12-10.pdf`. Not deployed. UI gaps: `docs/design/ui-gaps-2026-12-09.html`.
+Screens: `.verification/noti-school-screens-2026-12-10.pdf` (41 English screens, local only, not in Git). Design review 2026-12-10: 22 items in `.verification/noti-school-design-review-2026-12-10.pdf`, all fixed in `a10e787` (browser suite 198/198); after-screens in `.verification/noti-school-screens-after-review-2026-12-10.pdf`. Deployed 2026-12-11 (`7a7ef7b`). UI gaps: `docs/design/ui-gaps-2026-12-09.html`.
 
 Finding 2026-12-09: the HCMIU web cache holds pages from other schools (`uhi.ac.uk`, `www.lboro.ac.uk`, `mech.hku.hk`, `www.maastrichtuniversity.nl`) and `www.facebook.com`, from open search on 2026-12-01. The `school` score rejects them as designed (Maastricht 0.05), and no answer cites a web page (all 44 citations are uploaded documents). No code change.
 
