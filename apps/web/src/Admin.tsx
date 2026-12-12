@@ -270,6 +270,12 @@ function CollectionAdmin(props: AdminProps) {
                   <h2 id="admin-existing">{L('Existing documents', 'Tài liệu hiện có')}</h2>
                   <p class="muted">{L('Pick a document to upload a new version or review its versions.', 'Chọn một tài liệu để tải lên phiên bản mới hoặc xem các phiên bản của nó.')}</p>
                 </div>
+                {/* intent: adding a document is the console's main job, so it has its own button at the top
+                    instead of only "Add another document" deep inside the editor. status: done */}
+                <button type="button" class="admin-primary admin-add-top" disabled={busy()}
+                  onClick={() => { pickSource(''); queueMicrotask(() => flow?.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}>
+                  <Plus size={16} aria-hidden="true" />{L('Add document', 'Thêm tài liệu')}
+                </button>
               </div>
               <Select
                 label={L('Select source', 'Chọn nguồn')}
@@ -507,7 +513,10 @@ function CollectionAdmin(props: AdminProps) {
                         </Show>
                         <div class="actions">
                           <button aria-pressed={reviewVersion() === v.id} onClick={() => { setReviewVersion(v.id); setChunkCursor(''); }}>Review passages</button>
-                          <For each={['approve', 'archive', 'retry_index'] as const}>
+                          {/* Only actions that change something: no "Approve" on an approved edition, no "Archive"
+                              on an archived one, and "Retry indexing" only after indexing failed or was off. */}
+                          <For each={(['approve', 'archive', 'retry_index'] as const).filter((action) =>
+                            action === 'approve' ? v.status !== 'approved' : action === 'archive' ? v.status !== 'archived' : v.indexing === 'failed' || v.indexing === 'disabled')}>
                             {(action) => (
                               <button
                                 class={action === 'approve' ? 'admin-primary' : undefined}

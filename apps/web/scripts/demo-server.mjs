@@ -43,7 +43,7 @@ const sha = (text) => createHash('sha256').update(text).digest('hex');
 const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
 const institution = { id: uid(1), slug: 'example', name: 'Example University', kind: 'school', domains: ['example.edu'], coverage: 'synthetic_demo' };
-const second = { id: uid(2), slug: 'example-tech', name: 'Example Institute of Technology', kind: 'school', domains: ['tech.example.edu'], coverage: 'synthetic_demo' };
+const second = { id: uid(2), slug: 'example-tech', name: 'Example Institute of Technology', kind: 'school', domains: ['tech.example.edu'], coverage: 'none' };
 // Created by POST /api/v1/me/personal-space; private to the demo user and listed only for them.
 const personal = { id: uid(3), slug: 'my-space-demo', name: 'My space (synthetic demo)', kind: 'personal', domains: [], coverage: 'synthetic_demo' };
 

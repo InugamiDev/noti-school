@@ -295,6 +295,39 @@ export function Closing(props: { motion: boolean; lang: Lang }) {
   );
 }
 
+/** Home under the hero for a signed-in member: the collection they can ask about, not the marketing story.
+ *  intent: students who already have an account skip the pitch. status: done | confidence: high */
+export function MemberHome(props: { motion: boolean; institution: string; lang: Lang }) {
+  const x = (en: string, vi: string) => tx(props.lang, en, vi);
+  return (
+    <div class="site-content member-home" lang={props.lang}>
+      <Band motion={props.motion}>
+        <div class="site-section-heading">
+          <div>
+            <span class="site-label">{x('Your collection', 'Bộ tài liệu của bạn')}</span>
+            <h2>{x('What answers come from.', 'Câu trả lời đến từ đâu.')}</h2>
+          </div>
+          <p>
+            {x(
+              'Answers cite these approved documents first, then labelled web pages. Open one to read it in full.',
+              'Câu trả lời trích dẫn các tài liệu đã duyệt này trước, sau đó là các trang web có gắn nhãn. Mở một tài liệu để đọc toàn bộ.',
+            )}
+          </p>
+        </div>
+        <CollectionPreview institution={props.institution} lang={props.lang} />
+        <div class="site-collection-note">
+          <a class="site-inline-link" href="#/sources">
+            {x('All sources', 'Tất cả tài liệu')} <ArrowRight size={18} />
+          </a>
+          <a class="site-inline-link" href="#/help">
+            {x('Help', 'Trợ giúp')} <ArrowRight size={18} />
+          </a>
+        </div>
+      </Band>
+    </div>
+  );
+}
+
 export function HomeSections(props: { motion: boolean; institution: string; lang: Lang } & Access) {
   const x = (en: string, vi: string) => tx(props.lang, en, vi);
   return (

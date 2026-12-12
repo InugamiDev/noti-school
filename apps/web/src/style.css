@@ -1360,3 +1360,53 @@ button.confidence-toggle::after,
   font-size: 12px;
   color: var(--cyan);
 }
+
+/* Visitor pressed Ask without an account: one calm card under the box, not an empty answer page. */
+.ask-signin {
+  margin: 18px auto 0;
+  max-width: 560px;
+  padding: 22px 26px;
+  border-radius: var(--r-lg, 28px);
+  background: var(--raised);
+  box-shadow: var(--clay);
+  text-align: left;
+}
+.ask-signin h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+.ask-signin h2:focus {
+  outline: none;
+}
+.ask-signin p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ask-signin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-top: 16px;
+}
+.ask-signin-actions a.primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: var(--r-pill);
+  background: var(--action);
+  color: var(--ink);
+  font-weight: 650;
+  box-shadow: var(--clay-sm);
+  text-decoration: none;
+}
+.ask-signin-actions a:not(.primary) {
+  color: var(--cyan);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

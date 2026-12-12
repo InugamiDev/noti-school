@@ -1229,3 +1229,16 @@ button.admin-quiet {
     justify-self: start;
   }
 }
+
+/* Top-level "Add document": sits at the right of the Existing documents heading. */
+.admin-card-head .admin-add-top {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 700px) {
+  .admin-card-head:has(.admin-add-top) { flex-wrap: wrap; }
+  .admin-card-head .admin-add-top { margin-left: 0; }
+}

@@ -249,9 +249,38 @@ a.thread-empty-action {
   font-weight: 620;
   color: var(--ink);
 }
+.abstain-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.abstain .abstain-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cyan);
+  background: var(--raised);
+  box-shadow: var(--clay-sm);
+  text-decoration: none;
+}
+.abstain .abstain-office {
+  margin-top: 10px;
+  font-size: 14px;
+}
+/* The searched documents read as one quiet line of titles, not a bulleted list. */
 .abstain ul {
+  list-style: none;
   margin: 6px 0 0;
-  padding-left: 18px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 14px;
 }
 .abstain a {
   color: var(--cyan);

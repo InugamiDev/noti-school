@@ -676,3 +676,10 @@
 .auth .auth-account-actions {
   flex-wrap: wrap;
 }
+
+/* The account page's main action is asking, drawn like the Ask button. */
+.auth a.account-pill.account-ask,
+.auth a.account-pill.account-ask:hover {
+  background: var(--action);
+  color: var(--ink);
+}

@@ -99,11 +99,23 @@ export function TurnView(
                   <div>
                     <p>{a().explanation || t(a().language, 'noCoverage')}</p>
                     <p class="abstain-next">{t(a().language, 'nextSteps')}</p>
-                    <ul>
-                      <li><a href="#/sources">{t(a().language, 'browseSources')}</a></li>
-                      <li>{t(a().language, 'rephrase')}</li>
-                      <li>{t(a().language, 'askOffice')}</li>
-                    </ul>
+                    {/* intent: next steps are actions, not a bullet list; the office line stays plain text because
+                        no verified office contact exists yet. status: done | confidence: high */}
+                    <div class="abstain-actions">
+                      <a class="abstain-action" href="#/sources">{t(a().language, 'browseSources')}</a>
+                      <button
+                        type="button"
+                        class="abstain-action"
+                        onClick={() => {
+                          const box = document.getElementById('question') as HTMLTextAreaElement | null;
+                          box?.focus();
+                          box?.scrollIntoView({ block: 'center' });
+                        }}
+                      >
+                        {t(a().language, 'rephrase')}
+                      </button>
+                    </div>
+                    <p class="abstain-office">{t(a().language, 'askOffice')}.</p>
                     <SearchedDocuments institution={a().institution_id} lang={a().language} />
                   </div>
                 </div>
@@ -136,7 +148,8 @@ export function TurnView(
                       </For>
                     </span>
                     {/* With one claim the overall score above is the same number; show it once. */}
-                    <Show when={claim.confidence !== null && !(a().claims.length === 1 && a().confidence !== null)}>
+                    {/* A claim shows its own confidence only when it differs in level from the answer's overall score. */}
+                    <Show when={claim.confidence !== null && (a().confidence === null || confidenceLevel(claim.confidence!) !== confidenceLevel(a().confidence!))}>
                       <ConfidenceTag class="claim-confidence" value={claim.confidence} lang={a().language} />
                     </Show>
                   </p>

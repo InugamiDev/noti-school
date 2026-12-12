@@ -208,14 +208,16 @@ test('each citation names its origin and fetch date and carries a labelled confi
   await expect(parts).toContainText(`Scored by ${model}`);
   await medium.click();
   await expect(parts).toBeHidden();
-  // A web passage opens without pretending to be a library document.
+  // A web passage opens without pretending to be a library document. (On a wide screen the first
+  // cited passage is already open beside the answer; only requests after this click are checked.)
+  const before = state.requests.length;
   await page.getByRole('button', { name: 'Open source citation 3' }).click();
   const reader = page.getByRole('article', { name: 'Source citation' });
   await expect(reader).toContainText('Found on the web. This page is not an approved document.');
   await expect(reader).toContainText('Fetched 3 Nov 2026');
   await expect(reader.getByRole('link', { name: 'Open web page' })).toHaveAttribute('href', 'https://news.example.org/forum/synthetic');
   await expect(reader.getByRole('link', { name: /Open original/ })).toHaveCount(0);
-  expect(state.requests.some((r) => /\/(versions|chunks)\//.test(r))).toBe(false);
+  expect(state.requests.slice(before).some((r) => /\/(versions|chunks)\//.test(r))).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -227,8 +229,8 @@ test('the answer header states overall confidence in a sentence and notes unrevi
   await expect(header).toContainText('The cited sources give weak support. Treat this as a lead and check the sources.');
   await expect(page.getByRole('note')).toHaveText('Includes pages found on the web. They have not been reviewed by Synthetic School staff.');
   await expectVisibleLabel(header.locator('.confidence-label'), 'Confidence:');
-  // Claims carry their own confidence quietly, in words as well as numbers, with the visible label.
-  await expect(page.locator('.claim .claim-confidence')).toHaveText(['Confidence: High 91%', 'Confidence: Medium 72%', 'Confidence: Low 41%']);
+  // Claims carry their own confidence only where it differs from the overall level (Low here).
+  await expect(page.locator('.claim .claim-confidence')).toHaveText(['Confidence: High 91%', 'Confidence: Medium 72%']);
   for (const label of await page.locator('.claim .confidence-label').all()) await expectVisibleLabel(label, 'Confidence:');
 });
 
@@ -397,7 +399,8 @@ test('My space: the first choice creates the private space once, then questions 
   await expect(cards.nth(0)).toContainText('Saved by you');
   await expect(cards.nth(1)).toContainText('Web page · example.edu');
   await expect(page.locator('main')).not.toContainText('Approved document');
-  await page.getByRole('button', { name: 'Open source citation 1' }).click();
+  // On a wide screen the first cited passage opens beside the answer without a click.
+  await expect(page.getByRole('button', { name: 'Open source citation 1' })).toHaveAttribute('aria-pressed', 'true');
   const reader = page.getByRole('article', { name: 'Source citation' });
   await expect(reader).toContainText('Saved by you');
   await expect(reader).not.toContainText('Approved document');
@@ -618,7 +621,8 @@ test('My space manager survives a reload and is honest while a saved copy is not
 });
 
 test('landing and help say where answers come from, in English and Vietnamese, without an approved-only promise', async ({ page }) => {
-  await setup(page);
+  // The story is visitor content; signed-in members see their collection under the hero instead.
+  await setup(page, { signedIn: false });
   await page.goto('/');
   const story = page.locator('.site-story .story-copy');
   await expect(story.getByRole('heading', { name: 'From question to source in four steps.' })).toBeVisible();
@@ -630,10 +634,7 @@ test('landing and help say where answers come from, in English and Vietnamese, w
   ]);
   const home = page.locator('[data-site-page="home"]');
   await expect(home).not.toContainText(/Only approved documents|nothing else/i);
-  // With My space selected the page must not promise approved-only answers beside the web notice.
-  await openSpace(page);
-  await expect(page.getByText('My space is private to you.', { exact: false })).toBeVisible();
-  await expect(home).not.toContainText(/Only approved documents|nothing else/i);
+  // (My space is a signed-in choice; its home shows the collection, not this story or FAQ.)
   const faq = home.locator('.site-faq details').filter({ hasText: 'Where do answers come from?' });
   await faq.locator('summary').click();
   await expect(faq.locator('p')).toHaveText('noti.school checks your school’s reviewed documents first, then pages from the web. Every answer shows where each part came from and how sure it is. Web pages are labelled and never shown as approved.');
@@ -672,7 +673,8 @@ for (const [lang, copy] of Object.entries(narrow)) {
     // Header, notice and claims: labelled confidence on screen, inside the viewport.
     await expect(page.locator('.answer-confidence .confidence-tag')).toHaveText(copy.tags[2]);
     await expect(page.getByRole('note')).toHaveText(copy.notice);
-    await expect(page.locator('.claim .claim-confidence')).toHaveText([...copy.tags]);
+    // The Low claim matches the overall level, so only High and Medium are shown on claims.
+    await expect(page.locator('.claim .claim-confidence')).toHaveText([copy.tags[0], copy.tags[1]]);
     await expectVisibleLabel(page.locator('.turn-answer .confidence-label'), copy.label);
     await expectWithinWidth(page, page.locator('.answer-confidence, .web-notice, .claim, .claim .claim-confidence'));
 

@@ -49,7 +49,8 @@ test('a citation opens the document at the cited passage and downloads without e
   await page.goto('/');
   await page.getByRole('textbox', { name: /^(Your question|Câu hỏi của bạn)$/ }).fill('Synthetic document question');
   await page.getByRole('button', { name: /^(Ask|Hỏi)$/ }).click();
-  await page.getByRole('button', { name: 'Open source citation 1' }).click();
+  // On a wide screen the first cited passage opens beside the answer without a click.
+  await expect(page.getByRole('button', { name: 'Open source citation 1' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('article', { name: 'Source citation' })).toBeVisible();
   expect(await page.locator('a[href*="/api/"]').count()).toBe(0);
   await page.getByRole('link', { name: /Open original/ }).click();

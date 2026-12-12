@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, createUniqueId, on, Show, For, Match, Switch, onCleanup, type JSX } from 'solid-js';
-import { ArrowLeft, Building2, ChevronDown, Circle, CircleAlert, CircleCheck, Eye, EyeOff, Fingerprint, KeyRound, Lock, LogOut, MailCheck, Settings2, ShieldCheck, Trash2, UserRound } from 'lucide-solid';
+import { ArrowLeft, Building2, ChevronDown, Circle, CircleAlert, CircleCheck, Eye, EyeOff, Fingerprint, KeyRound, Lock, LogOut, MailCheck, Settings2, ShieldCheck, Trash2, UserRound, MessageCircleQuestion } from 'lucide-solid';
 import { z } from 'zod';
 import type { Schemas } from '@noti/contracts';
 import { request, get, post, RequestError, takeAuthCallback } from './api';
@@ -150,6 +150,8 @@ export default function Auth(props: {
   });
   const label = (key: StringKey) => t(props.lang, key);
   const callback = props.callback ?? takeAuthCallback(location.href);
+  // #/auth?mode=create opens "Create account" directly (linked from the home page's sign-in card).
+  const askedCreate = new URLSearchParams(location.hash.split('?')[1] ?? '').get('mode') === 'create';
   window.history.replaceState(null, '', callback.clean);
   const [resetToken, setResetToken] = createSignal(callback.token);
   const [deleteToken, setDeleteToken] = createSignal(callback.deletion);
@@ -163,7 +165,7 @@ export default function Auth(props: {
   const [googleInvitation, setGoogleInvitation] = createSignal(invitation());
   // Signed-in visitors see their account; an invitation link opens its own screen; everyone else signs in.
   const [mode, setMode] = createSignal<Mode>(
-    resetToken() ? 'reset' : props.authenticated ? 'account' : invitation() ? 'create' : awaiting() ? 'inbox' : 'signIn',
+    resetToken() ? 'reset' : props.authenticated ? 'account' : invitation() || askedCreate ? 'create' : awaiting() ? 'inbox' : 'signIn',
   );
   const [busy, setBusy] = createSignal(false);
   const go = (next: Mode) => {
@@ -243,7 +245,7 @@ export default function Auth(props: {
     if (current === 'signIn') return invitation() && acceptBySignIn() ? 'authIntroSignInAccept' : 'authIntroSignIn';
     if (current === 'create') return creating() === 'student' ? 'authIntroStudent' : creating() === 'locked' ? 'authIntroCreateLocked' : 'authIntroCreateInvited';
     if (current === 'invite') return 'authIntroCreate';
-    return current === 'verify' ? 'authIntroVerify' : 'authIntroReset';
+    return current === 'verify' ? 'authIntroVerify' : resetToken() ? 'authIntroResetToken' : 'authIntroReset';
   };
   const icon = (): JSX.Element => (shown() === 'verify' ? <MailCheck size={18} /> : shown() === 'reset' ? <ShieldCheck size={18} /> : <KeyRound size={18} />);
   const headingId = createUniqueId();
@@ -581,7 +583,8 @@ export default function Auth(props: {
             <>
               <p class="muted">{label('authIntroGuest')}</p>
               <ul class="auth-points">
-                <li>{label(selfSignUp() ? 'authPointDomains' : 'authPointPilot')}</li>
+                {/* An invitation names its own institution; the HCMIU pilot line is only for visitors without one. */}
+                <li>{preview() ? fill(label('authPointInvited'), { institution: preview()!.institution_name }) : label(selfSignUp() ? 'authPointDomains' : 'authPointPilot')}</li>
                 <li>{label('authPointCitations')}</li>
                 <Show when={props.draftWaiting}><li>{label('authPointDraft')}</li></Show>
               </ul>
@@ -648,14 +651,18 @@ export default function Auth(props: {
                 </ul>
               </Show>
             </Show>
+            {/* intent: the account page's first action is asking; "Return to your question" only when a
+                draft is waiting, otherwise "Ask a question". Sign out comes second. status: done */}
             <div class="auth-account-actions">
+              <a class="account-pill account-ask" href="#/">
+                <Show when={props.draftWaiting} fallback={<MessageCircleQuestion size={16} aria-hidden="true" />}>
+                  <ArrowLeft size={16} aria-hidden="true" />
+                </Show>
+                {label(props.draftWaiting ? 'authReturn' : 'authAskQuestion')}
+              </a>
               <button type="button" disabled={busy()} onClick={() => void signOut()}>
                 <LogOut size={16} /> {label('authSignOut')}
               </button>
-              <a class="account-pill" href="#/">
-                <ArrowLeft size={16} aria-hidden="true" />
-                {label('authReturn')}
-              </a>
               <Show when={props.account?.operator}>
                 <a class="account-pill" href="#/operator">
                   <ShieldCheck size={16} aria-hidden="true" />
@@ -795,7 +802,8 @@ export default function Auth(props: {
                 <p id={emailHintId} class="muted auth-fine auth-hint">{label('authInvitationLinkHint')}</p>
               </div>
             </Show>
-            <Show when={shown() !== 'invite'}>
+            {/* Reset is two steps: the email asks for a link; the link (carrying the token) asks only for the new password. */}
+            <Show when={shown() !== 'invite' && !(shown() === 'reset' && resetToken())}>
               <div class="auth-field" classList={{ 'auth-locked': !!lockedEmail() }}>
                 <label>
                   {label(creating() === 'student' ? 'authUniversityEmail' : 'authEmail')}
@@ -861,7 +869,7 @@ export default function Auth(props: {
                 </Show>
               </div>
             </Show>
-            <Show when={shown() === 'signIn' || shown() === 'create' || shown() === 'reset'}>
+            <Show when={shown() === 'signIn' || shown() === 'create' || (shown() === 'reset' && !!resetToken())}>
               <PasswordField
                 lang={props.lang}
                 label={label(shown() === 'reset' ? 'authNewPassword' : 'authPassword')}
@@ -885,18 +893,8 @@ export default function Auth(props: {
                 </Show>
               </PasswordField>
             </Show>
-            <Show when={shown() === 'reset'}>
-              <label>
-                {label('authResetToken')}
-                <input
-                  name="token"
-                  type="password"
-                  autocomplete="off"
-                  maxLength={256}
-                  value={tokenPrefill()}
-                  onInput={(e) => setResetToken(e.currentTarget.value)}
-                />
-              </label>
+            <Show when={shown() === 'reset' && resetToken()}>
+              <input name="token" type="hidden" value={tokenPrefill()} />
             </Show>
             <button
               class="primary auth-submit"
@@ -1026,7 +1024,8 @@ export default function Auth(props: {
                     </button>
                   </p>
                   <Show when={shown() === 'invite'}>
-                    <p class="auth-more">{label('authNoInvitation')} <a href="#/universities">{label('authRequestSpaceLink')}</a></p>
+                    <p class="auth-more auth-student-invite">{label('authStudentInvite')}</p>
+                    <p class="auth-more">{label('authUniversityRequest')} <a href="#/universities">{label('authRequestSpaceLink')}</a></p>
                   </Show>
                 </Match>
                 <Match when={canPassword()}>

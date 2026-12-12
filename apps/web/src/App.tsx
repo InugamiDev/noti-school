@@ -57,7 +57,7 @@ import type { Lang } from './ui/format';
 import { style, scrollTimeline } from './ui/style-flag';
 import './ui/glass.css';
 import MarketingPages from './site/MarketingPages';
-import { HomeSections } from './site/Sections';
+import { HomeSections, MemberHome } from './site/Sections';
 import './site/site.css';
 import { pageSuffix } from './Pagination';
 import AnswerView from './AnswerView';
@@ -178,6 +178,8 @@ export default function App() {
     if (me()) setSession('signedIn');
     else if (!me.loading) setSession('signedOut');
   });
+  // Signed out for certain: the server said so. An outage or unreadable session is not a sign-out.
+  const knownSignedOut = () => session() === 'signedOut' && isAuthError(me.error);
   const [institution, setInstitution] = createSignal('');
   // intent: every signed-in reader has one private space (institution kind "personal") beside the
   // schools. It is offered as "My space", created on first use, and never shown to another account.
@@ -621,6 +623,14 @@ export default function App() {
       );
       return;
     }
+    // intent: a visitor without an account never reaches an empty answer page; the home page explains
+    //         why and keeps the draft. status: done | confidence: high
+    if (knownSignedOut()) {
+      saveDraft(draft(), draftOwner, previous);
+      setError(t(language(), 'askNeedsAccountTitle'), true);
+      queueMicrotask(() => document.getElementById('ask-signin')?.focus());
+      return;
+    }
     setBusy(true);
     const question = draft();
     const sameConversation = previous?.institution === institution();
@@ -687,6 +697,10 @@ export default function App() {
       rememberQuestion(result, question);
       setTurns((list) => list.map((turn) => (turn === pendingTurn ? { ...turn, answer: result } : turn)));
       setConversation({ id: result.conversation_id, institution: result.institution_id });
+      // intent: the evidence is the product; on a wide screen the first cited passage opens beside the
+      // answer without a click. Phones keep the sheet closed so the answer stays readable. status: done
+      const firstEvidence = result.status === 'abstained' ? undefined : result.evidence[0]?.id;
+      if (firstEvidence && matchMedia('(min-width: 1024px)').matches) chooseCitation(firstEvidence);
       // The address now names the conversation, so reload, Back/Forward and sharing reopen it.
       const path = `/answer/${result.conversation_id}`;
       if (isAnswer() && route() !== path) {
@@ -879,7 +893,7 @@ export default function App() {
                       options={[
                         ...schools().map((item: Institution) => ({
                           value: item.id,
-                          label: item.name + (item.coverage === 'synthetic_demo' ? ' · Demo' : ''),
+                          label: item.name + (item.coverage === 'synthetic_demo' ? ' · Demo' : item.coverage === 'none' ? ` · ${t(language(), 'coverageNoneShort')}` : ''),
                         })),
                         // The private space sits after the schools; before it exists the entry creates it.
                         ...(institutions()
@@ -922,7 +936,7 @@ export default function App() {
                     {(question) => (
                       <button
                         onClick={() => {
-                          updateDraft(draft() ? `${draft()}\n${question}` : question);
+                          updateDraft(question);
                           composer.focus();
                         }}
                       >
@@ -933,8 +947,18 @@ export default function App() {
                   </For>
                 </div>
                 <RecentQuestions institution={institution()} member={!!member()} lang={language()} hidden={!!answerState()} />
-                <Show when={selected()?.coverage === 'synthetic_demo'}>
-                  <p class="coverage" lang={language()}>{t(language(), 'heroDemo')}</p>
+                <Show when={selected()?.coverage === 'none' && member()}>
+                  {/* Said before asking: a school without approved documents can only answer "not enough evidence". */}
+                  <p class="coverage coverage-none" lang={language()}>{t(language(), 'coverageNone')}</p>
+                </Show>
+                {/* One quiet line under the box: the demo note and, for visitors, that answers need an account. */}
+                <Show when={selected()?.coverage === 'synthetic_demo' || (knownSignedOut() && !error())}>
+                  <p class="coverage" lang={language()}>
+                    {[
+                      selected()?.coverage === 'synthetic_demo' ? t(language(), 'heroDemo') : '',
+                      knownSignedOut() && !error() ? t(language(), 'askSignedOutHint') : '',
+                    ].filter(Boolean).join(' ')}
+                  </p>
                 </Show>
                 <Show when={selected()?.kind === 'personal'}>
                   <p class="coverage space-note" lang={language()}>{t(language(), 'mySpaceAbout')}</p>
@@ -952,11 +976,22 @@ export default function App() {
                     </p>
                   )}
                 </Show>
-                <Show when={error()}>
+                <Show when={error() && !authError()}>
                   <p role="alert" class="error">
                     {error()}
                   </p>
                 </Show>
+                <Show when={error() && authError()}>
+                  <div class="ask-signin" role="alert" lang={language()}>
+                    <h2 id="ask-signin" tabIndex={-1}>{t(language(), 'askNeedsAccountTitle')}</h2>
+                    <p>{t(language(), 'askNeedsAccountBody')}</p>
+                    <div class="ask-signin-actions">
+                      <a class="primary" href="#/auth">{t(language(), 'signIn')}</a>
+                      <a href="#/auth?mode=create">{t(language(), 'askNoInvitation')}</a>
+                    </div>
+                  </div>
+                </Show>
+
               </div>
               <button
                 class="motion-control"
@@ -978,7 +1013,12 @@ export default function App() {
               </Show>
             </section>
             <Show when={route() === '/'}>
-              <HomeSections motion={siteMotion()} institution={institution()} lang={siteLanguage()} registration={registration()} methods={methods()} />
+              <Show
+                when={member()}
+                fallback={<HomeSections motion={siteMotion()} institution={institution()} lang={siteLanguage()} registration={registration()} methods={methods()} />}
+              >
+                <MemberHome motion={siteMotion()} institution={institution()} lang={siteLanguage()} />
+              </Show>
             </Show>
           </div>
         </Show>

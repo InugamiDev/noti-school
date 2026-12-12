@@ -318,10 +318,10 @@ export default function AnswerView(props: {
           <div class="notice" role="alert">
             <p>{props.error}</p>
             <Show when={props.authError}>
-              <a href="#/auth">Sign in</a> ·{' '}
+              <a href="#/auth">Sign in</a>
             </Show>
-            <a href="#/sources">Browse sources</a>
             <Show when={!props.authError}>
+              <a href="#/sources">Browse sources</a>
               {' '}·{' '}
               <button
                 type="button"
