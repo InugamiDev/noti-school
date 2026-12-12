@@ -8,7 +8,7 @@ Update this file when a task finishes or a decision changes.
 | Item | State |
 |---|---|
 | Public site | `noti.school` has been public since 2026-11-24 (Cloudflare Worker + `noti-school-tunnel`), by owner decision. |
-| Deployed release | 2026-12-11: web `7a7ef7b` on the Worker (version `1752b936`, bundle `index-rcqiWa0_.js`); HomeLab `releases/7a7ef7b` = API binary from `486cb0b` (API source unchanged) + identity on better-auth 1.7.7, passkey 1.7.7, zod 4.6.7, nodemailer 10.1.4. Rollback: `ln -sfn releases/486cb0b current`, restart `noti-school-auth`. |
+| Deployed release | 2026-12-12: web `b83ca39` on the Worker (version `f3432756`, bundle `index-DDDymt9b.js`; Impeccable fixes). 2026-12-11: HomeLab `releases/7a7ef7b` = API binary from `486cb0b` (API source unchanged) + identity on better-auth 1.7.7, passkey 1.7.7, zod 4.6.7, nodemailer 10.1.4. Rollback: `ln -sfn releases/486cb0b current`, restart `noti-school-auth`. |
 | Branches on GitHub | `main` (`825d684`), `polish-web` (43 commits ahead of `main`, not merged), `api-fix`, `saas-integration`, `jev-web`, `auth-password-only`, `clay/port`. All pushed 2026-12-05. |
 | Registration | `invite_only`. Asking needs a signed-in member. |
 | AI providers | OpenAI: embeddings, ranking, writing answers. Jev: passage classification, evidence sufficiency/conflict and claim support. TinyFish: web search. Live `EVIDENCE_PROVIDER=jev` (restored 2026-12-02). Change only with the owner's yes. |
