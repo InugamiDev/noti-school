@@ -8,7 +8,7 @@ Update this file when a task finishes or a decision changes.
 | Item | State |
 |---|---|
 | Public site | `noti.school` has been public since 2026-11-24 (Cloudflare Worker + `noti-school-tunnel`), by owner decision. |
-| Deployed release | 2026-12-13: web `b929397` on the Worker (version `8effca9b`, bundle `index-ErTRDIo2.js`; user-journey fixes). 2026-12-12: web `b83ca39` (Impeccable fixes). 2026-12-11: HomeLab `releases/7a7ef7b` = API binary from `486cb0b` (API source unchanged) + identity on better-auth 1.7.7, passkey 1.7.7, zod 4.6.7, nodemailer 10.1.4. Rollback: `ln -sfn releases/486cb0b current`, restart `noti-school-auth`. |
+| Deployed release | 2026-12-16: `polish-web` 08ff855 (owner approved). Web on the Worker (version `888522d7`, bundle `index-cn85Pkum.js`); HomeLab `releases/3a32c0b` (API and identity from 3a32c0b, no dependency or migration change). Gates on the HomeLab: foundation 20/20, auth 56/56, web unit 43/43, clippy, Rust lib and security, all DB tests 79/79 (incl. review-queue), Playwright 195/198 then the 3 failures fixed or passing alone (phone console test 6/6 after the visible-only fix). Rollback: `ln -sfn releases/7a7ef7b current`, restart `noti-school-api` and `noti-school-auth`; Worker rollback to `8effca9b`. Earlier: 2026-12-13: web `b929397` on the Worker (version `8effca9b`, bundle `index-ErTRDIo2.js`; user-journey fixes). 2026-12-12: web `b83ca39` (Impeccable fixes). 2026-12-11: HomeLab `releases/7a7ef7b` = API binary from `486cb0b` (API source unchanged) + identity on better-auth 1.7.7, passkey 1.7.7, zod 4.6.7, nodemailer 10.1.4. Rollback: `ln -sfn releases/486cb0b current`, restart `noti-school-auth`. |
 | Branches on GitHub | `main` (`825d684`), `polish-web` (43 commits ahead of `main`, not merged), `api-fix`, `saas-integration`, `jev-web`, `auth-password-only`, `clay/port`. All pushed 2026-12-05. |
 | Registration | `invite_only`. Asking needs a signed-in member. |
 | AI providers | OpenAI: embeddings, ranking, writing answers. Jev: passage classification, evidence sufficiency/conflict and claim support. TinyFish: web search. Live `EVIDENCE_PROVIDER=jev` (restored 2026-12-02). Change only with the owner's yes. |
@@ -62,7 +62,7 @@ Conclusion: a visitor today cannot sign in on `noti.school`. The site works only
 ## 3b. Outside review and council, 2026-12-15
 
 An outside product review (7.1/10) was triaged with the code. Batch 1 (UI) and the council's smaller versions of
-four design items are on `polish-web`, **not deployed**.
+four design items are on `polish-web` and **deployed 2026-12-16**.
 
 **Batch 1 (web):** students see "Source support: Strong / Partial / Weak", not "High 86%" (score is not
 calibrated; admin views keep numbers); first question shown once; reset buttons "Send reset link" /
