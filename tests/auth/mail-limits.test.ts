@@ -35,6 +35,9 @@ test('verification and invitation mail have per-recipient and global daily allow
   await verification('b@example.invalid'); await verification('c@example.invalid');
   await assert.rejects(verification('d@example.invalid'), MailQuotaError, 'Global allowance is spent');
   assert.equal(sent.length, 7); assert.equal(mail.failed, false, 'A spent allowance is not a transport failure');
+  // Invitations have their own service bucket: spent verification mail does not block them.
+  await mail.send({ to: 'e@example.invalid', url: link, kind: 'invitation', invitation: { institutionName: 'X', role: 'student', expiresAt: '2026-12-01T00:00:00Z', language: 'en' } });
+  assert.equal(sent.length, 8);
   // Reset mail is not capped by this allowance.
   await mail.send({ to: 'a@example.invalid', url: link, kind: 'reset' });
   now += DAY_MS + 1; await verification('a@example.invalid');

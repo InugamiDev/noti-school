@@ -19,6 +19,12 @@ export const levelKey: Record<Level, StringKey> = {
   medium: 'confidenceMedium',
   low: 'confidenceLow',
 };
+/** Student-facing words for the same levels: how well the sources support the text, not a probability. */
+export const supportKey: Record<Level, StringKey> = {
+  high: 'supportStrong',
+  medium: 'supportPartial',
+  low: 'supportWeak',
+};
 export const sentenceKey: Record<Level, StringKey> = {
   high: 'answerConfidenceHigh',
   medium: 'answerConfidenceMedium',

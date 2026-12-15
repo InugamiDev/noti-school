@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, Show, on, onCleanup } from 'solid-js';
-import { Check, ChevronDown, FilePlus, FolderOpen, Globe, Info, MessageSquareWarning, Network, Plus, RefreshCw, ShieldAlert, Upload, Wallet } from 'lucide-solid';
+import { Check, ChevronDown, ClipboardCheck, FilePlus, FolderOpen, Globe, Info, MessageSquareWarning, Network, Plus, RefreshCw, ShieldAlert, Upload, Wallet } from 'lucide-solid';
 import type { z } from 'zod';
 import { LoadingStatus, SkeletonLines, SkeletonList } from './ui/Loader';
 import { Select } from './ui/Select';
@@ -95,6 +95,7 @@ const tabs = [
   ['members', 'adminTabMembers'],
   ['invitations', 'adminTabInvitations'],
   ['domains', 'adminTabDomains'],
+  ['usage', 'adminTabUsage'],
 ] as const satisfies readonly (readonly [string, StringKey])[];
 type Tab = (typeof tabs)[number][0];
 
@@ -163,6 +164,12 @@ function CollectionAdmin(props: AdminProps) {
         'VersionPage',
       ),
   );
+  const [reviewQueue, { refetch: refreshQueue }] = createResource(
+    () => props.allowed && props.institution,
+    (id) => get(scoped(id, '/review-queue'), 'ReviewQueue'),
+  );
+  // Any version change (upload, approve, archive) can add or clear a queue entry.
+  createEffect(on(versions, () => { if (props.allowed) void refreshQueue(); }, { defer: true }));
   const [budget] = createResource(
     () => props.allowed && props.institution,
     (id) => get(scoped(id, '/budget'), 'Budget'),
@@ -249,7 +256,7 @@ function CollectionAdmin(props: AdminProps) {
             )}
           </For>
         </div>
-        <For each={tabs.slice(1)}>
+        <For each={tabs.filter(([name]) => name !== 'collection' && name !== 'usage')}>
           {([name]) => (
             <div role="tabpanel" id={`admin-panel-${name}`} aria-labelledby={`admin-tab-${name}`} hidden={tab() !== name}>
               <Show when={tab() === name}>
@@ -260,6 +267,134 @@ function CollectionAdmin(props: AdminProps) {
             </div>
           )}
         </For>
+        <div role="tabpanel" id="admin-panel-usage" aria-labelledby="admin-tab-usage" hidden={tab() !== 'usage'}>
+          <Show when={tab() === 'usage'}>
+            <div class="admin-layout admin-usage">
+          <div class="admin-col">
+              <section class="admin-card stagger-in" style={{ '--i': 1 }} aria-labelledby="admin-budget">
+                <div class="admin-card-head">
+                  <span class="admin-icon" aria-hidden="true"><Wallet size={18} /></span>
+                  <div><h2 id="admin-budget">{L('Monthly AI budget', 'Ngân sách AI hằng tháng')}</h2></div>
+                </div>
+                <Show when={budget()} fallback={<p class="muted">Budget unavailable.</p>}>
+                  {(b) => {
+                    const used = () => b().spent_micro_usd + b().reserved_micro_usd;
+                    const share = (micro: number) => (b().cap_micro_usd > 0 ? Math.min(100, (micro / b().cap_micro_usd) * 100) : 0);
+                    return (
+                      <>
+                        <p class="admin-budget-total">{usd(used())} {L('of', '/')} {usd(b().cap_micro_usd)} {L('this month', 'tháng này')}</p>
+                        <div
+                          class="admin-meter"
+                          role="meter"
+                          aria-label="AI budget used, including reserved"
+                          aria-valuemin={0}
+                          aria-valuemax={b().cap_micro_usd / 1e6}
+                          aria-valuenow={Math.min(used(), b().cap_micro_usd) / 1e6}
+                          aria-valuetext={`${usd(used())} of ${usd(b().cap_micro_usd)}`}
+                        >
+                          <span class="admin-meter-spent" style={{ width: `${share(b().spent_micro_usd)}%` }} />
+                          <span class="admin-meter-reserved" style={{ width: `${Math.max(0, share(used()) - share(b().spent_micro_usd))}%` }} />
+                        </div>
+                        <dl class="admin-budget">
+                          <dt>{L('Month', 'Tháng')}</dt>
+                          <dd>{monthName(b().month, props.lang)}</dd>
+                          <dt><i class="admin-swatch spent" aria-hidden="true" />{L('Spent', 'Đã chi')}</dt>
+                          <dd>{usd(b().spent_micro_usd)}</dd>
+                          <dt><i class="admin-swatch reserved" aria-hidden="true" />{L('Reserved', 'Đang giữ')}</dt>
+                          <dd>{usd(b().reserved_micro_usd)}</dd>
+                          <dt>{L('Application ceiling', 'Mức trần của ứng dụng')}</dt>
+                          <dd>{usd(b().cap_micro_usd)}</dd>
+                        </dl>
+                        <p class="admin-hint"><Info size={15} aria-hidden="true" />{L('Reserved is money held for answers still being generated; whatever they do not use is released.', 'Khoản đang giữ dành cho các câu trả lời đang được tạo; phần không dùng đến sẽ được hoàn lại.')}</p>
+                      </>
+                    );
+                  }}
+                </Show>
+              </section>
+  
+              <section class="admin-card stagger-in" style={{ '--i': 2 }} aria-labelledby="admin-feedback">
+                <div class="admin-card-head">
+                  <span class="admin-icon" aria-hidden="true"><MessageSquareWarning size={18} /></span>
+                  <div><h2 id="admin-feedback">{L('Feedback', 'Góp ý')}</h2></div>
+                </div>
+                <For each={feedback()?.items} fallback={<p class="muted admin-empty">{L('No feedback loaded.', 'Chưa có góp ý.')}</p>}>
+                  {(f) => {
+                    const locked = () => reportId() !== f.id || !context() || context.loading || !!context.error;
+                    return (
+                      <article class="admin-report">
+                        <div class="admin-version-head">
+                          <h3>{props.lang === 'vi' ? categoryVi[f.category] ?? f.category : categoryLabel[f.category] ?? f.category}</h3>
+                          <span class="admin-chip" data-tone={feedbackStatus[f.status]?.tone ?? 'plain'}>{props.lang === 'vi' ? statusVi[f.status] ?? f.status : feedbackStatus[f.status]?.label ?? f.status}</span>
+                        </div>
+                        <p class="muted admin-date">{L('Reported', 'Báo ngày')} {formatDate(f.created_at, props.lang)}</p>
+                        <Show when={f.comment}><p class="admin-comment">{f.comment}</p></Show>
+                        {/* intent: until the context is open, the one clear action is to open it; the status buttons
+                            stay in the page (disabled) but are not shown, so they never look switched off. */}
+                        <button classList={{ 'admin-quiet': !locked(), 'admin-primary': locked() }} onClick={() => reportId() === f.id ? void refreshContext() : setReportId(f.id)}>{L('Review report context', 'Xem ngữ cảnh báo cáo')}</button>
+                        <Show when={reportId() === f.id}>
+                          <Show when={context.loading}><LoadingStatus>Loading report context…</LoadingStatus></Show>
+                          <Show when={context.error}><p role="alert">Report context unavailable. Review status has not been changed. {errorText(context.error)}</p></Show>
+                          <Show when={context()}>{c => <section class="reader admin-context" aria-label="Report context">
+                            <h4>Reported question</h4><p class="passage admin-quote">{c().question}</p>
+                            <h4>Reported answer <span class="admin-chip" data-tone="plain">{c().answer.status}</span></h4>
+                            <For each={c().answer.claims}>{claim => <p class="passage admin-claim" classList={{ 'is-flagged': !!f.evidence_id && claim.evidence_ids.includes(f.evidence_id) }}>{claim.text}</p>}</For>
+                            <Show when={c().answer.explanation}><p class="notice admin-notice">{c().answer.explanation}</p></Show>
+                            <h4>Current citations</h4>
+                            <For each={c().answer.evidence} fallback={<p>No citations currently accessible.</p>}>{evidence => <article class="admin-citation" classList={{ 'is-flagged': evidence.id === f.evidence_id }}>
+                              <h4>{evidence.title} · {evidence.version_label}</h4>
+                              <Show when={evidence.id === f.evidence_id}><span class="admin-chip" data-tone="warm">Citation in this report</span></Show>
+                              <p class="muted">{evidence.locator.page ? `Page ${evidence.locator.page}` : ''}{evidence.locator.section ? ` · ${evidence.locator.section}` : ''}</p>
+                              <div class="source-meta">
+                                <OriginTag origin={evidence.origin} domain={evidence.domain} lang={props.lang} />
+                                <Show when={evidence.origin === 'web'}><FetchedDate at={evidence.retrieved_at} lang={props.lang} /></Show>
+                                <ConfidenceDetails confidence={evidence.confidence} lang={props.lang} numeric />
+                              </div>
+                              <blockquote>{evidence.quote}</blockquote>
+                              <div class="actions">
+                                {/* A web page has no library edition to open; only its own address is offered. */}
+                                <Show when={evidence.origin !== 'web'}><a class="admin-link" href={documentHref(evidence.source_id, evidence.version_id, { page: evidence.locator.page, chunk: evidence.chunk_id })}>Open cited passage in the document</a></Show>
+                                <Show when={safeLink(evidence.original_url)}>{url => <a href={url()} target="_blank" rel="noopener noreferrer">Original website</a>}</Show>
+                              </div>
+                              <label class="stack">Citation ID<input readonly value={evidence.id}/></label>
+                            </article>}</For>
+                          </section>}</Show>
+                        </Show>
+                        <div class="actions" classList={{ 'admin-locked': locked() }}>
+                          <For each={['reviewed', 'resolved'] as const}>
+                            {(status) => (
+                              <button
+                                disabled={busy() || locked()}
+                                onClick={() =>
+                                  void act(async () => {
+                                    await request(
+                                      scoped(props.institution, '/feedback/{feedback_id}', {
+                                        feedback_id: f.id,
+                                      }),
+                                      Schemas.Feedback,
+                                      { method: 'PATCH', body: JSON.stringify({ status }) },
+                                    );
+                                    await refreshFeedback();
+                                  }, status === 'resolved' ? 'Report marked resolved.' : 'Report marked reviewed. Mark it resolved once the source or answer is fixed.')
+                                }
+                              >
+                                Mark {status}
+                              </button>
+                            )}
+                          </For>
+                        </div>
+                        <Show when={locked() && !(reportId() === f.id && (context.loading || context.error))}>
+                          <p class="admin-hint"><Info size={15} aria-hidden="true" />{L('Open the report context to review it before changing its status.', 'Hãy mở ngữ cảnh báo cáo để xem trước khi đổi trạng thái.')}</p>
+                        </Show>
+                      </article>
+                    );
+                  }}
+                </For>
+                <Pagination cursor={feedbackCursor()} next={feedback()?.next_cursor} change={setFeedbackCursor} label="Feedback pages"/>
+              </section>
+            </div>
+            </div>
+          </Show>
+        </div>
         <div role="tabpanel" id="admin-panel-collection" aria-labelledby="admin-tab-collection" hidden={tab() !== 'collection'}>
         <div class="admin-layout">
           <div class="admin-col">
@@ -582,125 +717,40 @@ function CollectionAdmin(props: AdminProps) {
           </div>
 
           <div class="admin-col">
-            <section class="admin-card stagger-in" style={{ '--i': 1 }} aria-labelledby="admin-budget">
+            {/* intent: what needs a decision, across every document, so a pending edition of an unselected
+                document is visible without opening it (council, 15 Dec 2026). status: done | confidence: high */}
+            <section class="admin-card admin-queue stagger-in" style={{ '--i': 1 }} aria-labelledby="admin-queue">
               <div class="admin-card-head">
-                <span class="admin-icon" aria-hidden="true"><Wallet size={18} /></span>
-                <div><h2 id="admin-budget">{L('Monthly AI budget', 'Ngân sách AI hằng tháng')}</h2></div>
+                <span class="admin-icon" aria-hidden="true"><ClipboardCheck size={18} /></span>
+                <div>
+                  <h2 id="admin-queue">{L('Needs review', 'Cần duyệt')}{reviewQueue()?.total ? ` (${reviewQueue()?.total ?? 0})` : ''}</h2>
+                  <p class="muted">{L('Editions waiting for an approval decision, oldest first.', 'Các phiên bản đang chờ quyết định duyệt, cũ nhất trước.')}</p>
+                </div>
               </div>
-              <Show when={budget()} fallback={<p class="muted">Budget unavailable.</p>}>
-                {(b) => {
-                  const used = () => b().spent_micro_usd + b().reserved_micro_usd;
-                  const share = (micro: number) => (b().cap_micro_usd > 0 ? Math.min(100, (micro / b().cap_micro_usd) * 100) : 0);
-                  return (
-                    <>
-                      <p class="admin-budget-total">{usd(used())} {L('of', '/')} {usd(b().cap_micro_usd)} {L('this month', 'tháng này')}</p>
-                      <div
-                        class="admin-meter"
-                        role="meter"
-                        aria-label="AI budget used, including reserved"
-                        aria-valuemin={0}
-                        aria-valuemax={b().cap_micro_usd / 1e6}
-                        aria-valuenow={Math.min(used(), b().cap_micro_usd) / 1e6}
-                        aria-valuetext={`${usd(used())} of ${usd(b().cap_micro_usd)}`}
-                      >
-                        <span class="admin-meter-spent" style={{ width: `${share(b().spent_micro_usd)}%` }} />
-                        <span class="admin-meter-reserved" style={{ width: `${Math.max(0, share(used()) - share(b().spent_micro_usd))}%` }} />
-                      </div>
-                      <dl class="admin-budget">
-                        <dt>{L('Month', 'Tháng')}</dt>
-                        <dd>{monthName(b().month, props.lang)}</dd>
-                        <dt><i class="admin-swatch spent" aria-hidden="true" />{L('Spent', 'Đã chi')}</dt>
-                        <dd>{usd(b().spent_micro_usd)}</dd>
-                        <dt><i class="admin-swatch reserved" aria-hidden="true" />{L('Reserved', 'Đang giữ')}</dt>
-                        <dd>{usd(b().reserved_micro_usd)}</dd>
-                        <dt>{L('Application ceiling', 'Mức trần của ứng dụng')}</dt>
-                        <dd>{usd(b().cap_micro_usd)}</dd>
-                      </dl>
-                      <p class="admin-hint"><Info size={15} aria-hidden="true" />{L('Reserved is money held for answers still being generated; whatever they do not use is released.', 'Khoản đang giữ dành cho các câu trả lời đang được tạo; phần không dùng đến sẽ được hoàn lại.')}</p>
-                    </>
-                  );
-                }}
+              <Show when={!reviewQueue.error} fallback={<p class="muted">{L('The review list is unavailable.', 'Không tải được danh sách cần duyệt.')}</p>}>
+                <Show when={reviewQueue()?.items.length} fallback={<p class="muted">{L('Nothing is waiting for review.', 'Không có gì đang chờ duyệt.')}</p>}>
+                  <ul class="admin-queue-list">
+                    <For each={reviewQueue()?.items ?? []}>
+                      {(item) => (
+                        <li>
+                          <button
+                            type="button"
+                            class="admin-doc-row"
+                            onClick={() => {
+                              pickSource(item.version.source_id);
+                              setReviewVersion(item.version.id);
+                              queueMicrotask(() => flow?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+                            }}
+                          >
+                            <span>{item.source_title}</span>
+                            <small class="muted">{item.version.label} · {formatDate(item.version.created_at, props.lang)}</small>
+                          </button>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
               </Show>
-            </section>
-
-            <section class="admin-card stagger-in" style={{ '--i': 2 }} aria-labelledby="admin-feedback">
-              <div class="admin-card-head">
-                <span class="admin-icon" aria-hidden="true"><MessageSquareWarning size={18} /></span>
-                <div><h2 id="admin-feedback">{L('Feedback', 'Góp ý')}</h2></div>
-              </div>
-              <For each={feedback()?.items} fallback={<p class="muted admin-empty">{L('No feedback loaded.', 'Chưa có góp ý.')}</p>}>
-                {(f) => {
-                  const locked = () => reportId() !== f.id || !context() || context.loading || !!context.error;
-                  return (
-                    <article class="admin-report">
-                      <div class="admin-version-head">
-                        <h3>{props.lang === 'vi' ? categoryVi[f.category] ?? f.category : categoryLabel[f.category] ?? f.category}</h3>
-                        <span class="admin-chip" data-tone={feedbackStatus[f.status]?.tone ?? 'plain'}>{props.lang === 'vi' ? statusVi[f.status] ?? f.status : feedbackStatus[f.status]?.label ?? f.status}</span>
-                      </div>
-                      <p class="muted admin-date">{L('Reported', 'Báo ngày')} {formatDate(f.created_at, props.lang)}</p>
-                      <Show when={f.comment}><p class="admin-comment">{f.comment}</p></Show>
-                      {/* intent: until the context is open, the one clear action is to open it; the status buttons
-                          stay in the page (disabled) but are not shown, so they never look switched off. */}
-                      <button classList={{ 'admin-quiet': !locked(), 'admin-primary': locked() }} onClick={() => reportId() === f.id ? void refreshContext() : setReportId(f.id)}>{L('Review report context', 'Xem ngữ cảnh báo cáo')}</button>
-                      <Show when={reportId() === f.id}>
-                        <Show when={context.loading}><LoadingStatus>Loading report context…</LoadingStatus></Show>
-                        <Show when={context.error}><p role="alert">Report context unavailable. Review status has not been changed. {errorText(context.error)}</p></Show>
-                        <Show when={context()}>{c => <section class="reader admin-context" aria-label="Report context">
-                          <h4>Reported question</h4><p class="passage admin-quote">{c().question}</p>
-                          <h4>Reported answer <span class="admin-chip" data-tone="plain">{c().answer.status}</span></h4>
-                          <For each={c().answer.claims}>{claim => <p class="passage admin-claim" classList={{ 'is-flagged': !!f.evidence_id && claim.evidence_ids.includes(f.evidence_id) }}>{claim.text}</p>}</For>
-                          <Show when={c().answer.explanation}><p class="notice admin-notice">{c().answer.explanation}</p></Show>
-                          <h4>Current citations</h4>
-                          <For each={c().answer.evidence} fallback={<p>No citations currently accessible.</p>}>{evidence => <article class="admin-citation" classList={{ 'is-flagged': evidence.id === f.evidence_id }}>
-                            <h4>{evidence.title} · {evidence.version_label}</h4>
-                            <Show when={evidence.id === f.evidence_id}><span class="admin-chip" data-tone="warm">Citation in this report</span></Show>
-                            <p class="muted">{evidence.locator.page ? `Page ${evidence.locator.page}` : ''}{evidence.locator.section ? ` · ${evidence.locator.section}` : ''}</p>
-                            <div class="source-meta">
-                              <OriginTag origin={evidence.origin} domain={evidence.domain} lang={props.lang} />
-                              <Show when={evidence.origin === 'web'}><FetchedDate at={evidence.retrieved_at} lang={props.lang} /></Show>
-                              <ConfidenceDetails confidence={evidence.confidence} lang={props.lang} />
-                            </div>
-                            <blockquote>{evidence.quote}</blockquote>
-                            <div class="actions">
-                              {/* A web page has no library edition to open; only its own address is offered. */}
-                              <Show when={evidence.origin !== 'web'}><a class="admin-link" href={documentHref(evidence.source_id, evidence.version_id, { page: evidence.locator.page, chunk: evidence.chunk_id })}>Open cited passage in the document</a></Show>
-                              <Show when={safeLink(evidence.original_url)}>{url => <a href={url()} target="_blank" rel="noopener noreferrer">Original website</a>}</Show>
-                            </div>
-                            <label class="stack">Citation ID<input readonly value={evidence.id}/></label>
-                          </article>}</For>
-                        </section>}</Show>
-                      </Show>
-                      <div class="actions" classList={{ 'admin-locked': locked() }}>
-                        <For each={['reviewed', 'resolved'] as const}>
-                          {(status) => (
-                            <button
-                              disabled={busy() || locked()}
-                              onClick={() =>
-                                void act(async () => {
-                                  await request(
-                                    scoped(props.institution, '/feedback/{feedback_id}', {
-                                      feedback_id: f.id,
-                                    }),
-                                    Schemas.Feedback,
-                                    { method: 'PATCH', body: JSON.stringify({ status }) },
-                                  );
-                                  await refreshFeedback();
-                                }, status === 'resolved' ? 'Report marked resolved.' : 'Report marked reviewed. Mark it resolved once the source or answer is fixed.')
-                              }
-                            >
-                              Mark {status}
-                            </button>
-                          )}
-                        </For>
-                      </div>
-                      <Show when={locked() && !(reportId() === f.id && (context.loading || context.error))}>
-                        <p class="admin-hint"><Info size={15} aria-hidden="true" />{L('Open the report context to review it before changing its status.', 'Hãy mở ngữ cảnh báo cáo để xem trước khi đổi trạng thái.')}</p>
-                      </Show>
-                    </article>
-                  );
-                }}
-              </For>
-              <Pagination cursor={feedbackCursor()} next={feedback()?.next_cursor} change={setFeedbackCursor} label="Feedback pages"/>
             </section>
           </div>
         </div>
@@ -768,7 +818,7 @@ function CollectionAdmin(props: AdminProps) {
             <Show when={graph.error}><p role="alert">{errorText(graph.error)}</p></Show>
             <Show when={graph()}>
               <For each={graph()?.items} fallback={<p class="muted">No graph relations returned for this institution.</p>}>{edge => <article class="admin-version">
-                <div class="admin-version-head"><h4>{edge.relation}</h4><span class="admin-chip" data-tone={edge.status === 'approved' ? 'sage' : edge.status === 'rejected' ? 'warm' : 'butter'}>{edge.status}</span><ConfidenceTag value={edge.confidence} lang={props.lang} /></div>
+                <div class="admin-version-head"><h4>{edge.relation}</h4><span class="admin-chip" data-tone={edge.status === 'approved' ? 'sage' : edge.status === 'rejected' ? 'warm' : 'butter'}>{edge.status}</span><ConfidenceTag value={edge.confidence} lang={props.lang} numeric /></div>
                 <p class="muted admin-ids-line">{edge.from_entity_id} → {edge.to_entity_id}</p>
                 <For each={edge.evidence}>{evidence => <p class="admin-edge-evidence">
                   <Show

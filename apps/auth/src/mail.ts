@@ -73,11 +73,12 @@ function recipientRejected(error: unknown) {
 }
 export const MAIL_FAILURE_THRESHOLD = 3, MAIL_COOLDOWN_MS = 60_000;
 // Verification and invitation mail go to addresses a stranger chose, so each recipient and the service as a
-// whole have a daily ceiling. Reset and deletion mail keep their own per-account request limits.
+// whole have a daily ceiling. The service ceiling is one bucket per kind, so a sign-up flood that spends the
+// verification allowance cannot stop admins' invitations (council, 15 Dec 2026). Reset and deletion mail keep their own per-account request limits.
 export const MAIL_RECIPIENT_DAILY = 5, MAIL_GLOBAL_DAILY = 500, DAY_MS = 86_400_000;
 export function createMailer(config: Config, factory: TransportFactory = boundedTransport, clock: () => number = Date.now,
   allowance = { recipient: MAIL_RECIPIENT_DAILY, global: MAIL_GLOBAL_DAILY }): Mailer {
-  const perRecipient = new RateLimit(allowance.recipient, DAY_MS, 8192), overall = new RateLimit(allowance.global, DAY_MS, 1);
+  const perRecipient = new RateLimit(allowance.recipient, DAY_MS, 8192), overall = new RateLimit(allowance.global, DAY_MS, 2);
   // Circuit opens for a bounded cooldown after consecutive transport failures; any success closes it.
   let failures = 0, openUntil = 0;
   const open = () => clock() < openUntil;
@@ -89,7 +90,7 @@ export function createMailer(config: Config, factory: TransportFactory = bounded
       const url = safeMailURL(mail.url, config.env.APP_ORIGIN);
       if (mail.kind === 'verification' || mail.kind === 'invitation') {
         const now = clock();
-        if (!perRecipient.allow(digest(mail.to.trim().toLowerCase()), now) || !overall.allow('all', now)) throw new MailQuotaError();
+        if (!perRecipient.allow(digest(mail.to.trim().toLowerCase()), now) || !overall.allow(mail.kind, now)) throw new MailQuotaError();
       }
       const content = composeMail(mail, url);
       const transport = factory(smtpOptions(config));

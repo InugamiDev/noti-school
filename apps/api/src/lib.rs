@@ -239,6 +239,10 @@ pub fn router(s: AppState) -> Router {
                 .layer(DefaultBodyLimit::max(21 * 1024 * 1024)),
         )
         .route(
+            "/api/v1/institutions/{institution_id}/review-queue",
+            get(sources::review_queue),
+        )
+        .route(
             "/api/v1/institutions/{institution_id}/versions/{version_id}",
             get(sources::version),
         )

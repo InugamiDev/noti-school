@@ -13,6 +13,8 @@ import './ui/thread.css';
 
 export type Turn = { key: string; question: string | undefined; answer?: AnswerOutput };
 
+/** Intake or cohort wording in a cited passage: "K2025", "khóa 2021", "trở về trước", "intake", "cohort". */
+const COHORT = /\bK\s?20\d{2}\b|khóa\s*(?:tuyển|\d)|trở về trước|\bintakes?\b|\bcohorts?\b/i;
 const statusKey = (status: AnswerOutput['status']) =>
   status === 'abstained' ? 'notEnoughEvidence' : status === 'qualified' ? 'answerWithLimits' : 'answerWithSources';
 
@@ -42,11 +44,18 @@ export function TurnView(
     personal?: boolean;
     /** An earlier answer in this conversation already showed the web-pages note. */
     hideWebNotice?: boolean;
+    /** The page title already shows this question, so the bubble would repeat it. */
+    hideQuestion?: boolean;
+    /** Interface language for labels; the answer text keeps its own language (WCAG 3.1.2). */
+    ui?: Lang | undefined;
     children?: JSX.Element;
   },
 ) {
   const answer = () => props.turn.answer;
   const lang = () => answer()?.language;
+  // intent: labels follow the interface language, answer prose keeps lang={answer language}, so a Vietnamese
+  // answer under an English interface reads Vietnamese text inside English chrome (council, 15 Dec 2026).
+  const ui = () => props.ui ?? answer()?.language;
   // Web pages are never presented as approved: any cited web evidence adds the notice.
   const webNotice = () => {
     const a = answer();
@@ -65,23 +74,28 @@ export function TurnView(
       style={props.index !== undefined ? { '--i': props.index } : undefined}
       data-status={answer()?.status}
     >
-      <Show when={props.turn.question}>
+      <Show when={!props.hideQuestion && props.turn.question}>
         <div class="turn-question" tabIndex={-1}>
-          <span class="sr-only">{t(lang(), 'youAsked')}: </span>
+          <span class="sr-only">{t(ui(), 'youAsked')}: </span>
           <p lang={lang()}>{props.turn.question}</p>
         </div>
       </Show>
       <Show when={answer()}>
         {(a) => (
-          <div class="turn-answer" lang={a().language}>
-            <p class="answer-status" data-status={a().status}>{t(a().language, statusKey(a().status))}</p>
+          <div class="turn-answer" lang={ui()}>
+            <p class="answer-status" data-status={a().status}>{t(ui(), statusKey(a().status))}</p>
             <Show when={a().confidence !== null ? { value: a().confidence! } : undefined} keyed>
               {(overall) => (
                 <p class="answer-confidence">
-                  <ConfidenceTag value={overall.value} lang={a().language} />
-                  <span>{t(a().language, sentenceKey[confidenceLevel(overall.value)])}</span>
+                  <ConfidenceTag value={overall.value} lang={ui()} />
+                  <span>{t(ui(), sentenceKey[confidenceLevel(overall.value)])}</span>
                 </p>
               )}
+            </Show>
+            {/* intent: a cited passage that names an intake or cohort may not bind this student; say so in one
+                fixed line until applicability data exists (council, 15 Dec 2026). status: done | confidence: medium */}
+            <Show when={a().status !== 'abstained' && a().evidence.some((e) => COHORT.test(`${e.title} ${e.quote}`))}>
+              <p class="answer-note cohort-note" role="note">{t(ui(), 'cohortHedge')}</p>
             </Show>
             <Show when={webNotice()}>
               {(notice) => (
@@ -97,12 +111,13 @@ export function TurnView(
                 <div class="abstain">
                   <SearchX size={22} aria-hidden="true" />
                   <div>
-                    <p>{a().explanation || t(a().language, 'noCoverage')}</p>
-                    <p class="abstain-next">{t(a().language, 'nextSteps')}</p>
+                    <h3 class="abstain-title">{t(ui(), 'abstainTitle')}</h3>
+                    <p lang={a().explanation ? a().language : ui()}>{a().explanation || t(ui(), 'noCoverage')}</p>
+                    <p class="abstain-next">{t(ui(), 'nextSteps')}</p>
                     {/* intent: next steps are actions, not a bullet list; the office line stays plain text because
                         no verified office contact exists yet. status: done | confidence: high */}
                     <div class="abstain-actions">
-                      <a class="abstain-action" href="#/sources">{t(a().language, 'browseSources')}</a>
+                      <a class="abstain-action" href="#/sources">{t(ui(), 'browseSources')}</a>
                       <button
                         type="button"
                         class="abstain-action"
@@ -112,18 +127,18 @@ export function TurnView(
                           box?.scrollIntoView({ block: 'center' });
                         }}
                       >
-                        {t(a().language, 'rephrase')}
+                        {t(ui(), 'rephrase')}
                       </button>
                     </div>
-                    <p class="abstain-office">{t(a().language, 'askOffice')}.</p>
-                    <SearchedDocuments institution={a().institution_id} lang={a().language} />
+                    <p class="abstain-office">{t(ui(), 'askOffice')}.</p>
+                    <SearchedDocuments institution={a().institution_id} lang={ui() ?? a().language} />
                   </div>
                 </div>
               }
             >
               <For each={a().claims}>
                 {(claim) => (
-                  <p class="claim">
+                  <p class="claim" lang={a().language}>
                     {claim.text}
                     <span class="citation-buttons">
                       <For each={claim.evidence_ids}>
@@ -133,7 +148,7 @@ export function TurnView(
                             fallback={<span class="citation-chip">{number(id)}</span>}
                           >
                             <button
-                              title={t(a().language, 'openCitation')}
+                              title={t(ui(), 'openCitation')}
                               aria-label={`Open source citation ${number(id)}`}
                               aria-pressed={props.citation === id}
                               data-hot={props.hot === id && props.citation !== id ? 'true' : undefined}
@@ -150,13 +165,13 @@ export function TurnView(
                     {/* With one claim the overall score above is the same number; show it once. */}
                     {/* A claim shows its own confidence only when it differs in level from the answer's overall score. */}
                     <Show when={claim.confidence !== null && (a().confidence === null || confidenceLevel(claim.confidence!) !== confidenceLevel(a().confidence!))}>
-                      <ConfidenceTag class="claim-confidence" value={claim.confidence} lang={a().language} />
+                      <ConfidenceTag class="claim-confidence" value={claim.confidence} lang={ui()} />
                     </Show>
                   </p>
                 )}
               </For>
               <Show when={a().explanation}>
-                <p class="answer-note">{a().explanation}</p>
+                <p class="answer-note" lang={a().language}>{a().explanation}</p>
               </Show>
             </Show>
             {props.children}
@@ -173,9 +188,11 @@ export function SourceList(
     answer: AnswerOutput;
     /** The answer belongs to the reader's private space, where a kept page reads "Saved by you". */
     personal?: boolean | undefined;
+    /** Interface language for labels. */
+    ui?: Lang | undefined;
   },
 ) {
-  const lang = () => props.answer.language;
+  const lang = () => props.ui ?? props.answer.language;
   return (
     <ol class="source-list">
       <For each={props.answer.evidence}>
@@ -231,13 +248,15 @@ function SearchedDocuments(props: { institution: string; lang: Lang }) {
   const current = () => page()?.items.filter((s) => s.current_version_id !== null && s.institution_id === props.institution) ?? [];
   return (
     <Show when={page()}>
-      <div class="abstain-searched">
-        <p class="abstain-next">
-          {current().length
-            ? tx(props.lang, `Searched ${current().length}${page()?.next_cursor ? '+' : ''} approved documents:`, `Đã tìm trong ${current().length}${page()?.next_cursor ? '+' : ''} tài liệu đã duyệt:`)
-            : tx(props.lang, 'This collection has no approved documents yet.', 'Bộ tài liệu này chưa có tài liệu nào được duyệt.')}
-        </p>
-        <Show when={current().length}>
+      <Show
+        when={current().length}
+        fallback={<p class="abstain-searched">{tx(props.lang, 'This collection has no approved documents yet.', 'Bộ tài liệu này chưa có tài liệu nào được duyệt.')}</p>}
+      >
+        {/* Collapsed: the list matters only to a reader judging whether a document is missing. */}
+        <details class="abstain-searched">
+          <summary>
+            {tx(props.lang, `Documents checked (${current().length}${page()?.next_cursor ? '+' : ''})`, `Tài liệu đã kiểm tra (${current().length}${page()?.next_cursor ? '+' : ''})`)}
+          </summary>
           <ul>
             <For each={current().slice(0, SHOWN)}>
               {(source) => (
@@ -247,8 +266,8 @@ function SearchedDocuments(props: { institution: string; lang: Lang }) {
               )}
             </For>
           </ul>
-        </Show>
-      </div>
+        </details>
+      </Show>
     </Show>
   );
 }

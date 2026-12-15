@@ -905,7 +905,8 @@ export default function Auth(props: {
               {label(
                 busy() ? 'authWait'
                   : shown() === 'verify' ? 'authSendVerification'
-                    : shown() === 'reset' || shown() === 'invite' ? 'authContinue'
+                    : shown() === 'reset' ? (resetToken() ? 'authUpdatePassword' : 'authSendReset')
+                      : shown() === 'invite' ? 'authContinue'
                       : shown() === 'create' ? 'authModeCreate'
                         : 'authModeSignIn',
               )}
@@ -1029,11 +1030,22 @@ export default function Auth(props: {
                   </Show>
                 </Match>
                 <Match when={canPassword()}>
-                  <p>
-                    {label('authNewHere')}{' '}
-                    <button type="button" class="link-button" onClick={() => go('create')}>{label('authModeCreate')}</button>
-                  </p>
-                  <Show when={emailReady() && shown() !== 'verify'}>
+                  {/* Password recovery offers only the way back to sign-in; sign-up and resend would distract. */}
+                  <Show
+                    when={shown() === 'reset'}
+                    fallback={
+                      <p>
+                        {label('authNewHere')}{' '}
+                        <button type="button" class="link-button" onClick={() => go('create')}>{label('authModeCreate')}</button>
+                      </p>
+                    }
+                  >
+                    <p>
+                      {label('authRemembered')}{' '}
+                      <button type="button" class="link-button" onClick={() => go('signIn')}>{label('authModeSignIn')}</button>
+                    </p>
+                  </Show>
+                  <Show when={emailReady() && shown() !== 'verify' && shown() !== 'reset'}>
                     <p class="auth-more">
                       <button type="button" class="link-button" onClick={() => go('verify')}>{label('authResend')}</button>
                     </p>

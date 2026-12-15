@@ -288,8 +288,12 @@ pub async fn decide(
         )
         .await?;
     }
-    let inserted = sqlx::query("INSERT INTO product.institution_email_domains(institution_id,domain,created_by,verified_by,verified_at) VALUES($1,$2,$3,$3,now()) ON CONFLICT(domain) DO NOTHING")
-        .bind(institution).bind(&domain).bind(&operator.user_id).execute(&mut *tx).await?.rows_affected();
+    // While anyone with a verified domain may sign up (institution_domains), approving a request must not
+    // open self sign-up for that domain: the domain is stored unverified and an operator verifies it by hand
+    // (council, 15 Dec 2026). Invite-only keeps the immediate verification.
+    let open_signup = s.config.registration == crate::config::Registration::InstitutionDomains;
+    let inserted = sqlx::query("INSERT INTO product.institution_email_domains(institution_id,domain,created_by,verified_by,verified_at) SELECT $1,$2,$3,CASE WHEN $4 THEN NULL ELSE $3 END,CASE WHEN $4 THEN NULL ELSE now() END ON CONFLICT(domain) DO NOTHING")
+        .bind(institution).bind(&domain).bind(&operator.user_id).bind(open_signup).execute(&mut *tx).await?.rows_affected();
     if inserted != 1 {
         return Err(Error("conflict"));
     }

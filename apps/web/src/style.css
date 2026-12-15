@@ -603,6 +603,16 @@ footer a {
 }
 /* Thread on the left, sources pinned beside it, the follow-up composer under the thread. On phones
    the same three areas stack in reading order: answer, its sources, then the next question. */
+.workspace.no-sources {
+  max-width: 920px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'thread'
+    'followup';
+}
+.workspace.no-sources aside {
+  display: none;
+}
 .workspace {
   max-width: 1440px;
   min-height: 75vh;
@@ -1362,7 +1372,8 @@ button.confidence-toggle::after,
 }
 
 /* Visitor pressed Ask without an account: one calm card under the box, not an empty answer page. */
-.ask-signin {
+.ask-signin,
+.coverage-empty {
   margin: 18px auto 0;
   max-width: 560px;
   padding: 22px 26px;
@@ -1371,7 +1382,8 @@ button.confidence-toggle::after,
   box-shadow: var(--clay);
   text-align: left;
 }
-.ask-signin h2 {
+.ask-signin h2,
+.coverage-empty h2 {
   margin: 0 0 6px;
   font-size: 20px;
   letter-spacing: -0.01em;
@@ -1379,20 +1391,23 @@ button.confidence-toggle::after,
 .ask-signin h2:focus {
   outline: none;
 }
-.ask-signin p {
+.ask-signin p,
+.coverage-empty p {
   margin: 0;
   color: var(--ink-soft);
   font-size: 15px;
   line-height: 1.55;
 }
-.ask-signin-actions {
+.ask-signin-actions,
+.coverage-empty-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 18px;
   margin-top: 16px;
 }
-.ask-signin-actions a.primary {
+.ask-signin-actions a.primary,
+.coverage-empty-actions .primary {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1404,7 +1419,8 @@ button.confidence-toggle::after,
   box-shadow: var(--clay-sm);
   text-decoration: none;
 }
-.ask-signin-actions a:not(.primary) {
+.ask-signin-actions a:not(.primary),
+.coverage-empty-actions a {
   color: var(--cyan);
   font-weight: 600;
   text-decoration: underline;

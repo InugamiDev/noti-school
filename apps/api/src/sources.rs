@@ -112,6 +112,22 @@ pub async fn versions(
         .bind(i).bind(id).bind(u.user_id).bind(at).bind(last).bind(limit+1).fetch_all(s.pool()?).await?;
     finish_page(rows, limit, &scope, key)
 }
+/// Versions waiting for an admin decision across the whole collection, oldest first, so a pending
+/// edition of an unselected document is visible without opening it. Admin only: another institution's
+/// admin gets `not_found`, a student of this institution gets `forbidden` (auth::member).
+pub async fn review_queue(
+    State(s): State<AppState>,
+    Path(i): Path<Uuid>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    auth::member(&s, &h, i, true).await?;
+    let pool = s.pool()?;
+    let items:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('version',to_jsonb(v)-'storage_key'-'approved_by'-'approved_at'-'language','source_title',s.title) FROM product.source_versions v JOIN product.sources s ON s.institution_id=v.institution_id AND s.id=v.source_id WHERE v.institution_id=$1 AND v.status='pending_review' ORDER BY v.created_at,v.id LIMIT 100")
+        .bind(i).fetch_all(pool).await?;
+    let total:i64=sqlx::query_scalar("SELECT count(*) FROM product.source_versions WHERE institution_id=$1 AND status='pending_review'")
+        .bind(i).fetch_one(pool).await?;
+    Ok(Json(json!({"items":items,"total":total})))
+}
 pub async fn version(
     State(s): State<AppState>,
     Path((i, id)): Path<(Uuid, Uuid)>,

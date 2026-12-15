@@ -276,7 +276,7 @@ function retrieve(question, institutionId, discover) {
     .slice(0, 2);
 }
 const explain = {
-  none: { en: 'No approved document or cached web page answers this question. Try a more specific question or browse the source library.', vi: 'Không có tài liệu đã duyệt hay trang web nào trả lời câu hỏi này. Hãy thử hỏi cụ thể hơn hoặc xem thư viện tài liệu.' },
+  none: { en: 'The documents checked do not cover this question.', vi: 'Các tài liệu đã kiểm tra không đề cập câu hỏi này.' },
   medium: { en: 'This is the closest match in the demo collection; read the passage to confirm it fits your question.', vi: 'Đây là kết quả gần nhất trong bộ dữ liệu demo; hãy đọc đoạn trích để kiểm tra.' },
   low: { en: 'This rests on a web page with low confidence in the demo data. Treat it as a lead, not as a rule.', vi: 'Câu trả lời dựa trên một trang web có độ tin cậy thấp trong dữ liệu demo. Hãy xem đây là gợi ý, không phải quy định.' },
 };
@@ -821,6 +821,10 @@ async function api(method, path, body, headers = {}, query = new URLSearchParams
   }
   if ((m = route('/graph/edges')) && method === 'POST') return error('not_found', 'Not available in the demo.', 404);
   if ((m = route('/graph'))) return { body: page(own(graph)) };
+  if ((m = route('/review-queue'))) {
+    const pending = own(versions).filter((v) => v.status === 'pending_review').sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return { body: { items: pending.slice(0, 100).map((v) => ({ version: v, source_title: sources.find((s) => s.id === v.source_id)?.title ?? '' })), total: pending.length } };
+  }
   if ((m = route('/budget'))) return { body: { month: now().slice(0, 7), cap_micro_usd: 50000000, spent_micro_usd: state.spent, reserved_micro_usd: 150000, currency: 'USD' } };
   return error('not_found', 'Not available in the demo.', 404);
 }

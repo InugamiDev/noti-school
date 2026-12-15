@@ -2,13 +2,14 @@ import { createSignal, createUniqueId, For, Show } from 'solid-js';
 import { ChevronDown } from 'lucide-solid';
 import { t } from './i18n';
 import type { Lang } from './format';
-import { confidenceLevel, levelKey, parts, percent, type ConfidenceParts, type Level } from './confidence-level';
+import { confidenceLevel, levelKey, parts, percent, supportKey, type ConfidenceParts, type Level } from './confidence-level';
 import './confidence.css';
 
-// intent: show a calibrated score as "Confidence: High 86%": the visible label says what the score
-// is, the word carries the level, then the number, beside a small bar glyph. Colour only reinforces
-// the word, and the accessible name is the same text a sighted reader sees.
-// status: done | next: none | confidence: high
+// intent: students see words only ("Source support: Strong"); the score is not calibrated against
+// verified outcomes, so a percentage would read as a probability of being right (review, 15 Dec 2026).
+// Admin views pass `numeric` and keep "Confidence: High 86%". Colour only reinforces the word, and the
+// accessible name is the same text a sighted reader sees.
+// status: done | next: show numbers to students only after calibration | confidence: high
 const filled: Record<Level, number> = { low: 1, medium: 2, high: 3 };
 
 /** Three rising bars; one, two or three are filled. Decorative: the word beside it says the same. */
@@ -31,15 +32,16 @@ function Bars(props: { level: Level }) {
   );
 }
 
-/** "Confidence: High 86%", label included for every reader. A missing score says so instead of guessing. */
-export function ConfidenceTag(props: { value: number | null; lang?: Lang | undefined; class?: string | undefined }) {
+/** "Source support: Strong" for students, "Confidence: High 86%" with `numeric`. A missing score says so. */
+export function ConfidenceTag(props: { value: number | null; lang?: Lang | undefined; class?: string | undefined; numeric?: boolean | undefined }) {
+  const label = () => t(props.lang, props.numeric ? 'confidence' : 'support');
   return (
     <Show
       when={props.value !== null ? { level: confidenceLevel(props.value), value: props.value } : undefined}
       keyed
       fallback={
         <span class={`confidence-tag ${props.class ?? ''}`} data-level="none">
-          <span class="confidence-label">{t(props.lang, 'confidence')}: </span>
+          <span class="confidence-label">{label()}: </span>
           {t(props.lang, 'confidenceNotScored')}
         </span>
       }
@@ -47,9 +49,11 @@ export function ConfidenceTag(props: { value: number | null; lang?: Lang | undef
       {(score) => (
         <span class={`confidence-tag ${props.class ?? ''}`} data-level={score.level}>
           <Bars level={score.level} />
-          <span class="confidence-label">{t(props.lang, 'confidence')}: </span>
-          <span class="confidence-word">{t(props.lang, levelKey[score.level])}</span>{' '}
-          <span class="confidence-number">{percent(score.value)}</span>
+          <span class="confidence-label">{label()}: </span>
+          <Show when={props.numeric} fallback={<span class="confidence-word">{t(props.lang, supportKey[score.level])}</span>}>
+            <span class="confidence-word">{t(props.lang, levelKey[score.level])}</span>{' '}
+            <span class="confidence-number">{percent(score.value)}</span>
+          </Show>
         </span>
       )}
     </Show>
@@ -57,11 +61,11 @@ export function ConfidenceTag(props: { value: number | null; lang?: Lang | undef
 }
 
 /** The tag as a disclosure: expanding it explains the four checks in plain words. */
-export function ConfidenceDetails(props: { confidence: ConfidenceParts | null; lang?: Lang | undefined }) {
+export function ConfidenceDetails(props: { confidence: ConfidenceParts | null; lang?: Lang | undefined; numeric?: boolean | undefined }) {
   const id = `confidence-${createUniqueId()}`;
   const [open, setOpen] = createSignal(false);
   return (
-    <Show when={props.confidence} fallback={<ConfidenceTag value={null} lang={props.lang} />}>
+    <Show when={props.confidence} fallback={<ConfidenceTag value={null} lang={props.lang} numeric={props.numeric} />}>
       {(c) => (
         <div class="confidence">
           <button
@@ -71,7 +75,7 @@ export function ConfidenceDetails(props: { confidence: ConfidenceParts | null; l
             aria-controls={id}
             onClick={() => setOpen((value) => !value)}
           >
-            <ConfidenceTag value={c().overall} lang={props.lang} />
+            <ConfidenceTag value={c().overall} lang={props.lang} numeric={props.numeric} />
             <ChevronDown class="confidence-chevron" size={14} aria-hidden="true" />
           </button>
           <div id={id} class="confidence-parts" role="group" aria-label={t(props.lang, 'confidenceParts')} hidden={!open()}>
@@ -83,14 +87,18 @@ export function ConfidenceDetails(props: { confidence: ConfidenceParts | null; l
                     <span class="confidence-meter" data-level={confidenceLevel(c()[part.field])} aria-hidden="true">
                       <span style={{ width: percent(c()[part.field]) }} />
                     </span>
-                    <span class="confidence-part-value">{percent(c()[part.field])}</span>
+                    <span class="confidence-part-value">
+                      {props.numeric ? percent(c()[part.field]) : t(props.lang, supportKey[confidenceLevel(c()[part.field])])}
+                    </span>
                   </li>
                 )}
               </For>
             </ul>
-            <p class="confidence-model">
-              {t(props.lang, 'scoredBy')} {c().model}
-            </p>
+            <Show when={props.numeric}>
+              <p class="confidence-model">
+                {t(props.lang, 'scoredBy')} {c().model}
+              </p>
+            </Show>
           </div>
         </div>
       )}

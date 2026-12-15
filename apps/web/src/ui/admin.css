@@ -1242,3 +1242,16 @@ button.admin-quiet {
   .admin-card-head:has(.admin-add-top) { flex-wrap: wrap; }
   .admin-card-head .admin-add-top { margin-left: 0; }
 }
+/* Needs review: one row per pending edition, title over label and upload date. */
+.admin-queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.admin-queue-list .admin-doc-row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: none;
+  gap: 2px;
+}

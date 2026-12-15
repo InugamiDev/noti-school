@@ -168,7 +168,7 @@ export function WebPages(props: {
                       {formatDate(doc.fetched_at, props.lang)}
                     </p>
                     <div class="source-meta">
-                      <ConfidenceDetails confidence={doc.confidence} lang={props.lang} />
+                      <ConfidenceDetails confidence={doc.confidence} lang={props.lang} numeric />
                     </div>
                     <Show when={doc.state === 'stale'}>
                       <p class="admin-hint"><Info size={15} aria-hidden="true" />{t(props.lang, 'staleHint')}</p>

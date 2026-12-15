@@ -1,6 +1,6 @@
 # Project state, tasks and pending work
 
-Last updated: 2026-12-11. Owner: Danny. Status: **not ready for open public use** (Fable 5.2 review, verified).
+Last updated: 2026-12-15. Owner: Danny. Status: **not ready for open public use** (Fable 5.2 review, verified).
 Update this file when a task finishes or a decision changes.
 
 ## 1. Current state
@@ -58,6 +58,32 @@ Conclusion: a visitor today cannot sign in on `noti.school`. The site works only
 - `42aba56` Invitations without a stored address offer only Revoke.
 - `6ee3519` Collection tab lists each document with kind, date and use in answers.
 - `38767a5` Privacy and Terms in Vietnamese; Privacy names OpenAI, Jev and TinyFish correctly.
+
+## 3b. Outside review and council, 2026-12-15
+
+An outside product review (7.1/10) was triaged with the code. Batch 1 (UI) and the council's smaller versions of
+four design items are on `polish-web`, **not deployed**.
+
+**Batch 1 (web):** students see "Source support: Strong / Partial / Weak", not "High 86%" (score is not
+calibrated; admin views keep numbers); first question shown once; reset buttons "Send reset link" /
+"Update password"; a school with no documents shows an empty state instead of a question box; "Not enough
+evidence" has a plain heading, collapsed document list and no empty sources panel; a sample question that
+replaces a typed draft offers Undo.
+
+**Council** (run `wf_2e1f1af2-771`, 10 voices, 3 rounds, 4 judges; verdict: amended Option A, "configure, do
+not build"):
+
+| Item | Verdict | Done on `polish-web` | Still open |
+|---|---|---|---|
+| 1 Student access request | No request form, no migration. Open `institution_domains` only after 6 gates | Neutral invitation copy (`authStudentInvite`, `faqJoinInvite`); approving a school request stores its domain **unverified** while `institution_domains` is on (`requests.rs`); verification and invitation mail have separate daily buckets (`mail.ts`) | HCMIU written yes and its verified student domain (owner sends the email); Turnstile via Better Auth `captcha` plugin on `/sign-up/email` only (needs a Turnstile site key: owner); consent checkbox + stored record naming the controller (owner's legal identity); drain alert at 20-50% of the verification bucket |
+| 2 Academic context | Defer the schema | Fixed line under an answer whose cited passage names an intake or cohort (`K2025`, `khóa 2021`, `trở về trước`, `intake`, `cohort`) | Trigger to revisit: an approved source has more than one version, or a live title names a cohort. The council's mocked eval cases were **not** added: the harness scripts provider replies, so a "failing" case would prove nothing |
+| 3 Console layout | Build now, UI plus one read-only endpoint | Tabs: Documents (with "Needs review" across all documents), Members, Invitations, Email domains, Usage and feedback. `GET /institutions/{id}/review-queue` (admin; 404 other school, 403 student) | API test added to the ignored DB suite, **not run** (dedicated DB on port 54390 was down). 180-day feedback-comment purge not built |
+| 4 Interface vs answer language | Build now, precedence fix | Interface language only from the header switch or browser; the composer picker sets only the answer language; labels follow the interface, answer text keeps `lang` of the answer (WCAG 3.1.2) | Live check after deploy |
+
+Council dissent: judges called the Free-plan WAF rate rule useless against a slow mail drain, so Turnstile is a
+hard gate. Unverified: whether the live edge sends a CSP header (Turnstile needs `script-src` and `frame-src`
+`https://challenges.cloudflare.com` only if it does); Law 91/2025 article citations come from a commercial
+translation.
 
 ## 4. Pending tasks
 

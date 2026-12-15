@@ -31,6 +31,8 @@ export default function AnswerView(props: {
   restoreError: string;
   /** Language of the question being answered, for the pending state. */
   pendingLanguage: Lang;
+  /** Interface language (header choice); labels use it, answer text keeps its own. */
+  ui?: Lang | undefined;
   error: string;
   authError: boolean;
   turns: Turn[];
@@ -76,19 +78,22 @@ export default function AnswerView(props: {
   const activeAnswer = () => activeTurn()?.answer;
   const activeIndex = () => answered().findIndex((turn) => turn === activeTurn()) + 1;
   const lang = (): Lang => (props.busy ? props.pendingLanguage : (activeAnswer()?.language ?? props.pendingLanguage));
+  /** Interface language for every label on the page; `lang()` stays for the question and answer text. */
+  const ui = (): Lang => props.ui ?? lang();
   // Reopened conversations carry no question text, so the first answer's date names them.
   const title = () => {
     const first = props.turns[0];
     if (first?.question) return first.question;
-    return first?.answer ? `${t(lang(), 'conversationFrom')} ${formatDate(first.answer.created_at, lang())}` : 'Your answer';
+    return first?.answer ? `${t(ui(), 'conversationFrom')} ${formatDate(first.answer.created_at, lang())}` : 'Your answer';
   };
+  // The title clamps at two lines, so a long first question keeps its bubble (hideQuestion below).
   const empty = () => !props.turns.length && !props.busy && !props.restoring;
   const sourcesStatus = () => {
     const current = activeAnswer();
     if (!current) return '';
     const count = current.evidence.length;
-    const which = answered().length > 1 ? `${t(lang(), 'answerN')} ${activeIndex()} ${t(lang(), 'of')} ${answered().length}. ` : '';
-    return which + (count === 1 ? t(lang(), 'sourcesCountOne') : fill(t(lang(), 'sourcesCount'), { count: String(count) }));
+    const which = answered().length > 1 ? `${t(ui(), 'answerN')} ${activeIndex()} ${t(ui(), 'of')} ${answered().length}. ` : '';
+    return which + (count === 1 ? t(ui(), 'sourcesCountOne') : fill(t(ui(), 'sourcesCount'), { count: String(count) }));
   };
   // One truthful waiting line. A private space has no approved documents, so it never claims to search them.
   const waitingKey = () =>
@@ -198,43 +203,50 @@ export default function AnswerView(props: {
     return i < 0 ? Number.POSITIVE_INFINITY : i;
   };
   return (
-    <div class="workspace" classList={{ 'reader-open': !!props.citation }}>
+    <div
+      class="workspace"
+      classList={{
+        'reader-open': !!props.citation,
+        // An abstained answer has no sources: the empty panel would only repeat the abstain message.
+        'no-sources': !props.busy && !props.citation && activeAnswer()?.status === 'abstained' && !activeAnswer()?.evidence.length,
+      }}
+    >
       <div class="answer-column" ref={column}>
         <div class="thread-head">
           <Show
             when={props.origin === 'history'}
             fallback={
-              <a href="#/" class="back" lang={lang()}>
-                ← {t(lang(), 'newQuestion')}
+              <a href="#/" class="back" lang={ui()}>
+                ← {t(ui(), 'newQuestion')}
               </a>
             }
           >
-            <a href="#/history" class="back" lang={lang()}>
-              ← {t(lang(), 'allConversations')}
+            <a href="#/history" class="back" lang={ui()}>
+              ← {t(ui(), 'allConversations')}
             </a>
           </Show>
           <h1 id="answer-heading" tabIndex={-1} class="thread-title compact" lang={lang()}>
             {title()}
           </h1>
           <p class="muted thread-meta">
-            {props.personal ? t(lang(), 'mySpace') : props.institutionName}
+            {props.personal ? t(ui(), 'mySpace') : props.institutionName}
             {props.demo ? ' · Demo' : ''}
             <Show when={answered().length > 1}>
-              {` · ${answered().length} ${t(lang(), 'answersCount')}`}
+              {` · ${answered().length} ${t(ui(), 'answersCount')}`}
             </Show>
           </p>
         </div>
         <Show when={props.restoring}>
           <div class="answer-loading">
-            <LoadingStatus>{t(lang(), 'reopening')}</LoadingStatus>
+            <LoadingStatus>{t(ui(), 'reopening')}</LoadingStatus>
             <SkeletonLines lines={3} class="answer-skeleton" />
           </div>
         </Show>
         <Show when={empty()}>
           <div class="thread-empty" role="status">
-            <p>{props.restoreError || t(lang(), 'nothingYet')}</p>
+            <p>{props.restoreError || t(ui(), 'nothingYet')}</p>
             <div class="actions">
-              <a class="primary thread-empty-action" href="#/">{t(lang(), 'askQuestion')}</a>
+              <a class="primary thread-empty-action" href="#/">{t(ui(), 'askQuestion')}</a>
               <Show when={props.restoreError}>
                 <a href="#/auth">Sign in</a>
                 <a href="#/history">History</a>
@@ -248,6 +260,8 @@ export default function AnswerView(props: {
               <TurnView
                 turn={turn}
                 hideWebNotice={index() > firstWebTurn()}
+                ui={props.ui}
+                hideQuestion={index() === 0 && turn.question === title() && title().length <= 140}
                 citation={props.citation}
                 setCitation={choose}
                 hot={hot()}
@@ -260,7 +274,7 @@ export default function AnswerView(props: {
                     <>
                       <button class="report-button" onClick={() => props.toggleFeedback(a().id)}>
                         <MessageSquare size={16} />
-                        {t(a().language, 'reportIssue')}
+                        {t(ui(), 'reportIssue')}
                       </button>
                       <Show when={props.feedback === a().id}>
                         <form
@@ -328,7 +342,7 @@ export default function AnswerView(props: {
                 class="link-button"
                 onClick={() => document.getElementById('question')?.closest('form')?.requestSubmit()}
               >
-                {t(lang(), 'tryAgain')}
+                {t(ui(), 'tryAgain')}
               </button>
             </Show>
           </div>
@@ -338,7 +352,7 @@ export default function AnswerView(props: {
         <div class="reader-backdrop" onClick={close} />
       </Show>
       <aside
-        lang={lang()}
+        lang={ui()}
         ref={aside}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && props.citation && !e.defaultPrevented) {
@@ -347,10 +361,10 @@ export default function AnswerView(props: {
           }
         }}
       >
-        <h2>{t(lang(), 'supportingSources')}</h2>
+        <h2>{t(ui(), 'supportingSources')}</h2>
         <Show when={answered().length > 1 && activeAnswer()}>
           <p class="sources-of">
-            {t(lang(), 'answerN')} {activeIndex()} {t(lang(), 'of')} {answered().length}
+            {t(ui(), 'answerN')} {activeIndex()} {t(ui(), 'of')} {answered().length}
           </p>
         </Show>
         {/* One short line is announced when the sources change; the list itself is not a live region,
@@ -360,7 +374,7 @@ export default function AnswerView(props: {
           when={!props.busy || activeAnswer()}
           fallback={
             <div class="sources-pending">
-              <p class="muted">{t(lang(), 'checkingSources')}</p>
+              <p class="muted">{t(ui(), 'checkingSources')}</p>
               <div class="skeleton-card" aria-hidden="true">
                 <span class="skeleton-dot" />
                 <div><span class="skeleton-line" style={{ width: '70%' }} /><span class="skeleton-line short" style={{ width: '40%' }} /></div>
@@ -372,21 +386,21 @@ export default function AnswerView(props: {
             when={activeAnswer()?.evidence.length}
             fallback={
               <p class="muted">
-                {activeAnswer()?.status === 'abstained' ? t(lang(), 'noCoverage') : t(lang(), 'sourcesAppear')}
+                {activeAnswer()?.status === 'abstained' ? t(ui(), 'noCoverage') : t(ui(), 'sourcesAppear')}
               </p>
             }
           >
-            <SourceList answer={activeAnswer()!} citation={props.citation} setCitation={choose} hot={hot()} setHot={setHot} personal={props.personal} />
+            <SourceList ui={props.ui} answer={activeAnswer()!} citation={props.citation} setCitation={choose} hot={hot()} setHot={setHot} personal={props.personal} />
           </Show>
         </Show>
         <Show when={props.citation}>
           <Show when={accessScope()} keyed>
-            {(_scope) => <Sources institution={props.institution} citation={props.citation} lang={lang()} personal={props.personal} onClose={close} />}
+            {(_scope) => <Sources institution={props.institution} citation={props.citation} lang={ui()} personal={props.personal} onClose={close} />}
           </Show>
         </Show>
       </aside>
       <div class="followup">
-        <h2 lang={lang()}>{t(lang(), 'askFollowUp')}</h2>
+        <h2 lang={ui()}>{t(ui(), 'askFollowUp')}</h2>
         {props.notice}
         {props.form}
         <Show when={props.canDelete && props.conversationId}>
@@ -396,7 +410,7 @@ export default function AnswerView(props: {
               id={id()}
               deleted={props.deleted}
               refreshHistory={props.refreshHistory}
-              lang={lang()}
+              lang={ui()}
             />
           )}
         </Show>

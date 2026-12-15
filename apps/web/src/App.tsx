@@ -52,7 +52,7 @@ import Admin from './Admin';
 import Operator from './Operator';
 import { isSiteRoute, sitePages, SiteHeader, SiteFooter } from './site/SiteShell';
 import { ScrollFx, Words, heroIntro } from './site/Flash';
-import { t, tx, type StringKey } from './ui/i18n';
+import { fill, t, tx, type StringKey } from './ui/i18n';
 import type { Lang } from './ui/format';
 import { style, scrollTimeline } from './ui/style-flag';
 import './ui/glass.css';
@@ -226,7 +226,7 @@ export default function App() {
   const selected = () => available().find((i) => i.id === institution());
   const institutionLabel = (id: string) => {
     const item = available().find((i) => i.id === id);
-    return item?.kind === 'personal' ? t(language(), 'mySpace') : item?.name;
+    return item?.kind === 'personal' ? t(siteLanguage(), 'mySpace') : item?.name;
   };
   // #/sources/<source>/versions/<version> opens the in-app document reader.
   const documentRoute = () => {
@@ -265,8 +265,8 @@ export default function App() {
   const answerNotice = (extra = '') => (
     <Show when={answerState()}>
       {(state) => (
-        <p class={`answer-state ${extra}`} role="status" lang={language()}>
-          <span class="unavailable">{t(language(), state().key)}</span> <a href="#/sources">{t(language(), 'browseSources')}</a>
+        <p class={`answer-state ${extra}`} role="status" lang={siteLanguage()}>
+          <span class="unavailable">{t(siteLanguage(), state().key)}</span> <a href="#/sources">{t(siteLanguage(), 'browseSources')}</a>
         </p>
       )}
     </Show>
@@ -275,7 +275,10 @@ export default function App() {
     if (institution()) writePreference('institution', institution());
   });
   const [draft, setDraft] = createSignal('');
+  // A sample question replaces the draft; a draft the student typed stays one click away (Undo).
+  const [replacedDraft, setReplacedDraft] = createSignal('');
   const updateDraft = (text: string) => {
+    if (text !== draft()) setReplacedDraft('');
     setDraft(text);
     saveDraft(text, draftOwner, conversation());
     if (!languageChosen) {
@@ -359,7 +362,7 @@ export default function App() {
   // also resets scroll and focus and must not re-run when the language or selection changes.
   createEffect(() => {
     if (!route().startsWith('/admin')) return;
-    const title = selected()?.kind === 'personal' ? t(language(), 'mySpace') : 'Collection administration';
+    const title = selected()?.kind === 'personal' ? t(siteLanguage(), 'mySpace') : 'Collection administration';
     document.title = `${title} — noti.school`;
   });
   let transitionTimer: ReturnType<typeof setTimeout> | undefined;
@@ -627,7 +630,7 @@ export default function App() {
     //         why and keeps the draft. status: done | confidence: high
     if (knownSignedOut()) {
       saveDraft(draft(), draftOwner, previous);
-      setError(t(language(), 'askNeedsAccountTitle'), true);
+      setError(t(siteLanguage(), 'askNeedsAccountTitle'), true);
       queueMicrotask(() => document.getElementById('ask-signin')?.focus());
       return;
     }
@@ -730,7 +733,11 @@ export default function App() {
   // The site language (header, footer, marketing pages) follows only a hand choice or the browser,
   // so a guess from a half-typed question never rewrites the page around the composer.
   const [language, setLanguage] = createSignal<Lang>(initialLanguage());
-  const [siteLanguage, setSiteLanguage] = createSignal<Lang>(language());
+  // intent: the interface language comes only from the header switch (localStorage) or the browser. The tab's
+  // answer language (sessionStorage) no longer seeds it, so a Vietnamese answer does not turn the page
+  // Vietnamese after a reload (council, 15 Dec 2026). status: done | confidence: high
+  const [siteLanguage, setSiteLanguage] = createSignal<Lang>(initialSiteLanguage());
+  /** Header switch: sets the interface language and, as a default, the answer language. */
   const chooseLanguage = (value: Lang) => {
     languageChosen = true;
     setLanguage(value);
@@ -740,6 +747,11 @@ export default function App() {
     } catch {
       /* Storage is optional. */
     }
+  };
+  /** Composer select: the answer language only; the interface stays as it is. */
+  const chooseAnswerLanguage = (value: Lang) => {
+    languageChosen = true;
+    setLanguage(value);
   };
   createEffect(() => writePreference('language', language()));
   createEffect(() => {
@@ -753,11 +765,12 @@ export default function App() {
   };
   const registration = () => capabilities()?.registration ?? 'invite_only';
   const form = () => (
-    <form class="composer" onSubmit={ask} lang={language()}>
-      <label for="question">{t(language(), 'yourQuestion')}</label>
+    <form class="composer" onSubmit={ask} lang={siteLanguage()}>
+      <label for="question">{t(siteLanguage(), 'yourQuestion')}</label>
       <textarea
         id="question"
         ref={composer}
+        lang={language()}
         aria-describedby="question-limits"
         value={draft()}
         onInput={(e) => updateDraft(e.currentTarget.value)}
@@ -768,25 +781,25 @@ export default function App() {
           e.preventDefault();
           e.currentTarget.form?.requestSubmit();
         }}
-        placeholder={t(language(), 'placeholder')}
+        placeholder={t(siteLanguage(), 'placeholder')}
         required
       />
       <span id="question-limits" class="sr-only">
-        {QUESTION_MAX_CHARACTERS} / {QUESTION_MAX_BYTES} UTF-8. {t(language(), 'limits')}
+        {QUESTION_MAX_CHARACTERS} / {QUESTION_MAX_BYTES} UTF-8. {t(siteLanguage(), 'limits')}
       </span>
       <div class="composer-tools">
         <span class="composer-hint" aria-hidden="true">
-          {t(language(), 'enterHint')}
+          {t(siteLanguage(), 'enterHint')}
         </span>
         <span class="answer-in" aria-hidden="true">
-          {t(language(), 'answerIn')}
+          {t(siteLanguage(), 'answerIn')}
         </span>
         <Select
-          label={t(language(), 'answerLanguage')}
+          label={t(siteLanguage(), 'answerLanguage')}
           hideLabel
           class="language-select"
           value={language()}
-          onChange={(value) => chooseLanguage(value as Lang)}
+          onChange={(value) => chooseAnswerLanguage(value as Lang)}
           options={[
             { value: 'en', label: 'English' },
             { value: 'vi', label: 'Tiếng Việt' },
@@ -798,15 +811,15 @@ export default function App() {
             <button
               class="primary"
               type="submit"
-              title={t(language(), 'askTitle')}
+              title={t(siteLanguage(), 'askTitle')}
               disabled={accessScope() === 'initial' || answersUnavailable()}
             >
-              {t(language(), 'ask')} <ArrowUp size={18} />
+              {t(siteLanguage(), 'ask')} <ArrowUp size={18} />
             </button>
           }
         >
           <button type="button" onClick={() => cancel()}>
-            <X size={18} /> {t(language(), 'stopWaiting')}
+            <X size={18} /> {t(siteLanguage(), 'stopWaiting')}
           </button>
         </Show>
       </div>
@@ -840,7 +853,7 @@ export default function App() {
           document.getElementById('main')?.focus();
         }}
       >
-        {t(language(), 'skipToContent')}
+        {t(siteLanguage(), 'skipToContent')}
       </a>
       <ScrollFx motion={siteMotion() && !appRoute()} home={route() === '/'} />
       <Show when={style() === 'glass'}>
@@ -871,17 +884,17 @@ export default function App() {
                     when={!(institutions.error && !institutions.loading)}
                     fallback={
                       <button type="button" class="institution-retry" onClick={() => void reloadInstitutions()}>
-                        <School size={17} aria-hidden="true" /> {t(language(), 'institutionRetry')}
+                        <School size={17} aria-hidden="true" /> {t(siteLanguage(), 'institutionRetry')}
                       </button>
                     }
                   >
                     <Select
                       id="institution"
-                      label={t(language(), 'institution')}
+                      label={t(siteLanguage(), 'institution')}
                       hideLabel
                       icon={<School size={17} aria-hidden="true" />}
                       value={institution()}
-                      placeholder={t(language(), institutions.loading ? 'institutionsLoading' : 'institutionChoose')}
+                      placeholder={t(siteLanguage(), institutions.loading ? 'institutionsLoading' : 'institutionChoose')}
                       onChange={(value) => {
                         if (value === newSpace) return void openSpace();
                         setSpaceNote(undefined);
@@ -893,15 +906,15 @@ export default function App() {
                       options={[
                         ...schools().map((item: Institution) => ({
                           value: item.id,
-                          label: item.name + (item.coverage === 'synthetic_demo' ? ' · Demo' : item.coverage === 'none' ? ` · ${t(language(), 'coverageNoneShort')}` : ''),
+                          label: item.name + (item.coverage === 'synthetic_demo' ? ' · Demo' : item.coverage === 'none' ? ` · ${t(siteLanguage(), 'coverageNoneShort')}` : ''),
                         })),
                         // The private space sits after the schools; before it exists the entry creates it.
                         ...(institutions()
                           ? [
                               {
                                 value: personalSpace()?.id ?? newSpace,
-                                label: t(language(), 'mySpace'),
-                                hint: t(language(), me() ? 'mySpaceHint' : 'mySpaceSignInHint'),
+                                label: t(siteLanguage(), 'mySpace'),
+                                hint: t(siteLanguage(), me() ? 'mySpaceHint' : 'mySpaceSignInHint'),
                               },
                             ]
                           : []),
@@ -918,17 +931,34 @@ export default function App() {
                     )}
                   </For>
                 </h1>
-                <p class="promise" lang={language()}>
-                  <Words text={t(language(), 'heroPromise1')} />
-                  <br class="mobile-break" /> <Words class="shine" text={t(language(), 'heroPromise2')} />
+                <p class="promise" lang={siteLanguage()}>
+                  <Words text={t(siteLanguage(), 'heroPromise1')} />
+                  <br class="mobile-break" /> <Words class="shine" text={t(siteLanguage(), 'heroPromise2')} />
                 </p>
-                <Show when={route() === '/'}>{form()}</Show>
+                {/* A school with no approved documents can only answer "not enough evidence": say so instead of
+                    offering a question box that is known to fail (review, 15 Dec 2026). */}
+                <Show when={route() === '/' && selected()?.coverage !== 'none'}>{form()}</Show>
+                <Show when={route() === '/' && selected()?.coverage === 'none'}>
+                  <div class="coverage-empty" role="status" lang={siteLanguage()}>
+                    <h2>{t(siteLanguage(), 'coverageEmptyTitle')}</h2>
+                    <p>{fill(t(siteLanguage(), 'coverageEmptyBody'), { school: selected()?.name ?? '' })}</p>
+                    <div class="coverage-empty-actions">
+                      <button type="button" class="primary" onClick={() => document.getElementById('institution')?.focus()}>
+                        {t(siteLanguage(), 'coverageSwitch')}
+                      </button>
+                      <Show when={me()?.memberships.some((m) => m.institution_id === institution() && m.role === 'admin')}>
+                        <a href="#/admin">{t(siteLanguage(), 'coverageAddFirst')}</a>
+                      </Show>
+                      <a href="#/sources">{t(siteLanguage(), 'coverageBrowse')}</a>
+                    </div>
+                  </div>
+                </Show>
                 {answerNotice('suggestions')}
-                <div class="suggestions" hidden={!!answerState()}>
-                  <span lang={language()}>{t(language(), 'heroSuggestions')}</span>
+                <div class="suggestions" hidden={!!answerState() || selected()?.coverage === 'none'}>
+                  <span lang={siteLanguage()}>{t(siteLanguage(), 'heroSuggestions')}</span>
                   <For
                     each={
-                      language() === 'vi'
+                      siteLanguage() === 'vi'
                         ? ['Tôi có thể tìm sổ tay sinh viên ở đâu?', 'Làm sao để tìm đúng mẫu đơn môn học?', 'Where can I find the student handbook?']
                         : ['Where can I find the student handbook?', 'How do I find the right course form?', 'Tôi có thể tìm quy chế học vụ ở đâu?']
                     }
@@ -936,7 +966,9 @@ export default function App() {
                     {(question) => (
                       <button
                         onClick={() => {
+                          const previous = draft().trim();
                           updateDraft(question);
+                          if (previous && previous !== question) setReplacedDraft(previous);
                           composer.focus();
                         }}
                       >
@@ -946,32 +978,44 @@ export default function App() {
                     )}
                   </For>
                 </div>
-                <RecentQuestions institution={institution()} member={!!member()} lang={language()} hidden={!!answerState()} />
-                <Show when={selected()?.coverage === 'none' && member()}>
-                  {/* Said before asking: a school without approved documents can only answer "not enough evidence". */}
-                  <p class="coverage coverage-none" lang={language()}>{t(language(), 'coverageNone')}</p>
+                <Show when={replacedDraft()}>
+                  <p class="coverage draft-undo" role="status" lang={siteLanguage()}>
+                    {t(siteLanguage(), 'draftReplaced')}{' '}
+                    <button
+                      type="button"
+                      class="link-button"
+                      onClick={() => {
+                        const previous = replacedDraft();
+                        updateDraft(previous);
+                        composer.focus();
+                      }}
+                    >
+                      {t(siteLanguage(), 'draftRestore')}
+                    </button>
+                  </p>
                 </Show>
+                <RecentQuestions institution={institution()} member={!!member()} lang={siteLanguage()} hidden={!!answerState()} />
                 {/* One quiet line under the box: the demo note and, for visitors, that answers need an account. */}
                 <Show when={selected()?.coverage === 'synthetic_demo' || (knownSignedOut() && !error())}>
-                  <p class="coverage" lang={language()}>
+                  <p class="coverage" lang={siteLanguage()}>
                     {[
-                      selected()?.coverage === 'synthetic_demo' ? t(language(), 'heroDemo') : '',
-                      knownSignedOut() && !error() ? t(language(), 'askSignedOutHint') : '',
+                      selected()?.coverage === 'synthetic_demo' ? t(siteLanguage(), 'heroDemo') : '',
+                      knownSignedOut() && !error() ? t(siteLanguage(), 'askSignedOutHint') : '',
                     ].filter(Boolean).join(' ')}
                   </p>
                 </Show>
                 <Show when={selected()?.kind === 'personal'}>
-                  <p class="coverage space-note" lang={language()}>{t(language(), 'mySpaceAbout')}</p>
+                  <p class="coverage space-note" lang={siteLanguage()}>{t(siteLanguage(), 'mySpaceAbout')}</p>
                 </Show>
                 <Show when={spaceNote()} keyed>
                   {(note) => (
-                    <p class="coverage space-note" role={note.kind === 'error' ? 'alert' : 'status'} lang={language()}>
+                    <p class="coverage space-note" role={note.kind === 'error' ? 'alert' : 'status'} lang={siteLanguage()}>
                       {note.kind === 'error'
                         ? note.text
-                        : t(language(), note.kind === 'opening' ? 'mySpaceOpening' : 'mySpaceSignIn')}
+                        : t(siteLanguage(), note.kind === 'opening' ? 'mySpaceOpening' : 'mySpaceSignIn')}
                       <Show when={note.kind === 'signin'}>
                         {' '}
-                        <a href="#/auth">{t(language(), 'signIn')}</a>
+                        <a href="#/auth">{t(siteLanguage(), 'signIn')}</a>
                       </Show>
                     </p>
                   )}
@@ -982,12 +1026,12 @@ export default function App() {
                   </p>
                 </Show>
                 <Show when={error() && authError()}>
-                  <div class="ask-signin" role="alert" lang={language()}>
-                    <h2 id="ask-signin" tabIndex={-1}>{t(language(), 'askNeedsAccountTitle')}</h2>
-                    <p>{t(language(), 'askNeedsAccountBody')}</p>
+                  <div class="ask-signin" role="alert" lang={siteLanguage()}>
+                    <h2 id="ask-signin" tabIndex={-1}>{t(siteLanguage(), 'askNeedsAccountTitle')}</h2>
+                    <p>{t(siteLanguage(), 'askNeedsAccountBody')}</p>
                     <div class="ask-signin-actions">
-                      <a class="primary" href="#/auth">{t(language(), 'signIn')}</a>
-                      <a href="#/auth?mode=create">{t(language(), 'askNoInvitation')}</a>
+                      <a class="primary" href="#/auth">{t(siteLanguage(), 'signIn')}</a>
+                      <a href="#/auth?mode=create">{t(siteLanguage(), 'askNoInvitation')}</a>
                     </div>
                   </div>
                 </Show>
@@ -995,8 +1039,8 @@ export default function App() {
               </div>
               <button
                 class="motion-control"
-                title={t(language(), paused() ? 'motionResume' : 'motionPause')}
-                aria-label={t(language(), paused() ? 'motionResume' : 'motionPause')}
+                title={t(siteLanguage(), paused() ? 'motionResume' : 'motionPause')}
+                aria-label={t(siteLanguage(), paused() ? 'motionResume' : 'motionPause')}
                 aria-pressed={paused()}
                 disabled={reduced()}
                 aria-describedby={reduced() ? 'system-motion' : undefined}
@@ -1004,11 +1048,11 @@ export default function App() {
               >
                 {paused() ? <Play size={16} /> : <Pause size={16} />}
                 {/* A visible word, so the lone control reads as "pause the scene", not a stray icon. */}
-                <span class="motion-label" aria-hidden="true">{t(language(), paused() ? 'motionResume' : 'motionPause')}</span>
+                <span class="motion-label" aria-hidden="true">{t(siteLanguage(), paused() ? 'motionResume' : 'motionPause')}</span>
               </button>
               <Show when={reduced()}>
                 <span id="system-motion" class="sr-only">
-                  {t(language(), 'motionSystem')}
+                  {t(siteLanguage(), 'motionSystem')}
                 </span>
               </Show>
             </section>
@@ -1034,6 +1078,7 @@ export default function App() {
         </Show>
         <Show when={isAnswer()}>
           <AnswerView
+            ui={siteLanguage()}
             institution={institution()}
             institutionName={selected()?.name}
             personal={selected()?.kind === 'personal'}
@@ -1101,7 +1146,7 @@ export default function App() {
                   capabilities={capabilities()}
                   checking={capabilities.loading && !capabilities()}
                   authenticated={!!me()}
-                  lang={language()}
+                  lang={siteLanguage()}
                   setLang={chooseLanguage}
                   draftWaiting={!!draft().trim()}
                   account={
@@ -1151,7 +1196,7 @@ export default function App() {
                 <Admin
                   institution={institution()}
                   personal={selected()?.kind === 'personal'}
-                  lang={language()}
+                  lang={siteLanguage()}
                   domains={selected()?.domains ?? []}
                   institutionUpdated={(next) => {
                     const own = ownSpace();
@@ -1175,14 +1220,14 @@ export default function App() {
           <div class="page">
             <Show when={accessScope()} keyed>
               {(_scope) => (
-                <Operator lang={language()} signedIn={!!me()} operator={me()?.operator ?? false} checking={me.loading && !me()} />
+                <Operator lang={siteLanguage()} signedIn={!!me()} operator={me()?.operator ?? false} checking={me.loading && !me()} />
               )}
             </Show>
           </div>
         </Show>
         <Show when={route().startsWith('/history')}>
           <History
-            lang={language()}
+            lang={siteLanguage()}
             session={session()}
             member={!!member()}
             institution={institution()}
@@ -1252,6 +1297,17 @@ function initialLanguage(): Lang {
   }
   const saved = readPreference('language') || chosen;
   if (saved === 'vi' || saved === 'en') return saved;
+  return typeof navigator !== 'undefined' && /^vi\b/i.test(navigator.language || '') ? 'vi' : 'en';
+}
+/** The interface language: a hand choice in the header, else a browser set to Vietnamese. */
+function initialSiteLanguage(): Lang {
+  let chosen = '';
+  try {
+    chosen = localStorage.getItem('noti.language') || '';
+  } catch {
+    /* Storage is optional. */
+  }
+  if (chosen === 'vi' || chosen === 'en') return chosen;
   return typeof navigator !== 'undefined' && /^vi\b/i.test(navigator.language || '') ? 'vi' : 'en';
 }
 function readPreference(key: string) {

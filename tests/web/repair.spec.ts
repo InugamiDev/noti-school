@@ -185,6 +185,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   await page.getByLabel('Passage pages').getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByText('SECOND EXTRACTED PAGE')).toBeVisible();
   await expect(page.getByText('FIRST EXTRACTED PAGE', { exact: false })).toHaveCount(0);
+  // Student reports live on the Usage and feedback tab.
+  await page.getByRole('tab', { name: 'Usage and feedback' }).click();
   await expect(page.getByRole('button', { name: 'Mark resolved' })).toBeDisabled();
   await page.getByRole('button', { name: 'Review report context' }).click();
   await expect(page.getByText('PRIVATE REPORTED QUESTION <script>bad()</script>', { exact: true })).toBeVisible();
@@ -208,6 +210,7 @@ test('R3-04 R1-04 empty extraction and missing context remain explicit and unres
   await page.goto('/#/admin'); await choose(page.getByLabel('Select source'), source.title);
   await page.getByRole('button', { name: 'Review passages' }).click();
   await expect(page.getByText('No extracted text on this page.', { exact: false })).toBeVisible();
+  await page.getByRole('tab', { name: 'Usage and feedback' }).click();
   await page.getByRole('button', { name: 'Review report context' }).click();
   await expect(page.getByRole('alert')).toContainText('Report context unavailable');
   await expect(page.getByRole('button', { name: 'Mark resolved' })).toBeDisabled();
@@ -260,6 +263,7 @@ test('independent regression: delayed admin context and form drafts are discarde
   let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/feedback/*/context', async route => { await gate; await route.fulfill({ json: { feedback, question: 'DELAYED PRIVATE REPORT', answer: answer() } }).catch(() => {}); });
   await page.goto('/#/admin'); await page.getByLabel('Document title').fill('PRIVATE ADMIN DRAFT');
+  await page.getByRole('tab', { name: 'Usage and feedback' }).click();
   await page.getByRole('button', { name: 'Review report context' }).click();
   await expect(page.getByText('Loading report context…')).toBeVisible();
   state.admin = false; await refreshIdentity(page); release();
@@ -267,6 +271,7 @@ test('independent regression: delayed admin context and form drafts are discarde
   await expect(page.getByText('DELAYED PRIVATE REPORT')).toHaveCount(0);
   state.admin = true; await refreshIdentity(page);
   await expect(page.getByLabel('Document title')).toHaveValue('');
+  await page.getByRole('tab', { name: 'Usage and feedback' }).click();
   await expect(page.getByText('DELAYED PRIVATE REPORT')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Mark resolved' })).toBeDisabled();
 });

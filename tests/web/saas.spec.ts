@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '../../apps/web/node_modules/@playwright/test/index.mjs';
 import { fixture, fixtureInstitution, invitedPreview, noOverflow, password, prepareArtifacts, shot, signInButton, startDemo, stored, type Demo } from './auth-fixtures';
-import { choose } from './choose';
+import { choose, interfaceLanguage } from './choose';
 
 // The language switch lives in the header (in the menu on phones); the card has none.
 async function toVietnamese(page: Page) {
@@ -418,7 +418,8 @@ test('the chosen language sets the document language, localises the site chrome 
   await page.goto('/');
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toHaveCount(1);
-  await choose(page.getByLabel('Answer language'), 'Tiếng Việt');
+  // The interface language comes from the header switch only; the composer picker sets the answer language.
+  await interfaceLanguage(page, 'vi');
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('vi');
   expect(await page.evaluate(() => localStorage.getItem('noti.language'))).toBe('vi');
   const header = page.locator('header.site-header');
@@ -471,7 +472,7 @@ test('public access copy follows the registration mode and names only available 
   await page.goto('/#/help');
   const join = page.locator('[data-site-page="help"] details').filter({ hasText: 'How do I join the pilot?' });
   await join.locator('summary').click();
-  await expect(join.locator('p')).toHaveText('The pilot is invitation-only. If you have an invitation, open its link to create your account. Otherwise, get in touch and we will follow up. Sign in with your email and password.');
+  await expect(join.locator('p')).toHaveText('Your university decides who can join. If you have an invitation, open its link to create your account. If you do not, ask your university for an invitation. Sign in with your email and password.');
 
   state.registration = 'institution_domains';
   state.available = ['identity', 'password', 'email', 'passkey'];
@@ -497,7 +498,7 @@ test('"Answers are not enabled yet" is explained in the chosen language', async 
   await expect(state).toContainText('Answers are not enabled yet. noti.school is still being set up here; you can read the source documents now.');
   await expect(state.getByRole('link', { name: 'Browse sources' })).toHaveAttribute('href', '#/sources');
   await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled();
-  await choose(page.getByLabel('Answer language'), 'Tiếng Việt');
+  await interfaceLanguage(page, 'vi');
   await expect(state).toContainText('Tính năng trả lời chưa được bật. noti.school vẫn đang được thiết lập tại đây; bạn có thể đọc tài liệu nguồn ngay bây giờ.');
   await expect(state.getByRole('link', { name: 'Xem thư viện tài liệu' })).toBeVisible();
 });
@@ -617,11 +618,15 @@ test.describe('synthetic demo server: administrator and operator', () => {
 
   test('Members: listed with roles, a role change and a removal work, and both guards are explained', async ({ page }) => {
     await page.goto(`${demo.site}/#/admin`);
-    await expect(page.getByRole('tablist', { name: 'Manage this institution' }).getByRole('tab')).toHaveText(['Collection', 'Members', 'Invitations', 'Email domains']);
-    // The collection console is still the first tab, as before.
-    await expect(tab(page, 'Collection')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tablist', { name: 'Manage this institution' }).getByRole('tab')).toHaveText(['Documents', 'Members', 'Invitations', 'Email domains', 'Usage and feedback']);
+    // Documents is the first tab, with what needs review beside the document list; budget and feedback have their own tab.
+    await expect(tab(page, 'Documents')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: /^Needs review/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Monthly AI budget' })).toBeHidden();
+    await tab(page, 'Usage and feedback').click();
     await expect(page.getByRole('heading', { name: 'Monthly AI budget' })).toBeVisible();
-    await tab(page, 'Collection').focus();
+    await tab(page, 'Documents').click();
+    await tab(page, 'Documents').focus();
     await page.keyboard.press('ArrowRight');
     await expect(tab(page, 'Members')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Monthly AI budget' })).toBeHidden();
@@ -768,7 +773,7 @@ test.describe('synthetic demo server: administrator and operator', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${demo.site}/#/admin`);
     const tabs = page.getByRole('tablist', { name: 'Quản lý trường này' });
-    await expect(tabs.getByRole('tab')).toHaveText(['Bộ sưu tập', 'Thành viên', 'Lời mời', 'Tên miền email']);
+    await expect(tabs.getByRole('tab')).toHaveText(['Tài liệu', 'Thành viên', 'Lời mời', 'Tên miền email', 'Mức dùng và góp ý']);
     expect(await noOverflow(page)).toBe(true);
     for (const [name, text] of [['Thành viên', 'Bạn không thể tự đổi vai trò hay tự gỡ mình.'], ['Lời mời', 'Mời một người qua email.'], ['Tên miền email', 'Đang chờ noti.school xác minh']] as const) {
       await tabs.getByRole('tab', { name, exact: true }).click();
