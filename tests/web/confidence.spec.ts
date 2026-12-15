@@ -724,7 +724,7 @@ for (const [lang, copy] of Object.entries(narrow)) {
     // Pages in the collapsed "Other sites" group are not on screen; only shown labels are checked.
     await expectVisibleLabel(page.locator('.web-page .confidence-label:visible'), copy.adminLabel);
     await expect(page.getByText(copy.hint, { exact: false })).toBeVisible();
-    await expectWithinWidth(page, page.locator('.web-page, .web-page .confidence-tag, .web-page .confidence-parts:not([hidden]), .web-page .actions > *, .admin-domains, .admin-domains-hint, .admin-domains textarea'));
+    await expectWithinWidth(page, page.locator('.web-page:visible, .web-page .confidence-tag:visible, .web-page .confidence-parts:not([hidden]):visible, .web-page .actions > *:visible, .admin-domains:visible, .admin-domains-hint:visible, .admin-domains textarea:visible'));
     expect(await noOverflow(page)).toBe(true);
 
     // My space at the same width: its own waiting line and its small manager.
