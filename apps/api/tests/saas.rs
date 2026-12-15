@@ -1560,6 +1560,13 @@ async fn institution_requests_and_atomic_operator_approval() {
             bad(&|v| v["contact_email"] = json!("dean@other.example.org")),
         ),
         (
+            "contact at a subdomain claiming the parent",
+            bad(&|v| {
+                let domain = v["email_domain"].as_str().unwrap().to_owned();
+                v["contact_email"] = json!(format!("dean@students.{domain}"));
+            }),
+        ),
+        (
             "gmail contact claiming a school",
             bad(&|v| {
                 v["contact_email"] = json!("dean@gmail.com");
@@ -1817,6 +1824,44 @@ async fn institution_requests_and_atomic_operator_approval() {
     }
     assert_eq!(audit(&db, "domain_added", &domain).await, 1);
     assert_eq!(audit(&db, "domain_verified", &domain).await, 0);
+    // M3 (code review 16 Dec 2026): the approved school's domain is unverified in this mode, but it is owned:
+    // a second request for it is refused, so no later approval can displace the school.
+    assert_eq!(
+        submit(form(&approved_tag)).await.0,
+        StatusCode::CONFLICT,
+        "a domain held by an approved school cannot be requested again"
+    );
+    // M2: the operator reissues a lost admin invitation. Operators only; the old link dies, the new one works.
+    let reissue_path = format!("/api/v1/operator/institution-requests/{rid}/invitation");
+    assert_eq!(
+        api.call("POST", &reissue_path, Some(&nobody), Some(json!({})))
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    let old_tok = token(&after["link"]);
+    let (status, reissued) = api
+        .call("POST", &reissue_path, Some(&op), Some(json!({})))
+        .await;
+    assert_eq!(
+        (status, reissued["emailed"].clone()),
+        (StatusCode::OK, json!(true)),
+        "{reissued}"
+    );
+    let after: Value = mock.lock().unwrap().mail.last().unwrap().clone();
+    assert_eq!(after["link"], reissued["link"]);
+    assert_eq!(
+        api.call(
+            "POST",
+            "/api/v1/invitations/preview",
+            None,
+            Some(json!({"token":old_tok})),
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND,
+        "the reissue revokes the earlier invitation"
+    );
     // The mailed link works: preview, check and redeem authorize through platform_operators.
     let tok = token(&after["link"]);
     let contact = format!("dean@{approved_tag}.example.edu");
@@ -1871,6 +1916,13 @@ async fn institution_requests_and_atomic_operator_approval() {
         .await
         .unwrap();
     assert_eq!(via, "invitation");
+    // Once the school has a real admin, that admin invites from the console; the operator reissue is refused.
+    assert_eq!(
+        api.call("POST", &reissue_path, Some(&op), Some(json!({})))
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
 
     // Operator-issued invitations die when the operator's rights do.
     let (_, r) = submit(form(&tag())).await;

@@ -54,7 +54,7 @@ export default function History(props: {
         }
       >
       <p class="muted">{label('historyIntro')}</p>
-      <Show when={props.historyLoading || props.session === 'unknown'}>
+      <Show when={!props.historyError && (props.historyLoading || props.session === 'unknown')}>
         <LoadingStatus>{label('historyLoading')}</LoadingStatus>
         <SkeletonList rows={3} />
       </Show>

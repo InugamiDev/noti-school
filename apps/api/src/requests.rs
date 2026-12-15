@@ -25,6 +25,9 @@ use uuid::Uuid;
 const REQUEST_JSON: &str = "jsonb_build_object('id',r.id,'name',r.name,'website',r.website,'email_domain',r.email_domain,'contact_name',r.contact_name,'contact_email',r.contact_email,'role_title',r.role_title,'message',r.message,'status',r.status,'institution_id',r.institution_id,'created_at',r.created_at,'decided_at',r.decided_at,'decision_reason',r.decision_reason)";
 // First admin invitation from an approval: a week, because the contact may be slow to read mail.
 const ADMIN_INVITATION_HOURS: i32 = 168;
+// A domain row `d` that belongs to its institution for good: verified by hand, or held by a school an operator
+// approved from a request (stored unverified in institution_domains mode). Neither may be displaced or re-requested.
+const OWNED: &str = "(d.verified_at IS NOT NULL OR EXISTS(SELECT 1 FROM product.institution_requests r WHERE r.institution_id=d.institution_id AND r.status='approved'))";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -101,17 +104,19 @@ pub async fn create(
     let domain = saas::domain(&b.email_domain)?;
     let contact = saas::email(&b.contact_email)?;
     let contact_domain = saas::domain_of(&contact);
-    // The contact must be at the claimed domain (or below it), and the domain must be claimable.
-    if saas::is_webmail(&domain)
-        || !(contact_domain == domain || contact_domain.ends_with(&format!(".{domain}")))
-    {
+    // The contact must be at exactly the claimed domain, and the domain must be claimable: a mailbox at a
+    // subdomain does not prove control of the parent (a@students.x.edu cannot claim x.edu, a@hcmiu.edu.vn
+    // cannot claim edu.vn; code review 16 Dec 2026).
+    if saas::is_webmail(&domain) || contact_domain != domain {
         return Err(Error("invalid_request"));
     }
     let role_title = optional(b.role_title.as_ref(), 200, false)?;
     let message = optional(b.message.as_ref(), 2000, true)?;
     let id = Uuid::new_v4();
-    // A verified domain already belongs to an institution: nothing to request.
-    let taken: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM product.institution_email_domains WHERE domain=$1 AND verified_at IS NOT NULL)")
+    // A verified domain, or one held by a school an operator approved from a request, already belongs to an
+    // institution: nothing to request. In institution_domains mode approval stores the domain unverified, so
+    // verified_at alone would let a second request displace an approved school (code review 16 Dec 2026, M3).
+    let taken: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT EXISTS(SELECT 1 FROM product.institution_email_domains d WHERE d.domain=$1 AND {OWNED})")))
         .bind(&domain).fetch_one(s.pool()?).await?;
     if taken {
         return Err(Error("conflict"));
@@ -275,8 +280,9 @@ pub async fn decide(
         return Err(Error("conflict"));
     }
     // An unverified claim by another institution is displaced (the contact proves control via the
-    // invitation below); a verified owner makes the request unapprovable.
-    let displaced = sqlx::query("DELETE FROM product.institution_email_domains WHERE domain=$1 AND verified_at IS NULL RETURNING institution_id")
+    // invitation below); an owned domain (verified, or held by an approved school) stays, so the insert
+    // below conflicts and the request is unapprovable.
+    let displaced = sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM product.institution_email_domains d WHERE d.domain=$1 AND NOT {OWNED} RETURNING d.institution_id")))
         .bind(&domain).fetch_all(&mut *tx).await?;
     for row in displaced {
         saas::audit(
@@ -359,6 +365,85 @@ pub async fn decide(
         );
     }
     Ok(Json(value))
+}
+// intent: an approval mails the first admin invitation once, after commit. If that mail never arrives or the
+// invitation expires, the new school has no admin, and only an admin can resend (code review 16 Dec 2026, M2).
+// The operator reissues it here: any open invitation for the contact is revoked, a fresh one is issued
+// in one transaction, mailed after commit, and the link comes back so the operator can hand it over directly.
+// Refused once the school has a real admin: that admin invites from the console instead.
+// status: done | confidence: medium (tests in apps/api/tests/saas.rs)
+pub async fn reissue(
+    State(s): State<AppState>,
+    Path(id): Path<Uuid>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let operator = saas::operator(&s, &h).await?;
+    let secret = s
+        .config
+        .secret
+        .as_deref()
+        .ok_or(Error("core_unavailable"))?;
+    let mut tx = s.pool()?.begin().await?;
+    let req = sqlx::query("SELECT name,contact_email,status,institution_id FROM product.institution_requests WHERE id=$1 FOR UPDATE")
+        .bind(id).fetch_optional(&mut *tx).await?.ok_or(Error("not_found"))?;
+    let institution: Option<Uuid> = req.try_get("institution_id")?;
+    let (Some(institution), "approved") =
+        (institution, req.try_get::<String, _>("status")?.as_str())
+    else {
+        return Err(Error("conflict"));
+    };
+    let (name, contact): (String, String) = (req.try_get("name")?, req.try_get("contact_email")?);
+    // Lock the institution so a redemption racing this reissue is seen before the admin check.
+    sqlx::query("SELECT 1 FROM product.institutions WHERE id=$1 FOR UPDATE")
+        .bind(institution)
+        .execute(&mut *tx)
+        .await?;
+    let has_admin: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM product.memberships WHERE institution_id=$1 AND role='admin' AND revoked_at IS NULL AND user_id NOT LIKE 'operator:%')")
+        .bind(institution).fetch_one(&mut *tx).await?;
+    if has_admin {
+        return Err(Error("conflict"));
+    }
+    let email_hash = saas::email_hash(&contact, secret)?;
+    let revoked = sqlx::query("UPDATE product.invitations SET revoked_at=now() WHERE institution_id=$1 AND email_hash=$2 AND redeemed_at IS NULL AND revoked_at IS NULL RETURNING id")
+        .bind(institution).bind(&email_hash).fetch_all(&mut *tx).await?;
+    for row in revoked {
+        let old: Uuid = row.try_get("id")?;
+        saas::audit(
+            &mut tx,
+            Some(institution),
+            &operator.user_id,
+            "invitation_revoked",
+            &old.to_string(),
+        )
+        .await?;
+    }
+    let token = saas::new_token();
+    let invitation = Uuid::new_v4();
+    let expires_at: DateTime<Utc> = sqlx::query_scalar("INSERT INTO product.invitations(id,institution_id,token_hash,email_hash,role,expires_at,created_by,email,issued_by_operator) VALUES($1,$2,$3,$4,'admin',now()+make_interval(hours=>$5),$6,$7,true) RETURNING expires_at")
+        .bind(invitation).bind(institution).bind(saas::token_hash(&token)).bind(&email_hash)
+        .bind(ADMIN_INVITATION_HOURS).bind(&operator.user_id).bind(&contact).fetch_one(&mut *tx).await?;
+    saas::audit(
+        &mut tx,
+        Some(institution),
+        &operator.user_id,
+        "invitation_created",
+        &invitation.to_string(),
+    )
+    .await?;
+    tx.commit().await?;
+    let link = saas::link(&s.config.origin, &token);
+    let emailed = crate::directory::send_invitation(
+        &s,
+        &crate::directory::Mail {
+            email: &contact,
+            link: &link,
+            institution_name: &name,
+            role: "admin",
+            expires_at,
+        },
+    )
+    .await;
+    Ok(Json(json!({ "emailed": emailed, "link": link })))
 }
 async fn fetch(tx: &mut sqlx::PgConnection, id: Uuid) -> Result<Value> {
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(

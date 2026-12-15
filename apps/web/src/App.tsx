@@ -505,6 +505,8 @@ export default function App() {
       draftOwner = owner;
       initialized = true;
       setDraft(nextDraft);
+      // Undo may only bring back a draft written in this scope: another account or school never sees it.
+      if (!adopt) setReplacedDraft('');
       saveDraft(nextDraft, owner, restoredConversation);
       setAnswer(undefined);
       setTurns([]);
@@ -534,6 +536,7 @@ export default function App() {
     cancel(false);
     clearOperations();
     setDraft('');
+    setReplacedDraft('');
     setMe(undefined);
     clearAuthCallback();
     callbackUser = undefined;
@@ -1228,7 +1231,8 @@ export default function App() {
         <Show when={route().startsWith('/history')}>
           <History
             lang={siteLanguage()}
-            session={session()}
+            /* An outage is not a sign-out: only a server answer of "no session" shows the sign-in prompt. */
+            session={session() === 'signedOut' && !knownSignedOut() ? 'unknown' : session()}
             member={!!member()}
             institution={institution()}
             setInstitution={setInstitution}

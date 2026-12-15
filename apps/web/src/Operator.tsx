@@ -26,8 +26,14 @@ const slugPattern = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/;
 
 export default function Operator(props: { lang: Lang; signedIn: boolean; operator: boolean; checking: boolean }) {
   const label = (key: StringKey, values?: Record<string, string>) => (values ? fill(t(props.lang, key), values) : t(props.lang, key));
+  // A 409 means "already decided or taken" for a decision, but "the school already has an admin" for a reissue.
+  let reissuing = false;
   const { busy, message, failed, act, line } = createActions((error) =>
-    label(error instanceof RequestError && (error.code === 'conflict' || error.status === 409) ? 'operatorConflict' : problemKey(error)));
+    label(error instanceof RequestError && (error.code === 'conflict' || error.status === 409)
+      ? (reissuing ? 'operatorReissueConflict' : 'operatorConflict')
+      : problemKey(error)));
+  // The newest reissued admin invitation, shown once on its request card (code review 16 Dec 2026, M2).
+  const [reissued, setReissued] = createSignal<{ id: string; emailed: boolean; link: string }>();
   const [status, setStatus] = createSignal<InstitutionRequest['status']>('pending');
   const [requestCursor, setRequestCursor] = createSignal('');
   const [domainCursor, setDomainCursor] = createSignal('');
@@ -60,6 +66,7 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
       return;
     }
     setSlugProblem('');
+    reissuing = false;
     void act(async () => {
       const body = InstitutionRequestDecision.parse({ decision, ...(decision === 'approve' ? { slug } : {}), ...(reason ? { reason } : {}) });
       await request(
@@ -72,8 +79,21 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
       await Promise.all([refreshRequests(), refreshDomains()]);
     }, decision === 'approve' ? label('operatorApprovedDone', { email: item.contact_email }) : label('operatorRejectedDone'));
   };
-  const verify = (domain: ClaimedDomain) =>
-    act(async () => {
+  const reissue = (item: InstitutionRequest) => {
+    reissuing = true;
+    setReissued(undefined);
+    void act(async () => {
+      const result = await request(
+        saasEndpoint('/api/v1/operator/institution-requests/{request_id}/invitation', { request_id: item.id }),
+        Schemas.InvitationResent,
+        { method: 'POST', body: JSON.stringify({}) },
+      );
+      setReissued({ id: item.id, ...result });
+    }, label('operatorReissuedDone'));
+  };
+  const verify = (domain: ClaimedDomain) => {
+    reissuing = false;
+    return act(async () => {
       await request(
         saasEndpoint('/api/v1/operator/email-domains/{domain}/verify', { domain: domain.domain }),
         OperatorEmailDomain,
@@ -82,6 +102,7 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
       setVerifying('');
       await refreshDomains();
     }, label('operatorVerifiedDone'));
+  };
   const statusOptions = () => [
     { value: 'pending', label: label('operatorStatusPending') },
     { value: 'approved', label: label('operatorStatusApproved') },
@@ -219,7 +240,13 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
           </Show>
         </dl>
         <Show when={item.status === 'pending'}>
-          <form class="people-form operator-decision" ref={form} noValidate onSubmit={(event) => { event.preventDefault(); decide(item, 'approve', event.currentTarget); }}>
+          <form class="people-form operator-decision" ref={form} noValidate onSubmit={(event) => {
+            // Enter in a text field submits this form. While the reject confirmation is open the operator is
+            // rejecting, so Enter must never approve (code review 16 Dec 2026, M1); it does nothing then.
+            event.preventDefault();
+            if (rejecting() === item.id) return;
+            decide(item, 'approve', event.currentTarget);
+          }}>
             <div class="people-field">
               <label for={`${id}-slug`}>{label('operatorSlug')}</label>
               <input
@@ -240,7 +267,8 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
             </div>
             <div class="people-field">
               <label for={`${id}-reason`}>{label('operatorReason')}</label>
-              <input id={`${id}-reason`} name="reason" maxLength={1000} autocomplete="off" />
+              <input id={`${id}-reason`} name="reason" maxLength={1000} autocomplete="off"
+                onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} />
             </div>
             <div class="actions">
               <button class="admin-primary" type="submit" disabled={busy()} aria-label={label('operatorApproveNamed', { name: item.name })}>{label('operatorApprove')}</button>
@@ -256,6 +284,26 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
               </div>
             </Show>
           </form>
+        </Show>
+        <Show when={item.status === 'approved'}>
+          <div class="operator-reissue">
+            <p class="admin-hint" id={`${id}-reissue-hint`}>{label('operatorReissueHint')}</p>
+            <div class="actions">
+              <button type="button" class="admin-quiet" disabled={busy()} aria-describedby={`${id}-reissue-hint`}
+                aria-label={label('operatorReissueNamed', { name: item.name })} onClick={() => reissue(item)}>{label('operatorReissue')}</button>
+            </div>
+            <Show when={reissued()?.id === item.id ? reissued() : undefined} keyed>
+              {(result) => (
+                <div class="people-issued" data-emailed={result.emailed ? 'true' : 'false'} role="group" aria-label={label('authInvitationLink')}>
+                  <p class="people-issued-state" role={result.emailed ? 'status' : 'alert'}>{label(result.emailed ? 'inviteResentEmailed' : 'inviteResentNotEmailed')}</p>
+                  <label for={`${id}-link`}>{label('authInvitationLink')}</label>
+                  <input id={`${id}-link`} readOnly value={result.link} aria-describedby={`${id}-link-note`} onFocus={(e) => e.currentTarget.select()} />
+                  <p class="admin-hint" id={`${id}-link-note`}>{label('inviteLinkOnce')}</p>
+                  <button type="button" class="admin-quiet" onClick={() => setReissued(undefined)}>{label('inviteDismiss')}</button>
+                </div>
+              )}
+            </Show>
+          </div>
         </Show>
       </li>
     );

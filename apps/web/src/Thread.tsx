@@ -60,10 +60,12 @@ export function TurnView(
   const webNotice = () => {
     const a = answer();
     if (props.hideWebNotice || !a?.evidence.some((e) => e.origin === 'web')) return '';
-    if (props.personal) return t(a.language, 'webNoticePersonal');
+    // A label like the others: interface language, inside the container marked lang={ui()}.
+    const l = ui() ?? a.language;
+    if (props.personal) return t(l, 'webNoticePersonal');
     return props.school
-      ? fill(t(a.language, 'webNotice'), { school: props.school })
-      : t(a.language, 'webNoticeGeneric');
+      ? fill(t(l, 'webNotice'), { school: props.school })
+      : t(l, 'webNoticeGeneric');
   };
   const number = (id: string) => (answer()?.evidence.findIndex((e) => e.id === id) ?? -1) + 1;
   return (

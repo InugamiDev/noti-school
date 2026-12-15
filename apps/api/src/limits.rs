@@ -16,15 +16,19 @@ use std::{
 };
 use subtle::ConstantTimeEq;
 
+// Keys kept per bucket. Each bucket (one public endpoint, or one per-institution mail ration) has its own
+// table, so flooding one endpoint cannot crowd out another (code review 16 Dec 2026, M4).
 const MAX_KEYS: usize = 20_000;
 
+type Bucket = HashMap<String, VecDeque<Instant>>;
 #[derive(Default)]
-pub struct RateLimits(Mutex<HashMap<String, VecDeque<Instant>>>);
+pub struct RateLimits(Mutex<HashMap<String, Bucket>>);
 
 impl RateLimits {
     // Records one hit for (bucket,key) and fails with rate_limited when more than `max` hits fall in
-    // `window`. A full table first drops expired keys; if it is still full, new keys are refused
-    // (fail closed) rather than letting memory grow without bound.
+    // `window`. A full bucket first drops expired keys; if it is still full, the eighth of keys with the
+    // oldest last hit is evicted. Earlier this refused every new key, so ~20,000 rotated addresses locked
+    // every new visitor out. Eviction keeps memory bounded; an evicted key only restarts its own window.
     pub fn hit(&self, bucket: &str, key: &str, max: usize, window: Duration) -> Result<()> {
         self.hit_at(Instant::now(), bucket, key, max, window)
     }
@@ -36,18 +40,18 @@ impl RateLimits {
         max: usize,
         window: Duration,
     ) -> Result<()> {
-        let mut map = self.0.lock().map_err(|_| Error("core_unavailable"))?;
-        let id = format!("{bucket}\u{0}{key}");
-        if map.len() >= MAX_KEYS && !map.contains_key(&id) {
+        let mut buckets = self.0.lock().map_err(|_| Error("core_unavailable"))?;
+        let map = buckets.entry(bucket.to_owned()).or_default();
+        if map.len() >= MAX_KEYS && !map.contains_key(key) {
             map.retain(|_, hits| {
                 hits.back()
                     .is_some_and(|last| now.saturating_duration_since(*last) < window)
             });
             if map.len() >= MAX_KEYS {
-                return Err(Error("rate_limited"));
+                evict_oldest(map, MAX_KEYS / 8);
             }
         }
-        let hits = map.entry(id).or_default();
+        let hits = map.entry(key.to_owned()).or_default();
         while hits
             .front()
             .is_some_and(|first| now.saturating_duration_since(*first) >= window)
@@ -59,6 +63,36 @@ impl RateLimits {
         }
         hits.push_back(now);
         Ok(())
+    }
+}
+
+// Removes the `n` keys whose last hit is oldest (one partial sort, so a flood pays it once per n inserts).
+fn evict_oldest(map: &mut Bucket, n: usize) {
+    let mut last: Vec<(Instant, String)> = map
+        .iter()
+        .filter_map(|(key, hits)| hits.back().map(|at| (*at, key.clone())))
+        .collect();
+    if last.len() > n {
+        last.select_nth_unstable_by_key(n, |(at, _)| *at);
+        last.truncate(n);
+    }
+    for (_, key) in last {
+        map.remove(&key);
+    }
+}
+
+// The rate-limit key for an address: IPv4 as is, IPv6 by its /64 (one subscriber's prefix), so rotating
+// addresses inside one prefix counts as one visitor.
+fn address_key(ip: IpAddr) -> String {
+    match ip {
+        IpAddr::V4(_) => ip.to_string(),
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => v4.to_string(),
+            None => {
+                let s = v6.segments();
+                format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+            }
+        },
     }
 }
 
@@ -83,9 +117,9 @@ pub fn visitor(config: &Config, headers: &HeaderMap, peer: Option<SocketAddr>) -
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.trim().parse::<IpAddr>().ok())
     {
-        return ip.to_string();
+        return address_key(ip);
     }
-    peer.ip().to_string()
+    address_key(peer.ip())
 }
 
 #[cfg(test)]
@@ -176,5 +210,48 @@ mod tests {
             "127.0.0.1"
         );
         assert_eq!(visitor(&proxied, &HeaderMap::new(), None), "unknown");
+        // IPv6 is keyed by its /64; a v4-mapped address is its IPv4.
+        for (ip, key) in [
+            ("2001:db8:1:2:aaaa::1", "2001:db8:1:2::/64"),
+            ("2001:db8:1:2:bbbb::9", "2001:db8:1:2::/64"),
+            ("::ffff:198.51.100.7", "198.51.100.7"),
+        ] {
+            assert_eq!(
+                visitor(&proxied, &headers(Some(&edge), ip), Some(loopback)),
+                key
+            );
+        }
+    }
+    #[test]
+    fn a_full_bucket_evicts_old_keys_instead_of_refusing_everyone() {
+        let limits = RateLimits::default();
+        let start = Instant::now();
+        let window = Duration::from_secs(3600);
+        // An established visitor in another bucket is untouched by a flood in this one.
+        limits.hit_at(start, "mail", "school", 1, window).unwrap();
+        for n in 0..MAX_KEYS {
+            limits
+                .hit_at(start, "form", &format!("flood-{n}"), 5, window)
+                .unwrap();
+        }
+        limits
+            .hit_at(
+                start + Duration::from_secs(1),
+                "form",
+                "new-visitor",
+                5,
+                window,
+            )
+            .expect("a full bucket evicts, it does not refuse");
+        assert_eq!(
+            limits
+                .hit_at(start, "mail", "school", 1, window)
+                .unwrap_err()
+                .0,
+            "rate_limited",
+            "the other bucket kept its count"
+        );
+        let size = limits.0.lock().unwrap()["form"].len();
+        assert!(size <= MAX_KEYS - MAX_KEYS / 8 + 1, "{size}");
     }
 }

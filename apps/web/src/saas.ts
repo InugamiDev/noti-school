@@ -23,6 +23,7 @@ const saasPaths = [
   '/api/v1/institutions/{institution_id}/email-domains/{domain}',
   '/api/v1/operator/institution-requests',
   '/api/v1/operator/institution-requests/{request_id}/decision',
+  '/api/v1/operator/institution-requests/{request_id}/invitation',
   '/api/v1/operator/email-domains',
   '/api/v1/operator/email-domains/{domain}/verify',
 ] as const;

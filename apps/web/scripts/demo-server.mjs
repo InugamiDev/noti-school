@@ -609,6 +609,19 @@ function saasApi(method, path, body, headers, query) {
       Object.assign(item, { decided_at: now(), decision_reason: body.reason ? String(body.reason) : null });
       return { body: item };
     }
+    // Reissue a lost first admin invitation (code review 16 Dec 2026, M2): only for an approved request whose
+    // school has no administrator yet; earlier open invitations to the contact stop working.
+    if ((m = path.match(/^\/api\/v1\/operator\/institution-requests\/([^/]+)\/invitation$/)) && method === 'POST') {
+      const item = state.requests.find((entry) => entry.id === m[1]);
+      if (!item) return error('not_found', 'Request not found.', 404);
+      if (item.status !== 'approved' || !item.institution_id) return error('conflict', 'Not an approved request.', 409);
+      if (membersOf(item.institution_id).some((member) => member.role === 'admin' && !member.revoked)) return error('conflict', 'The school already has an administrator.', 409);
+      for (const open of state.invitations) {
+        if (open.institution_id === item.institution_id && open.email === item.contact_email && !open.redeemed_at && !open.revoked_at) open.revoked_at = now();
+      }
+      const fresh = issue(item.institution_id, item.contact_email, 'admin', headers);
+      return { body: { emailed: mailOn, link: invitationLink(headers, fresh.token) } };
+    }
     if (path === '/api/v1/operator/email-domains' && method === 'GET') {
       const wanted = query.get('verified');
       return { body: page(state.emailDomains.filter((item) => wanted === null || String(item.verified) === wanted).map(claimed)) };

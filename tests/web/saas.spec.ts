@@ -824,9 +824,18 @@ test.describe('synthetic demo server: administrator and operator', () => {
     const institutions = (await demo.call('GET', '/api/v1/institutions')).json as { items: { slug: string; name: string }[] };
     expect(institutions.items.some((item) => item.slug === 'synthetic-poly' && item.name === 'Synthetic Polytechnic (demo request)')).toBe(true);
 
-    // Reject asks first.
+    // Reject asks first. Enter in the reason field never approves (code review 16 Dec 2026, M1),
+    // neither before Reject is pressed nor while its confirmation is open.
     const second = requests.locator('.operator-request').filter({ hasText: 'Second Synthetic College' });
+    const reason = second.getByLabel('Reason (optional, kept with the decision)', { exact: true });
+    await reason.fill('Not a real university');
+    await reason.press('Enter');
     await second.getByRole('button', { name: 'Reject Second Synthetic College' }).click();
+    await reason.press('Enter');
+    // Still pending: its decision buttons remain and the server still lists it as pending.
+    await expect(second.getByRole('button', { name: 'Approve Second Synthetic College' })).toBeVisible();
+    const pending = (await demo.call('GET', '/api/v1/operator/institution-requests?status=pending')).json as { items: { name: string }[] };
+    expect(pending.items.map((item) => item.name)).toContain('Second Synthetic College');
     await expect(second.getByText('Reject the request from Second Synthetic College?')).toBeVisible();
     await second.getByRole('button', { name: 'Reject request', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Request rejected.' })).toBeVisible();
@@ -834,7 +843,15 @@ test.describe('synthetic demo server: administrator and operator', () => {
     // Decided requests stay readable under their status.
     await choose(page.getByRole('combobox', { name: 'Show', exact: true }), 'Approved');
     await expect(requests.locator('.operator-request')).toContainText('Checked by hand.');
-    await expect(requests.locator('.operator-request').getByRole('button')).toHaveCount(0);
+    // M2: no decision buttons on a decided request, only the reissue of a lost first admin invitation.
+    const approved = requests.locator('.operator-request');
+    await expect(approved.getByRole('button')).toHaveCount(1);
+    await approved.getByRole('button', { name: 'Send the administrator invitation for Synthetic Polytechnic (demo request) again' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'A new administrator invitation was issued.' })).toBeVisible();
+    await expect(approved.getByRole('alert')).toHaveText('A new link was made, but the email could not be sent. Copy it below. The old link no longer works.');
+    await expect(approved.getByRole('textbox', { name: 'Invitation link', exact: true })).toHaveValue(/#\/auth\?invitation=demo-invite-/);
+    await approved.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(approved.getByRole('textbox', { name: 'Invitation link', exact: true })).toHaveCount(0);
 
     // Unverified domains name the institution that claimed them.
     const domains = page.getByRole('list', { name: 'Domains waiting for verification' });

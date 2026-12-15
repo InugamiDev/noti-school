@@ -188,6 +188,10 @@ pub fn router(s: AppState) -> Router {
             post(requests::decide),
         )
         .route(
+            "/api/v1/operator/institution-requests/{request_id}/invitation",
+            post(requests::reissue),
+        )
+        .route(
             "/api/v1/operator/email-domains",
             get(domains::operator_list),
         )
