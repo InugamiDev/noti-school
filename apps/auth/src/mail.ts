@@ -12,9 +12,16 @@ export class MailQuotaError extends Error { constructor() { super('Mail allowanc
 export interface Mailer {
   readonly enabled: boolean;
   readonly failed: boolean;
-  send(mail: IdentityMail): Promise<void>;
+  /** Sends and reports the outcome to the caller. `deadlineMs` bounds the whole attempt for callers that wait. */
+  send(mail: IdentityMail, deadlineMs?: number): Promise<void>;
+  /** Starts a send the response does not wait for; a failure is logged (no address) and counts for the breaker. */
+  sendLater(mail: IdentityMail): void;
+  /** Waits up to `ms` for sends still in flight (shutdown). */
+  drain(ms: number): Promise<void>;
   close(): void;
 }
+/** Synchronous sends (invitations, deletion) stay under the Rust API's 25 s mail timeout and 30 s request limit. */
+export const MAIL_WAIT_MS = 20_000;
 export function safeMailURL(raw: string, origin: string) {
   const url = new URL(raw);
   if (url.origin !== origin || url.username || url.password || /[\r\n]/.test(raw)) throw new Error('Unsafe mail URL');
@@ -31,7 +38,9 @@ export function smtpOptions(config: Config) {
     requireTLS: e.SMTP_TLS_MODE === 'starttls', ignoreTLS: false,
     tls: { rejectUnauthorized: true, minVersion: 'TLSv1.2' as const },
     auth: { user: e.SMTP_USER, pass: e.SMTP_PASSWORD },
-    connectionTimeout: 3000, greetingTimeout: 3000, socketTimeout: 5000,
+    // Per-phase limits from env. VinaHost needs ~4.3 s for TLS and ~4.5 s for the DATA reply (16 Dec 2026),
+    // so the earlier 3 s connection timeout failed every send.
+    connectionTimeout: e.SMTP_CONNECTION_TIMEOUT_MS, greetingTimeout: e.SMTP_GREETING_TIMEOUT_MS, socketTimeout: e.SMTP_SOCKET_TIMEOUT_MS,
     pool: false, logger: false, debug: false,
     disableFileAccess: true, disableUrlAccess: true,
   };
@@ -87,37 +96,68 @@ export function createMailer(config: Config, factory: TransportFactory = bounded
   let failures = 0, openUntil = 0;
   const open = () => clock() < openUntil;
   const enabled = config.configured.email;
+  const inflight = new Set<Promise<void>>();
+  // intent: one mail attempt with RFC 5321 per-phase timeouts (from env) and, only for a caller that waits,
+  // one outer deadline. There is no fixed 8 s race any more: VinaHost needs ~9 s for TLS plus the DATA reply,
+  // and cutting a DATA reply short can deliver duplicates (council, 16 Dec 2026).
+  // status: done | next: tune timeouts from 465/587 measurements; optional mail_log table | confidence: medium
+  async function send(mail: IdentityMail, deadlineMs?: number) {
+    if (!enabled || open()) throw new Error('Email unavailable');
+    const url = safeMailURL(mail.url, config.env.APP_ORIGIN);
+    const now = clock(), recipient = digest(mail.to.trim().toLowerCase());
+    const allowed = mail.kind === 'verification' || mail.kind === 'invitation'
+      ? perRecipient.allow(recipient, now)
+      : perAccount.allow(recipient, now);
+    if (!allowed || !overall.allow(mail.kind, now)) throw new MailQuotaError();
+    const content = composeMail(mail, url);
+    const transport = factory(smtpOptions(config));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const sending = transport.sendMail({
+        from: { name: 'noti.school', address: config.env.SMTP_FROM! }, to: mail.to,
+        subject: content.subject, text: content.text, html: content.html,
+      });
+      const result = deadlineMs === undefined ? await sending : await Promise.race([
+        sending,
+        new Promise<never>((_, reject) => { timer = setTimeout(() => { transport.close(); reject(Object.assign(new Error('Mail timeout'), { timeoutType: 'DEADLINE' })); }, deadlineMs); }),
+      ]);
+      if (result.rejected?.length) throw Object.assign(new Error('Mail rejected'), { recipient: true });
+      if (!result.accepted?.length) throw new Error('Mail not accepted');
+      failures = 0;
+    } catch (error) {
+      const recipient = recipientRejected(error) || (error instanceof Error && 'recipient' in error);
+      if (!recipient && ++failures >= MAIL_FAILURE_THRESHOLD) openUntil = clock() + MAIL_COOLDOWN_MS;
+      // One line for the operator: kind and outcome, never the address, link or token.
+      console.error(`Identity mail ${mail.kind} ${mailOutcome(error, recipient)}${errorCode(error)}`);
+      throw new Error('Email unavailable');
+    }
+    finally { clearTimeout(timer); transport.close(); }
+  }
   return {
     enabled, get failed() { return open(); },
-    async send(mail) {
-      if (!enabled || open()) throw new Error('Email unavailable');
-      const url = safeMailURL(mail.url, config.env.APP_ORIGIN);
-      const now = clock(), recipient = digest(mail.to.trim().toLowerCase());
-      const allowed = mail.kind === 'verification' || mail.kind === 'invitation'
-        ? perRecipient.allow(recipient, now)
-        : perAccount.allow(recipient, now);
-      if (!allowed || !overall.allow(mail.kind, now)) throw new MailQuotaError();
-      const content = composeMail(mail, url);
-      const transport = factory(smtpOptions(config));
+    send,
+    sendLater(mail) {
+      const job: Promise<void> = send(mail).catch(() => { /* logged in send; a spent allowance stays silent */ })
+        .finally(() => { inflight.delete(job); });
+      inflight.add(job);
+    },
+    async drain(ms) {
+      if (!inflight.size) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const result = await Promise.race([
-          transport.sendMail({
-            from: { name: 'noti.school', address: config.env.SMTP_FROM! }, to: mail.to,
-            subject: content.subject, text: content.text, html: content.html,
-          }),
-          new Promise<never>((_, reject) => { timer = setTimeout(() => { transport.close(); reject(new Error('Mail timeout')); }, 8000); }),
-        ]);
-        if (result.rejected?.length) throw Object.assign(new Error('Mail rejected'), { recipient: true });
-        if (!result.accepted?.length) throw new Error('Mail not accepted');
-        failures = 0;
-      } catch (error) {
-        const recipient = recipientRejected(error) || (error instanceof Error && 'recipient' in error);
-        if (!recipient && ++failures >= MAIL_FAILURE_THRESHOLD) openUntil = clock() + MAIL_COOLDOWN_MS;
-        throw new Error('Email unavailable');
-      }
-      finally { clearTimeout(timer); transport.close(); }
+      await Promise.race([Promise.allSettled([...inflight]), new Promise<void>(resolve => { timer = setTimeout(resolve, ms); })]);
+      clearTimeout(timer);
     },
     close() {},
   };
+}
+// A socket timeout after the connection opened may come after the server accepted the message: "unknown".
+function mailOutcome(error: unknown, recipient: boolean) {
+  if (recipient) return 'rejected-recipient';
+  const type = (error as { timeoutType?: unknown } | undefined)?.timeoutType;
+  if (type === 'SOCKET_TIMEOUT' || type === 'DEADLINE') return 'unknown';
+  return 'failed';
+}
+function errorCode(error: unknown) {
+  const { code, timeoutType } = (error ?? {}) as { code?: unknown; timeoutType?: unknown };
+  return `${typeof code === 'string' ? ` code=${code}` : ''}${typeof timeoutType === 'string' ? ` timeout=${timeoutType}` : ''}`;
 }

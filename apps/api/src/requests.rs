@@ -2,7 +2,7 @@
 // Approval runs in ONE transaction (claim the pending row, create the institution, insert its VERIFIED
 // email domain, issue an operator-authorized admin invitation) and mails the invitation only after
 // commit. The contact must be at the claimed domain, so the emailed invitation proves mailbox control.
-// status: done | next: operator decision response has no link/emailed flag (see handoff) | confidence: medium
+// status: done | next: none (approval reply carries emailed and link since 16 Dec 2026) | confidence: medium
 use crate::{
     AppState,
     error::{Error, Result},
@@ -345,8 +345,9 @@ pub async fn decide(
             .fetch_one(&mut *tx)
             .await?;
     tx.commit().await?;
-    // After commit: a mail failure must not undo the approval. The contract's response has no link or
-    // `emailed` field, so a failure is only logged (no address, link or token).
+    // After commit: a mail failure must not undo the approval. The reply carries `emailed` and the link
+    // (InstitutionRequestDecided), so the operator can hand the link over or reissue it (M2); the log line
+    // names only the request.
     let link = saas::link(&s.config.origin, &token);
     let emailed = crate::directory::send_invitation(
         &s,
@@ -364,6 +365,9 @@ pub async fn decide(
             "noti-school-api: approval invitation for request {id} was not accepted for delivery"
         );
     }
+    let mut value = value;
+    value["emailed"] = json!(emailed);
+    value["link"] = json!(link);
     Ok(Json(value))
 }
 // intent: an approval mails the first admin invitation once, after commit. If that mail never arrives or the

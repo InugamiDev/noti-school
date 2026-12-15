@@ -420,7 +420,10 @@ test('a university requests a space, an operator decides, and claimed domains ar
     const pending = Schemas.InstitutionRequestPage.parse((await run('GET', '/api/v1/operator/institution-requests?status=pending')).json);
     assert.deepEqual(pending.items.map((item) => item.status), ['pending', 'pending']);
     assert.equal((await run('POST', `/api/v1/operator/institution-requests/${requestId}/decision`, { decision: 'approve' })).status, 400);
-    const approved = Schemas.InstitutionRequest.parse((await run('POST', `/api/v1/operator/institution-requests/${requestId}/decision`, Schemas.InstitutionRequestDecision.parse({ decision: 'approve', slug: 'synthetic-college', reason: 'Checked by hand.' }))).json);
+    const approved = Schemas.InstitutionRequestDecided.parse((await run('POST', `/api/v1/operator/institution-requests/${requestId}/decision`, Schemas.InstitutionRequestDecision.parse({ decision: 'approve', slug: 'synthetic-college', reason: 'Checked by hand.' }))).json);
+    // M2 (16 Dec 2026): the approval reports its first admin invitation, like invitation create.
+    assert.match(approved.link ?? '', /#\/auth\?invitation=demo-invite-/);
+    assert.equal(typeof approved.emailed, 'boolean');
     assert.equal(approved.status, 'approved');
     assert.ok(approved.institution_id && approved.decided_at);
     assert.equal(approved.decision_reason, 'Checked by hand.');

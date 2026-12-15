@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Config } from './config.js';
 import type { Identity } from './auth.js';
 import { domainNotEligibleCode, enumerationPaths, inviteVerifiesEmail, lookupUsers, recoveryMessage } from './auth.js';
-import { MailQuotaError, safeMailURL, type Mailer } from './mail.js';
+import { MAIL_WAIT_MS, MailQuotaError, safeMailURL, type Mailer } from './mail.js';
 import { peerBucket } from './proxy.js';
 import { InvitationError, type Invitations } from './invitations.js';
 import { Admission, authorized, csrf, digest, errorResponse, RateLimit, sameOriginRead } from './security.js';
@@ -254,7 +254,7 @@ export function createService(deps: {
       if (!inviteMailLimit.allow('invitation')) return errorResponse(429, 'rate_limited');
       try {
         await mail.send({ to: parsed.data.email, url: parsed.data.link, kind: 'invitation', invitation: {
-          institutionName: parsed.data.institution_name, role: parsed.data.role, expiresAt: parsed.data.expires_at, language: parsed.data.language } });
+          institutionName: parsed.data.institution_name, role: parsed.data.role, expiresAt: parsed.data.expires_at, language: parsed.data.language } }, MAIL_WAIT_MS);
       } catch (error) {
         return error instanceof MailQuotaError ? errorResponse(429, 'rate_limited') : errorResponse(503, 'provider_unavailable', 'email');
       }

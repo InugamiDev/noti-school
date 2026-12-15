@@ -43,7 +43,8 @@ try {
     if (closing) return;
     closing = true;
     const deadline = setTimeout(() => { server.closeAllConnections(); process.exit(1); }, 12_000);
-    server.close(() => { void (async () => { mail.close(); await pool?.end(); clearTimeout(deadline); })().catch(() => process.exit(1)); });
+    // Background mail still in flight gets a bounded wait before the pool closes (a PM2 reload would lose it).
+    server.close(() => { void (async () => { await mail.drain(10_000); mail.close(); await pool?.end(); clearTimeout(deadline); })().catch(() => process.exit(1)); });
     server.closeIdleConnections();
   };
   process.once('SIGINT', shutdown); process.once('SIGTERM', shutdown);

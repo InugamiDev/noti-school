@@ -37,6 +37,12 @@ export async function fixture(options: { google?: boolean; mailEnabled?: boolean
       if (options.failMail || !this.enabled) { failed = true; throw new Error('Synthetic mail failure'); }
       sent.push(value);
     },
+    // Like the real mailer: the caller does not wait, and a failure only marks the transport failed.
+    sendLater(value) {
+      if (options.failMail || !this.enabled) { failed = true; return; }
+      sent.push(value);
+    },
+    async drain() {},
   };
   const used = new Set<string>();
   // Mocked product API: toggled per test; domains maps a lowercase email domain to its institution.

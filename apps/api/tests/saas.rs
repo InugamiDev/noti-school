@@ -1812,6 +1812,11 @@ async fn institution_requests_and_atomic_operator_approval() {
         assert_eq!(sent.mail.len(), mails_before + 1);
         sent.mail.last().unwrap().clone()
     };
+    // M2: the approval reply reports the invitation like invitation create does.
+    assert_eq!(
+        (approved["emailed"].clone(), approved["link"].clone()),
+        (json!(true), after["link"].clone())
+    );
     assert_eq!(
         (after["email"].clone(), after["role"].clone()),
         (

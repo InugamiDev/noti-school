@@ -186,6 +186,24 @@
         "implicit"
       ]
     },
+    "SMTP_CONNECTION_TIMEOUT_MS": {
+      "default": 10000,
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 60000
+    },
+    "SMTP_GREETING_TIMEOUT_MS": {
+      "default": 10000,
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 60000
+    },
+    "SMTP_SOCKET_TIMEOUT_MS": {
+      "default": 30000,
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 120000
+    },
     "REGISTRATION_MODE": {
       "default": "invite_only",
       "type": "string",

@@ -602,8 +602,11 @@ function saasApi(method, path, body, headers, query) {
         const place = { id: randomUUID(), slug, name: item.name, kind: 'school', domains: [item.email_domain], coverage: 'none' };
         state.created.push(place);
         state.emailDomains.push({ institution_id: place.id, domain: item.email_domain, created_at: now(), verified: true });
-        issue(place.id, item.contact_email, 'admin', headers);
+        const first = issue(place.id, item.contact_email, 'admin', headers);
         Object.assign(item, { status: 'approved', institution_id: place.id });
+        Object.assign(item, { decided_at: now(), decision_reason: body.reason ? String(body.reason) : null });
+        // The reply reports the first admin invitation (InstitutionRequestDecided); the stored row does not keep it.
+        return { body: { ...item, emailed: mailOn, link: invitationLink(headers, first.token) } };
       } else if (body.decision === 'reject') item.status = 'rejected';
       else return invalid('Provide a decision.');
       Object.assign(item, { decided_at: now(), decision_reason: body.reason ? String(body.reason) : null });

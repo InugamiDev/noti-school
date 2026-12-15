@@ -2,7 +2,7 @@ import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { addOAuthServerContext, APIError, createAuthMiddleware, getOAuthState } from 'better-auth/api';
 import type { Config } from './config.js';
-import { MailQuotaError, type Mailer } from './mail.js';
+import { MAIL_WAIT_MS, type Mailer } from './mail.js';
 import { InvitationError, Invitations, invitationHeader, PendingInvitation } from './invitations.js';
 import { csrf, digest, equalSecret } from './security.js';
 import { Accounts } from './accounts.js';
@@ -81,7 +81,8 @@ export function authOptions(config: Config, database: BetterAuthOptions['databas
       enabled: true, deleteTokenExpiresIn: 1800,
       sendDeleteAccountVerification: async ({ user, token }) => {
         // A mail scanner must not delete an account by following a link; the UI confirms via POST.
-        try { await mail.send({ to: user.email, url: `${origin}/#/auth?delete_token=${encodeURIComponent(token)}`, kind: 'deletion' }); }
+        // The signed-in user waits for this one (it reports failure), bounded like invitations.
+        try { await mail.send({ to: user.email, url: `${origin}/#/auth?delete_token=${encodeURIComponent(token)}`, kind: 'deletion' }, MAIL_WAIT_MS); }
         catch { const state = delivery.getStore(); if (state) state.failed = true; throw unavailable(); }
       },
       beforeDelete: async user => {
@@ -94,10 +95,11 @@ export function authOptions(config: Config, database: BetterAuthOptions['databas
       enabled: true, requireEmailVerification: true, autoSignIn: false,
       minPasswordLength: 12, maxPasswordLength: 128, revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 1800,
+      // Reset mail goes out in the background: the response (padded to the enumeration floor) never waits on
+      // SMTP, so a slow provider cannot push it past the floor and reveal that the account exists. A failure is
+      // logged without the address and counts for the breaker; a spent allowance stays silent (council 16 Dec 2026).
       sendResetPassword: async ({ user, token }) => {
-        // A spent allowance is silent, as for verification: the answer must not reveal the address was mailed before.
-        try { await mail.send({ to: user.email, url: `${origin}/#/auth?token=${encodeURIComponent(token)}`, kind: 'reset' }); }
-        catch (error) { if (!(error instanceof MailQuotaError)) throw error; }
+        mail.sendLater({ to: user.email, url: `${origin}/#/auth?token=${encodeURIComponent(token)}`, kind: 'reset' });
       },
     },
     emailVerification: {
@@ -109,14 +111,14 @@ export function authOptions(config: Config, database: BetterAuthOptions['databas
           await (await verificationStore()).createVerificationValue({
             identifier: `noti-email:${digest(token)}`, value: user.id, expiresAt: new Date(Date.now() + 1800_000),
           });
-          await mail.send({ to: user.email, url, kind: 'verification' });
-        } catch (error) {
-          // A spent allowance is silent: the response must not reveal that this recipient was mailed before.
-          if (error instanceof MailQuotaError) return;
+        } catch {
           const state = delivery.getStore();
           if (state) state.failed = true;
           throw unavailable();
         }
+        // In the background, like reset mail: a new address and an existing one now answer alike even while SMTP
+        // fails (code review M6). A spent allowance stays silent; an open breaker is refused before sign-up.
+        mail.sendLater({ to: user.email, url, kind: 'verification' });
       },
       // intent: a domain-eligible identity becomes a student only once its email is proven. The join is part of
       // verification: if the API is unavailable the address is un-verified again so the link can be requested anew.

@@ -33,7 +33,7 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
       ? (reissuing ? 'operatorReissueConflict' : 'operatorConflict')
       : problemKey(error)));
   // The newest reissued admin invitation, shown once on its request card (code review 16 Dec 2026, M2).
-  const [reissued, setReissued] = createSignal<{ id: string; emailed: boolean; link: string }>();
+  const [reissued, setReissued] = createSignal<{ id: string; name: string; emailed: boolean; link: string }>();
   const [status, setStatus] = createSignal<InstitutionRequest['status']>('pending');
   const [requestCursor, setRequestCursor] = createSignal('');
   const [domainCursor, setDomainCursor] = createSignal('');
@@ -67,14 +67,17 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
     }
     setSlugProblem('');
     reissuing = false;
+    setReissued(undefined);
     void act(async () => {
       const body = InstitutionRequestDecision.parse({ decision, ...(decision === 'approve' ? { slug } : {}), ...(reason ? { reason } : {}) });
-      await request(
+      const decided = await request(
         saasEndpoint('/api/v1/operator/institution-requests/{request_id}/decision', { request_id: item.id }),
-        Schemas.InstitutionRequest,
+        Schemas.InstitutionRequestDecided,
         { method: 'POST', body: JSON.stringify(body) },
       );
       setRejecting('');
+      // An approval reports its first admin invitation; the link is shown once, above the list (M2).
+      setReissued(decided.link ? { id: item.id, name: item.name, emailed: decided.emailed === true, link: decided.link } : undefined);
       // An approval also verifies the institution's domain, so both lists are read again.
       await Promise.all([refreshRequests(), refreshDomains()]);
     }, decision === 'approve' ? label('operatorApprovedDone', { email: item.contact_email }) : label('operatorRejectedDone'));
@@ -88,7 +91,7 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
         Schemas.InvitationResent,
         { method: 'POST', body: JSON.stringify({}) },
       );
-      setReissued({ id: item.id, ...result });
+      setReissued({ id: item.id, name: item.name, ...result });
     }, label('operatorReissuedDone'));
   };
   const verify = (domain: ClaimedDomain) => {
@@ -150,6 +153,17 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
           </div>
           <Show when={requests.loading && !requests()}><LoadingStatus>{label('operatorRequestsLoading')}</LoadingStatus><SkeletonLines lines={3} /></Show>
           <Show when={requests.error}><p role="alert" class="notice admin-notice">{label(problemKey(requests.error))}</p></Show>
+          <Show when={reissued()} keyed>
+            {(result) => (
+              <div class="people-issued" data-emailed={result.emailed ? 'true' : 'false'} role="group" aria-label={label('operatorIssuedFor', { name: result.name })}>
+                <p class="people-issued-state" role={result.emailed ? 'status' : 'alert'}>{label(result.emailed ? 'operatorIssuedEmailed' : 'operatorIssuedNotEmailed', { name: result.name })}</p>
+                <label for="operator-issued-link">{label('authInvitationLink')}</label>
+                <input id="operator-issued-link" readOnly value={result.link} aria-describedby="operator-issued-note" onFocus={(e) => e.currentTarget.select()} />
+                <p class="admin-hint" id="operator-issued-note">{label('inviteLinkOnce')}</p>
+                <button type="button" class="admin-quiet" onClick={() => setReissued(undefined)}>{label('inviteDismiss')}</button>
+              </div>
+            )}
+          </Show>
           <Show when={requests()}>
             <ul class="people-list operator-requests" aria-label={label('operatorRequests')}>
               <For each={requests()!.items} fallback={<li class="people-empty"><Building2 size={22} aria-hidden="true" /><span>{label('operatorRequestsEmpty')}</span></li>}>
@@ -292,17 +306,6 @@ export default function Operator(props: { lang: Lang; signedIn: boolean; operato
               <button type="button" class="admin-quiet" disabled={busy()} aria-describedby={`${id}-reissue-hint`}
                 aria-label={label('operatorReissueNamed', { name: item.name })} onClick={() => reissue(item)}>{label('operatorReissue')}</button>
             </div>
-            <Show when={reissued()?.id === item.id ? reissued() : undefined} keyed>
-              {(result) => (
-                <div class="people-issued" data-emailed={result.emailed ? 'true' : 'false'} role="group" aria-label={label('authInvitationLink')}>
-                  <p class="people-issued-state" role={result.emailed ? 'status' : 'alert'}>{label(result.emailed ? 'inviteResentEmailed' : 'inviteResentNotEmailed')}</p>
-                  <label for={`${id}-link`}>{label('authInvitationLink')}</label>
-                  <input id={`${id}-link`} readOnly value={result.link} aria-describedby={`${id}-link-note`} onFocus={(e) => e.currentTarget.select()} />
-                  <p class="admin-hint" id={`${id}-link-note`}>{label('inviteLinkOnce')}</p>
-                  <button type="button" class="admin-quiet" onClick={() => setReissued(undefined)}>{label('inviteDismiss')}</button>
-                </div>
-              )}
-            </Show>
           </div>
         </Show>
       </li>

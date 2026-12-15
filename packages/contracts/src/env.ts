@@ -51,6 +51,11 @@ export const Environment = z.object({
   SMTP_PASSWORD: optional,
   SMTP_FROM: z.email().optional(),
   SMTP_TLS_MODE: z.enum(['starttls', 'implicit']).default('starttls'),
+  // Per-phase SMTP timeouts (RFC 5321 4.5.3.2: per-command, never one deadline for the whole transaction).
+  // Defaults are judgement from the 16 Dec 2026 HomeLab measurement (TLS 4.3 s, DATA reply ~4.5 s), not tuning.
+  SMTP_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
+  SMTP_GREETING_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
+  SMTP_SOCKET_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
   // Owner decision 2026-11-24 (self-serve SaaS): 'institution_domains' also lets a verified address at an
   // institution's registered email domain sign up and join as a student. Admins only ever by invitation.
   REGISTRATION_MODE: z.enum(['invite_only', 'institution_domains']).default('invite_only'),

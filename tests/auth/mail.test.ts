@@ -3,15 +3,16 @@ import test from 'node:test';
 import { createServer, type Socket } from 'node:net';
 import { once } from 'node:events';
 import { readConfig } from '../../apps/auth/src/config.js';
-import { createMailer } from '../../apps/auth/src/mail.js';
+import { createMailer, MAIL_WAIT_MS, smtpOptions } from '../../apps/auth/src/mail.js';
 import { config, origin, smtp, testPorts } from './helpers.js';
 
-function mailConfig() {
+function mailInput(): Record<string, string | undefined> {
   const initial = config();
-  return readConfig({ NODE_ENV: 'test', ...testPorts, AUTH_DATABASE_URL: initial.env.AUTH_DATABASE_URL,
+  return { NODE_ENV: 'test', ...testPorts, AUTH_DATABASE_URL: initial.env.AUTH_DATABASE_URL,
     BETTER_AUTH_SECRET: initial.env.BETTER_AUTH_SECRET, INTERNAL_AUTH_SECRET: initial.env.INTERNAL_AUTH_SECRET,
-    ...smtp });
+    ...smtp };
 }
+function mailConfig() { return readConfig(mailInput()); }
 const message = { to: 'invitee@example.invalid', url: `${origin}/api/auth/verify-email?token=synthetic`, kind: 'verification' as const };
 
 test('SMTP uses fixed sender and TLS, awaits acceptance, closes transport and rejects delivery failures', async () => {
@@ -38,13 +39,40 @@ test('SMTP uses fixed sender and TLS, awaits acceptance, closes transport and re
   await assert.rejects(disabled.send(message), /Email unavailable/);
 });
 
-test('SMTP delivery has an absolute eight-second deadline even if transport never resolves', async t => {
+test('a caller that waits gets one outer deadline even if the transport never resolves', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let closed = false;
   const mail = createMailer(mailConfig(), () => ({ sendMail: () => new Promise(() => {}), close() { closed = true; } }));
-  const pending = mail.send(message);
-  t.mock.timers.tick(8000);
+  const pending = mail.send(message, MAIL_WAIT_MS);
+  t.mock.timers.tick(MAIL_WAIT_MS);
   await assert.rejects(pending, /Email unavailable/); assert.equal(closed, true); assert.equal(mail.failed, false, 'One timeout does not open the circuit');
+  assert.ok(MAIL_WAIT_MS <= 20_000, 'Stays under the Rust API mail timeout (25 s) and request limit (30 s)');
+});
+
+test('SMTP timeouts are per phase from env, with no fixed eight-second race (council 16 Dec 2026)', () => {
+  const options = smtpOptions(mailConfig());
+  assert.deepEqual([options.connectionTimeout, options.greetingTimeout, options.socketTimeout], [10_000, 10_000, 30_000]);
+  const tuned = readConfig({ ...mailInput(), SMTP_CONNECTION_TIMEOUT_MS: '7000', SMTP_SOCKET_TIMEOUT_MS: '45000' });
+  assert.deepEqual([smtpOptions(tuned).connectionTimeout, smtpOptions(tuned).socketTimeout], [7000, 45_000]);
+  assert.throws(() => readConfig({ ...mailInput(), SMTP_CONNECTION_TIMEOUT_MS: '100' }));
+});
+
+test('a background send never rejects to the caller; failures are logged without the address and count for the breaker', async t => {
+  const lines: string[] = [];
+  t.mock.method(console, 'error', (line: string) => { lines.push(line); });
+  const mail = createMailer(mailConfig(), () => ({ async sendMail() {
+    throw Object.assign(new Error('Synthetic idle timeout'), { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT' });
+  }, close() {} }), Date.now, { recipient: 1000, global: 1000 });
+  for (let i = 0; i < 3; i++) mail.sendLater(message);
+  await mail.drain(1000);
+  assert.equal(mail.failed, true, 'Three background failures open the circuit');
+  assert.deepEqual(lines, Array(3).fill('Identity mail verification unknown code=ETIMEDOUT timeout=SOCKET_TIMEOUT'));
+  assert.ok(lines.every(line => !line.includes('invitee@')), 'No address in the log');
+});
+
+test('domain sign-up cannot be switched on in production until the C1/M5 fixes ship', () => {
+  assert.throws(() => readConfig({ ...mailInput(), NODE_ENV: 'production', APP_ORIGIN: 'https://noti.school', REGISTRATION_MODE: 'institution_domains' }), /not allowed in production/);
+  assert.equal(readConfig({ ...mailInput(), REGISTRATION_MODE: 'institution_domains' }).env.REGISTRATION_MODE, 'institution_domains');
 });
 
 test('A-05 transport circuit opens after consecutive failures, cools down, and closes on success', async () => {

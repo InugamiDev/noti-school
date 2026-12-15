@@ -71,8 +71,11 @@ pub struct Mail<'a> {
     pub expires_at: DateTime<Utc>,
 }
 // True only when identity accepted the message (202). Callers report `emailed` honestly: SMTP
-// delivery itself is never claimed. One bounded retry covers a transient identity restart; the
-// 10s allowance exceeds the default 2s client timeout because SMTP submission can be slow.
+// delivery itself is never claimed. Identity bounds one send at 20 s (VinaHost needs ~9 s for TLS plus
+// the DATA reply); this 25 s allowance sits above it and below the 30 s request limit. Only a failed
+// connection is retried (identity restarting): a timeout may already have sent the mail, and a second
+// attempt would mail it twice (council, 16 Dec 2026).
+const INVITATION_MAIL_TIMEOUT: Duration = Duration::from_secs(25);
 pub async fn send_invitation(s: &AppState, mail: &Mail<'_>) -> bool {
     let Some(secret) = s.config.secret.as_deref() else {
         return false;
@@ -82,7 +85,7 @@ pub async fn send_invitation(s: &AppState, mail: &Mail<'_>) -> bool {
             .identity
             .post(format!("{}/internal/mail/invitation", s.config.auth_url))
             .bearer_auth(secret)
-            .timeout(Duration::from_secs(10))
+            .timeout(INVITATION_MAIL_TIMEOUT)
             .json(&json!({"email":mail.email,"link":mail.link,"institution_name":mail.institution_name,
                 "role":mail.role,"expires_at":mail.expires_at.to_rfc3339(),"language":"en"}))
             .send()
@@ -91,7 +94,9 @@ pub async fn send_invitation(s: &AppState, mail: &Mail<'_>) -> bool {
             Ok(r) if r.status() == StatusCode::ACCEPTED => return true,
             // 503 means mail is not configured or its circuit is open: retrying cannot help.
             Ok(_) => return false,
-            Err(_) if attempt == 0 => tokio::time::sleep(Duration::from_millis(300)).await,
+            Err(e) if attempt == 0 && e.is_connect() => {
+                tokio::time::sleep(Duration::from_millis(300)).await
+            }
             Err(_) => return false,
         }
     }

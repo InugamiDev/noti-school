@@ -821,6 +821,12 @@ test.describe('synthetic demo server: administrator and operator', () => {
     await poly.getByRole('button', { name: 'Approve Synthetic Polytechnic (demo request)' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Approved. The institution now exists and an administrator invitation is issued to registrar@polytechnic.example.' })).toBeVisible();
     await expect(requests.locator('.operator-request')).toHaveCount(1);
+    // M2: the approval reports its admin invitation once, above the list; with mail off the link is the way.
+    const issued = page.getByRole('group', { name: 'Administrator invitation for Synthetic Polytechnic (demo request)' });
+    await expect(issued.getByRole('alert')).toHaveText('The administrator invitation for Synthetic Polytechnic (demo request) could not be emailed. Copy the link below and send it to the contact yourself.');
+    await expect(issued.getByRole('textbox', { name: 'Invitation link', exact: true })).toHaveValue(/#\/auth\?invitation=demo-invite-/);
+    await issued.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(issued).toHaveCount(0);
     const institutions = (await demo.call('GET', '/api/v1/institutions')).json as { items: { slug: string; name: string }[] };
     expect(institutions.items.some((item) => item.slug === 'synthetic-poly' && item.name === 'Synthetic Polytechnic (demo request)')).toBe(true);
 
@@ -848,10 +854,10 @@ test.describe('synthetic demo server: administrator and operator', () => {
     await expect(approved.getByRole('button')).toHaveCount(1);
     await approved.getByRole('button', { name: 'Send the administrator invitation for Synthetic Polytechnic (demo request) again' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'A new administrator invitation was issued.' })).toBeVisible();
-    await expect(approved.getByRole('alert')).toHaveText('A new link was made, but the email could not be sent. Copy it below. The old link no longer works.');
-    await expect(approved.getByRole('textbox', { name: 'Invitation link', exact: true })).toHaveValue(/#\/auth\?invitation=demo-invite-/);
-    await approved.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(approved.getByRole('textbox', { name: 'Invitation link', exact: true })).toHaveCount(0);
+    await expect(issued.getByRole('alert')).toHaveText('The administrator invitation for Synthetic Polytechnic (demo request) could not be emailed. Copy the link below and send it to the contact yourself.');
+    await expect(issued.getByRole('textbox', { name: 'Invitation link', exact: true })).toHaveValue(/#\/auth\?invitation=demo-invite-/);
+    await issued.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(issued).toHaveCount(0);
 
     // Unverified domains name the institution that claimed them.
     const domains = page.getByRole('list', { name: 'Domains waiting for verification' });
