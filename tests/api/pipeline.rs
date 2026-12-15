@@ -476,12 +476,26 @@ async fn runtime_sql_and_complete_pipeline() {
     let queue_path = format!("/api/v1/institutions/{i}/review-queue");
     let (status, queue) = call(&s, "GET", &queue_path, &admin, json!({}), None).await;
     assert_eq!(status, 200, "{queue}");
-    assert!(queue["items"].as_array().unwrap().iter().any(|item| item["version"]["id"] == json!(version.to_string()) && item["source_title"].is_string()), "{queue}");
+    assert!(
+        queue["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["version"]["id"] == json!(version.to_string())
+                && item["source_title"].is_string()),
+        "{queue}"
+    );
     assert!(queue["total"].as_i64().unwrap() >= 1);
     let (status, denied) = call(&s, "GET", &queue_path, &student, json!({}), None).await;
-    assert_eq!((status, denied["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("forbidden")));
+    assert_eq!(
+        (status, denied["error"]["code"].as_str()),
+        (StatusCode::FORBIDDEN, Some("forbidden"))
+    );
     let (status, hidden) = call(&s, "GET", &queue_path, &outsider, json!({}), None).await;
-    assert_eq!((status, hidden["error"]["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")));
+    assert_eq!(
+        (status, hidden["error"]["code"].as_str()),
+        (StatusCode::NOT_FOUND, Some("not_found"))
+    );
     let action_path = format!("/api/v1/institutions/{i}/versions/{version}/actions");
     assert_eq!(
         call(
