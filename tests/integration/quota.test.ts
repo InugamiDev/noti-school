@@ -43,7 +43,7 @@ test('real HTTP and PostgreSQL identity: A cannot spend B session or Google call
   const pool = new pg.Pool({ connectionString: url('auth'), options: '-c search_path=auth', max: 5 });
   const emails = [0, 1, 2].map(() => `quota-${randomUUID()}@example.invalid`);
   const sent: IdentityMail[] = [];
-  const mail: Mailer = { enabled: true, failed: false, close() {}, async send(value) { sent.push(value); } };
+  const mail: Mailer = { enabled: true, failed: false, close() {}, async send(value) { sent.push(value); }, sendLater(value) { sent.push(value); }, async drain() {} };
   const invitations = new Invitations(secret, 'http://127.0.0.1:3810', async () => Response.json({ valid: true }));
   const config = readConfig({ NODE_ENV: 'test', AUTH_DATABASE_URL: url('auth'), BETTER_AUTH_SECRET: secret,
     INTERNAL_AUTH_SECRET: secret, GOOGLE_CLIENT_ID: 'synthetic', GOOGLE_CLIENT_SECRET: 'synthetic' });

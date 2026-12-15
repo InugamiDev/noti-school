@@ -47,7 +47,7 @@ test('PostgreSQL runtime Better Auth: capabilities, verification/reset races, re
   const cleanup: unknown[] = [];
   const mail: Mailer = { enabled: true, get failed() { return failed; }, close() {}, async send(value) {
     if (failMail) { failed = true; throw new Error('Synthetic mail failure'); } sent.push(value);
-  } };
+  }, sendLater(value) { if (failMail) { failed = true; return; } sent.push(value); }, async drain() {} };
   const invitation = new Invitations(secret, 'http://127.0.0.1:3810', async () => Response.json({ valid: true }));
   const accounts = new Accounts(secret, 'http://127.0.0.1:3810', async (input, init) => {
     assert.equal(String(input), 'http://127.0.0.1:3810/internal/accounts/delete');
