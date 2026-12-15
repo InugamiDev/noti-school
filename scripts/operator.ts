@@ -149,9 +149,20 @@ export async function retainPersonalData(client: pg.Client, input: unknown) {
       request_sha256=repeat('0',64),response='{}'::jsonb WHERE operation_id=ANY($1::uuid[])
       AND (user_id<>('retained:'||operation_id::text) OR request_sha256<>repeat('0',64) OR response IS DISTINCT FROM '{}'::jsonb)`, [operations]);
     const issuers = await client.query("WITH selected AS MATERIALIZED (SELECT p.ctid FROM product.memberships p WHERE p.user_id LIKE 'operator:%' AND NOT EXISTS(SELECT 1 FROM product.invitations i WHERE i.created_by=p.user_id) LIMIT $1 FOR UPDATE SKIP LOCKED) DELETE FROM product.memberships m USING selected WHERE m.ctid=selected.ctid", [limit]);
+    // The public "request a space" form keeps a contact's name, address, role and message. Once a request is
+    // decided for longer than the retention interval they are cleared (code review 16 Dec 2026), except for an
+    // approved school that still has no admin: the operator may need the address to reissue its invitation.
+    // The address keeps its domain (the table's check requires one at the claimed domain).
+    const requests = await client.query(`WITH selected AS MATERIALIZED (SELECT r.id FROM product.institution_requests r
+      WHERE r.status<>'pending' AND r.decided_at < now()-$1*interval '1 day' AND r.contact_name<>'(removed)'
+      AND (r.status='rejected' OR EXISTS(SELECT 1 FROM product.memberships m WHERE m.institution_id=r.institution_id
+        AND m.role='admin' AND m.revoked_at IS NULL AND m.user_id NOT LIKE 'operator:%'))
+      ORDER BY r.decided_at,r.id LIMIT $2 FOR UPDATE OF r SKIP LOCKED)
+      UPDATE product.institution_requests q SET contact_name='(removed)',contact_email='removed@'||q.email_domain,role_title=NULL,message=NULL
+      FROM selected WHERE q.id=selected.id`, [days, limit]);
     await client.query('COMMIT');
     return { addresses: addresses.rowCount, conversations: conversations.rowCount, feedback: feedback.rowCount, invitations: invitations.rowCount, idempotency: idempotency.rowCount, issuers: issuers.rowCount,
-      pseudonymized: pseudonymized.rowCount, stages: stages.rowCount };
+      pseudonymized: pseudonymized.rowCount, requests: requests.rowCount, stages: stages.rowCount };
   } catch (error) { await client.query('ROLLBACK'); throw error; }
 }
 
