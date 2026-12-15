@@ -170,13 +170,18 @@ pub async fn list(
     crate::sources::finish_page(rows, n, &scope, secret)
 }
 
-// Invitation mail is rationed per institution so admin accounts cannot be used as a mail relay.
+// Invitation mail is rationed per institution so admin accounts cannot be used as a mail relay. The daily
+// ration (100) stays well under the identity service's service-wide invitation allowance (500 a day), so
+// one school cannot spend the allowance every other school needs (code review 16 Dec 2026).
 fn ration(s: &AppState, institution: Uuid) -> Result<()> {
+    let key = institution.to_string();
+    s.limits
+        .hit("invitation-mail", &key, 50, Duration::from_secs(3600))?;
     s.limits.hit(
-        "invitation-mail",
-        &institution.to_string(),
-        50,
-        Duration::from_secs(3600),
+        "invitation-mail-day",
+        &key,
+        100,
+        Duration::from_secs(86_400),
     )
 }
 
@@ -201,6 +206,11 @@ pub async fn create(
     let (token, hash) = (saas::new_token(), saas::email_hash(&email, secret)?);
     let id = Uuid::new_v4();
     let mut tx = s.pool()?.begin().await?;
+    // The institution row serializes creates, so two concurrent ones cannot both pass the check below.
+    sqlx::query("SELECT 1 FROM product.institutions WHERE id=$1 FOR UPDATE")
+        .bind(i)
+        .execute(&mut *tx)
+        .await?;
     // One open invitation per address: resend instead of stacking mail.
     let open: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM product.invitations i WHERE i.institution_id=$1 AND i.email_hash=$2 AND i.expires_at>now() AND i.redeemed_at IS NULL AND i.revoked_at IS NULL)")
         .bind(i).bind(&hash).fetch_one(&mut *tx).await?;

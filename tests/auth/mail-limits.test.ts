@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture, domainEmail, domainSignupBody, smtp, readConfigFor, origin, cookies } from './helpers.js';
-import { createMailer, MailQuotaError, DAY_MS, MAIL_GLOBAL_DAILY, MAIL_RECIPIENT_DAILY } from '../../apps/auth/src/mail.js';
+import { createMailer, MailQuotaError, DAY_MS, MAIL_ACCOUNT_DAILY, MAIL_GLOBAL_DAILY, MAIL_RECIPIENT_DAILY } from '../../apps/auth/src/mail.js';
 import { createIdentity } from '../../apps/auth/src/auth.js';
 import { createService } from '../../apps/auth/src/service.js';
 import { memoryAdapter } from 'better-auth/adapters/memory';
@@ -38,9 +38,20 @@ test('verification and invitation mail have per-recipient and global daily allow
   // Invitations have their own service bucket: spent verification mail does not block them.
   await mail.send({ to: 'e@example.invalid', url: link, kind: 'invitation', invitation: { institutionName: 'X', role: 'student', expiresAt: '2026-12-01T00:00:00Z', language: 'en' } });
   assert.equal(sent.length, 8);
-  // Reset mail is not capped by this allowance.
+  // Reset mail is not blocked by spent verification mail; it has its own ceilings (next test).
   await mail.send({ to: 'a@example.invalid', url: link, kind: 'reset' });
   now += DAY_MS + 1; await verification('a@example.invalid');
+});
+
+test('reset mail has its own per-recipient daily ceiling (code review 16 Dec 2026)', async () => {
+  let now = 1_800_000_000_000; const sent: Record<string, unknown>[] = [];
+  const mail = createMailer(readConfigFor(smtp), factory(sent) as never, () => now, { recipient: MAIL_RECIPIENT_DAILY, global: 100 });
+  const reset = (to: string) => mail.send({ to, url: link, kind: 'reset' });
+  for (let i = 0; i < MAIL_ACCOUNT_DAILY; i++) await reset('a@example.invalid');
+  await assert.rejects(reset('A@example.invalid'), MailQuotaError, 'Reset mail to one address is capped per day');
+  await reset('b@example.invalid');
+  assert.equal(sent.length, MAIL_ACCOUNT_DAILY + 1); assert.equal(mail.failed, false);
+  now += DAY_MS + 1; await reset('a@example.invalid');
 });
 
 test('a spent allowance is silent for sign-up: same response, no mail, no failure state', async () => {

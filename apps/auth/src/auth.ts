@@ -95,7 +95,9 @@ export function authOptions(config: Config, database: BetterAuthOptions['databas
       minPasswordLength: 12, maxPasswordLength: 128, revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 1800,
       sendResetPassword: async ({ user, token }) => {
-        await mail.send({ to: user.email, url: `${origin}/#/auth?token=${encodeURIComponent(token)}`, kind: 'reset' });
+        // A spent allowance is silent, as for verification: the answer must not reveal the address was mailed before.
+        try { await mail.send({ to: user.email, url: `${origin}/#/auth?token=${encodeURIComponent(token)}`, kind: 'reset' }); }
+        catch (error) { if (!(error instanceof MailQuotaError)) throw error; }
       },
     },
     emailVerification: {

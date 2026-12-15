@@ -87,6 +87,11 @@ pub async fn create(
     let u = saas::school_admin(&s, &h, i).await?;
     let domain = claimable(&b.domain)?;
     let mut tx = s.pool()?.begin().await?;
+    // The institution row serializes adds, so concurrent requests cannot pass the domain cap together.
+    sqlx::query("SELECT 1 FROM product.institutions WHERE id=$1 FOR UPDATE")
+        .bind(i)
+        .execute(&mut *tx)
+        .await?;
     let held: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM product.institution_email_domains WHERE institution_id=$1",
     )
