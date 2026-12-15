@@ -316,7 +316,11 @@ pub async fn decide(
         &mut tx,
         Some(institution),
         &operator.user_id,
-        "domain_verified",
+        if open_signup {
+            "domain_added"
+        } else {
+            "domain_verified"
+        },
         &domain,
     )
     .await?;

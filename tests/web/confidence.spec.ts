@@ -721,7 +721,8 @@ for (const [lang, copy] of Object.entries(narrow)) {
     const registry = page.getByRole('article', { name: 'Synthetic registry page' });
     await registry.getByRole('button', { name: copy.adminTag }).click();
     await expect(registry.getByRole('group', { name: copy.adminGroup })).toBeVisible();
-    await expectVisibleLabel(page.locator('.web-page .confidence-label'), copy.adminLabel);
+    // Pages in the collapsed "Other sites" group are not on screen; only shown labels are checked.
+    await expectVisibleLabel(page.locator('.web-page .confidence-label:visible'), copy.adminLabel);
     await expect(page.getByText(copy.hint, { exact: false })).toBeVisible();
     await expectWithinWidth(page, page.locator('.web-page, .web-page .confidence-tag, .web-page .confidence-parts:not([hidden]), .web-page .actions > *, .admin-domains, .admin-domains-hint, .admin-domains textarea'));
     expect(await noOverflow(page)).toBe(true);

@@ -1764,12 +1764,14 @@ async fn institution_requests_and_atomic_operator_approval() {
         format!("synthetic-institute-{approved_tag}")
     );
     let dom = sqlx::query("SELECT verified_by,verified_at IS NOT NULL AS verified FROM product.institution_email_domains WHERE institution_id=$1 AND domain=$2").bind(institution).bind(&domain).fetch_one(&db).await.unwrap();
+    // The harness runs with REGISTRATION_MODE=institution_domains: approval must not open self sign-up,
+    // so the domain is stored unverified until an operator verifies it by hand.
     assert_eq!(
         (
-            dom.get::<String, _>("verified_by"),
+            dom.get::<Option<String>, _>("verified_by"),
             dom.get::<bool, _>("verified")
         ),
-        (op.clone(), true)
+        (None, false)
     );
     let inv = sqlx::query("SELECT id,role,issued_by_operator,created_by,email,expires_at>now()+interval '160 hours' AS long_lived FROM product.invitations WHERE institution_id=$1").bind(institution).fetch_one(&db).await.unwrap();
     assert_eq!(
@@ -1813,7 +1815,8 @@ async fn institution_requests_and_atomic_operator_approval() {
     for action in ["request_approved"] {
         assert_eq!(audit(&db, action, &rid.to_string()).await, 1);
     }
-    assert_eq!(audit(&db, "domain_verified", &domain).await, 1);
+    assert_eq!(audit(&db, "domain_added", &domain).await, 1);
+    assert_eq!(audit(&db, "domain_verified", &domain).await, 0);
     // The mailed link works: preview, check and redeem authorize through platform_operators.
     let tok = token(&after["link"]);
     let contact = format!("dean@{approved_tag}.example.edu");
