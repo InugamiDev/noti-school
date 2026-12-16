@@ -1,5 +1,6 @@
 pub mod accounts;
 pub mod answers;
+pub mod attachments;
 pub mod auth;
 pub mod budget;
 pub mod confidence;

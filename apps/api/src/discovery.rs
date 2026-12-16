@@ -301,6 +301,21 @@ impl Session {
                     unembedded: vec![],
                 }));
         }
+        // Attached PDFs on an allowed host are read and stored with the notice that links them.
+        let attached =
+            crate::attachments::collect(run.state, run.institution, final_url.as_str()).await;
+        let with_attachments;
+        let page = if attached.is_empty() {
+            page
+        } else {
+            let mut copy = page.clone();
+            copy.text = Some(format!(
+                "{}{attached}",
+                page.text.as_deref().unwrap_or_default()
+            ));
+            with_attachments = copy;
+            &with_attachments
+        };
         let stored =
             web::store_page(pool, run.institution, requested, page, &final_url, &host).await?;
         if let Some(stored) = &stored {
