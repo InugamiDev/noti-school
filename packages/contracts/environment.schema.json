@@ -69,6 +69,13 @@
         "jev"
       ]
     },
+    "CLAIM_CHECK": {
+      "type": "string",
+      "enum": [
+        "off",
+        "block"
+      ]
+    },
     "AI_MODE": {
       "default": "disabled",
       "type": "string",

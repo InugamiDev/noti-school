@@ -15,6 +15,18 @@ impl EvidenceProvider {
     }
 }
 
+// intent: the final per-claim check is a separate switch (council verdict, 16 Dec 2026). A model must
+// never check its own answer: `block` always uses the independent Jev check and needs a Jev key; `off`
+// runs no claim check. Unset keeps the earlier provider-based behaviour (the OpenAI self-check when
+// EVIDENCE_PROVIDER=openai) only until its tests are rewritten; production sets CLAIM_CHECK explicitly.
+// status: partially_done | next: delete the OpenAI self-check branch and the unset case with its tests
+// confidence: medium (end-to-end measurement on 75 answers, one labeller)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClaimCheck {
+    Off,
+    Block,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Registration {
@@ -40,6 +52,8 @@ pub struct Config {
     pub uploads: PathBuf,
     pub mode: String,
     pub evidence_provider: EvidenceProvider,
+    /// None = unset (legacy provider-based check); see `ClaimCheck`.
+    pub claim_check: Option<ClaimCheck>,
     pub openai_key: Option<String>,
     pub jev_key: Option<String>,
     pub generation_model: Option<String>,
@@ -152,6 +166,12 @@ impl Config {
             "jev" => EvidenceProvider::Jev,
             _ => return Err(Error("invalid_request")),
         };
+        let claim_check = match vars.get("CLAIM_CHECK").map(String::as_str) {
+            None | Some("") => None,
+            Some("off") => Some(ClaimCheck::Off),
+            Some("block") => Some(ClaimCheck::Block),
+            Some(_) => return Err(Error("invalid_request")),
+        };
         let live = get("AI_LIVE_CALLS_ENABLED", "false");
         if !["disabled", "mock", "live"].contains(&mode.as_str())
             || !["true", "false"].contains(&live.as_str())
@@ -201,6 +221,10 @@ impl Config {
                 return Err(Error("invalid_request"));
             }
         }
+        // A blocking claim check is always the independent Jev check, so it needs the Jev key.
+        if claim_check == Some(ClaimCheck::Block) && mode == "live" && jev_key.is_none() {
+            return Err(Error("invalid_request"));
+        }
         Ok(Self {
             origin,
             test_mode: env == "test",
@@ -213,6 +237,7 @@ impl Config {
             database_url,
             mode,
             evidence_provider,
+            claim_check,
             openai_key,
             jev_key,
             generation_model,
@@ -256,6 +281,14 @@ impl Config {
         (self.mode == "live")
             .then_some(self.jev_key.as_deref())
             .flatten()
+    }
+    /// The final claim checker, if any: `off` none, `block` Jev, unset the selected provider (legacy).
+    pub fn claim_checker(&self) -> Option<EvidenceProvider> {
+        match self.claim_check {
+            Some(ClaimCheck::Off) => None,
+            Some(ClaimCheck::Block) => Some(EvidenceProvider::Jev),
+            None => Some(self.evidence_provider),
+        }
     }
     // Provider whose failures gate admission: any configured Jev use joins the shared cooldown.
     pub fn jev_dependency(&self) -> EvidenceProvider {
@@ -328,6 +361,44 @@ pub fn validate_database(raw: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn claim_check_switch_never_lets_the_writer_check_itself_when_set() {
+        let parse = |pairs: &[(&str, &str)]| {
+            Config::parse(
+                &pairs
+                    .iter()
+                    .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                    .collect(),
+            )
+        };
+        // Unset keeps the selected provider (legacy, until its tests are rewritten).
+        assert_eq!(
+            parse(&[]).unwrap().claim_checker(),
+            Some(EvidenceProvider::Openai)
+        );
+        assert_eq!(
+            parse(&[("EVIDENCE_PROVIDER", "jev")])
+                .unwrap()
+                .claim_checker(),
+            Some(EvidenceProvider::Jev)
+        );
+        // off runs no checker for either provider; block is always Jev, never the OpenAI writer.
+        for provider in ["openai", "jev"] {
+            let off = parse(&[("EVIDENCE_PROVIDER", provider), ("CLAIM_CHECK", "off")]).unwrap();
+            assert_eq!(off.claim_checker(), None);
+            let block =
+                parse(&[("EVIDENCE_PROVIDER", provider), ("CLAIM_CHECK", "block")]).unwrap();
+            assert_eq!(block.claim_checker(), Some(EvidenceProvider::Jev));
+        }
+        assert!(parse(&[("CLAIM_CHECK", "self")]).is_err());
+        // Live block without a Jev key cannot start.
+        let live = [
+            ("AI_MODE", "live"),
+            ("AI_LIVE_CALLS_ENABLED", "true"),
+            ("CLAIM_CHECK", "block"),
+        ];
+        assert!(parse(&live).is_err());
+    }
     #[test]
     fn web_evidence_settings_mirror_the_environment_contract() {
         let c = Config::parse(&HashMap::new()).unwrap();

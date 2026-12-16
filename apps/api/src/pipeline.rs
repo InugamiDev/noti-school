@@ -286,6 +286,7 @@ pub(crate) fn execution_contract(config: &crate::config::Config) -> Result<Value
         "version":"ask-execution-v3",
         "rag_version":rag::VERSION,
         "evidence_provider":config.evidence_provider.as_str(),
+        "claim_check":config.claim_checker().map_or("off", EvidenceProvider::as_str),
         "generation_model":config.generation_model,
         "generation":providers::generation_request(model,"","en",&json!([])),
         "embedding":serde_json::from_slice::<Value>(&embedding_identity("")?).map_err(crate::error::invalid)?,
@@ -738,9 +739,22 @@ pub async fn execute(
                 .await?;
             generation_trace["output_count"] = json!(generated.claims.len());
             stages.push(generation_trace);
-            if !generated.claims.is_empty() {
+            let checker = s.config.claim_checker();
+            if !generated.claims.is_empty() && checker.is_none() {
+                // CLAIM_CHECK=off: the answer keeps its deterministic citation check above; no model
+                // re-judges the claims, and claim confidence is the passage score alone.
+                claims = generated
+                    .claims
+                    .into_iter()
+                    .map(|c| {
+                        let confidence = claim_confidence(&c, &evidence, None);
+                        (c, confidence)
+                    })
+                    .collect();
+                explanation = None;
+            } else if let Some(checker) = checker.filter(|_| !generated.claims.is_empty()) {
                 let at = Instant::now();
-                let (supported, probabilities) = match s.config.evidence_provider {
+                let (supported, probabilities) = match checker {
                     EvidenceProvider::Openai => {
                         let support: rag::Support = serde_json::from_value(
                             run.structured(
@@ -783,7 +797,7 @@ pub async fn execute(
                 let mut support_trace = run
                     .trace(
                         "claim_support",
-                        s.config.evidence_provider.as_str(),
+                        checker.as_str(),
                         at,
                         generated.claims.len(),
                         &evidence,

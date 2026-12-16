@@ -185,26 +185,26 @@ test('each citation names its origin and fetch date and carries a labelled confi
   // Approved document: no domain, no fetch date.
   await expect(cards.nth(0)).toContainText('Approved document');
   await expect(cards.nth(0)).not.toContainText('Fetched');
-  await expect(cards.nth(0).getByRole('button', { name: 'Source support: Strong' })).toBeVisible();
+  await expect(cards.nth(0).getByRole('button', { name: 'Source relevance: High' })).toBeVisible();
   // The word "Confidence" is on screen for sighted readers, not only in the accessible name.
   await expect(page.locator('.confidence-tag .sr-only')).toHaveCount(0);
-  for (const card of [cards.nth(0), cards.nth(1), cards.nth(2)]) await expectVisibleLabel(card.locator('.confidence-label'), 'Source support:');
+  for (const card of [cards.nth(0), cards.nth(1), cards.nth(2)]) await expectVisibleLabel(card.locator('.confidence-label'), 'Source relevance:');
   // Web pages: domain, fetch date and a worded level beside the number.
   await expect(cards.nth(1)).toContainText('Web page · example.edu');
   await expect(cards.nth(1)).toContainText('Fetched 3 Nov 2026');
   await expect(cards.nth(1)).not.toContainText('Approved document');
-  const medium = cards.nth(1).getByRole('button', { name: 'Source support: Partial' });
+  const medium = cards.nth(1).getByRole('button', { name: 'Source relevance: Medium' });
   await expect(medium).toHaveAttribute('aria-expanded', 'false');
   await expect(cards.nth(2)).toContainText('Web page · news.example.org');
-  await expect(cards.nth(2).getByRole('button', { name: 'Source support: Weak' })).toBeVisible();
+  await expect(cards.nth(2).getByRole('button', { name: 'Source relevance: Low' })).toBeVisible();
   // The level is a word in the DOM, never only a colour.
   await expect(cards.nth(2).locator('.confidence-tag')).toHaveAttribute('data-level', 'low');
-  await expect(cards.nth(2).locator('.confidence-word')).toHaveText('Weak');
+  await expect(cards.nth(2).locator('.confidence-word')).toHaveText('Low');
   // Expanding explains the four parts in plain words.
   await medium.click();
   await expect(medium).toHaveAttribute('aria-expanded', 'true');
-  const parts = cards.nth(1).getByRole('group', { name: 'What the support is based on' });
-  await expect(parts.getByRole('listitem')).toHaveText([/About this school\s*Strong/, /Trusted source\s*Strong/, /On topic\s*Partial/, /Answers the question\s*Partial/]);
+  const parts = cards.nth(1).getByRole('group', { name: 'What the relevance is based on' });
+  await expect(parts.getByRole('listitem')).toHaveText([/About this school\s*High/, /Trusted source\s*High/, /On topic\s*Medium/, /Answers the question\s*Medium/]);
   // Students see words only; the model name and numbers stay in the school console.
   await expect(parts).not.toContainText(/\d+%|Scored by/);
   await medium.click();
@@ -213,7 +213,7 @@ test('each citation names its origin and fetch date and carries a labelled confi
   // cited passage is already open beside the answer; only requests after this click are checked.)
   const before = state.requests.length;
   await page.getByRole('button', { name: 'Open source citation 3' }).click();
-  const reader = page.getByRole('article', { name: 'Source citation' });
+  const reader = page.getByRole('article', { name: /^(Source citation|Trích dẫn nguồn)$/ });
   await expect(reader).toContainText('Found on the web. This page is not an approved document.');
   await expect(reader).toContainText('Fetched 3 Nov 2026');
   await expect(reader.getByRole('link', { name: 'Open web page' })).toHaveAttribute('href', 'https://news.example.org/forum/synthetic');
@@ -226,13 +226,13 @@ test('the answer header states overall confidence in a sentence and notes unrevi
   await setup(page);
   await page.goto('/'); await ask(page);
   const header = page.locator('.answer-confidence');
-  await expect(header).toContainText('Source support: Weak');
-  await expect(header).toContainText('The cited sources give weak support. Treat this as a lead and check the sources.');
+  await expect(header).toContainText('Source relevance: Low');
+  await expect(header).toContainText('The cited sources are only loosely relevant. Treat this as a lead and check the sources.');
   await expect(page.getByRole('note')).toHaveText('Includes pages found on the web. They have not been reviewed by Synthetic School staff.');
-  await expectVisibleLabel(header.locator('.confidence-label'), 'Source support:');
+  await expectVisibleLabel(header.locator('.confidence-label'), 'Source relevance:');
   // Claims carry their own confidence only where it differs from the overall level (Low here).
-  await expect(page.locator('.claim .claim-confidence')).toHaveText(['Source support: Strong', 'Source support: Partial']);
-  for (const label of await page.locator('.claim .confidence-label').all()) await expectVisibleLabel(label, 'Source support:');
+  await expect(page.locator('.claim .claim-confidence')).toHaveText(['Source relevance: High', 'Source relevance: Medium']);
+  for (const label of await page.locator('.claim .confidence-label').all()) await expectVisibleLabel(label, 'Source relevance:');
 });
 
 test('approved-only and unscored answers show no web notice and never invent a score', async ({ page }) => {
@@ -243,8 +243,8 @@ test('approved-only and unscored answers show no web notice and never invent a s
   await expect(page.locator('.answer-confidence')).toHaveCount(0);
   await expect(page.locator('.claim-confidence')).toHaveCount(0);
   await expect(page.locator('.source-list > li')).toContainText('Approved document');
-  await expect(page.locator('.source-list > li')).toContainText('Source support: Not scored');
-  await expectVisibleLabel(page.locator('.source-list > li .confidence-label'), 'Source support:');
+  await expect(page.locator('.source-list > li')).toContainText('Source relevance: Not scored');
+  await expectVisibleLabel(page.locator('.source-list > li .confidence-label'), 'Source relevance:');
 });
 
 test('asking sends discover: true by default and says it is searching the web', async ({ page }) => {
@@ -402,7 +402,7 @@ test('My space: the first choice creates the private space once, then questions 
   await expect(page.locator('main')).not.toContainText('Approved document');
   // On a wide screen the first cited passage opens beside the answer without a click.
   await expect(page.getByRole('button', { name: 'Open source citation 1' })).toHaveAttribute('aria-pressed', 'true');
-  const reader = page.getByRole('article', { name: 'Source citation' });
+  const reader = page.getByRole('article', { name: /^(Source citation|Trích dẫn nguồn)$/ });
   await expect(reader).toContainText('Saved by you');
   await expect(reader).not.toContainText('Approved document');
   await page.getByRole('button', { name: 'Close passage' }).click();
@@ -456,17 +456,17 @@ test('Vietnamese labels: confidence, origin, notice, waiting text, picker and ad
   await ask(page, 'Câu hỏi thử nghiệm');
   await expect(page.getByRole('status').filter({ hasText: 'Đang tìm trong tài liệu đã duyệt và trên web…' })).toBeVisible();
   release();
-  await expect(page.locator('.answer-confidence')).toContainText('Mức hỗ trợ của nguồn: Yếu');
-  await expect(page.locator('.answer-confidence')).toContainText('Các nguồn trích dẫn hỗ trợ yếu.');
+  await expect(page.locator('.answer-confidence')).toContainText('Mức liên quan của nguồn: Thấp');
+  await expect(page.locator('.answer-confidence')).toContainText('Các nguồn trích dẫn ít liên quan.');
   await expect(page.getByRole('note')).toHaveText('Có dùng các trang tìm thấy trên web. Nhân viên Synthetic School chưa kiểm duyệt các trang này.');
   const cards = page.locator('.source-list > li');
   await expect(cards.nth(0)).toContainText('Tài liệu đã duyệt');
   await expect(cards.nth(1)).toContainText('Trang web · example.edu');
   await expect(cards.nth(1)).toContainText('Tải về ngày 3 thg 11, 2026');
-  await cards.nth(1).getByRole('button', { name: 'Mức hỗ trợ của nguồn: Một phần' }).click();
-  await expect(cards.nth(1).getByRole('group', { name: 'Mức hỗ trợ dựa trên điều gì' }).getByRole('listitem'))
-    .toHaveText([/Nói về trường này\s*Mạnh/, /Nguồn đáng tin\s*Mạnh/, /Đúng chủ đề\s*Một phần/, /Trả lời được câu hỏi\s*Một phần/]);
-  await expect(page.locator('.claim .claim-confidence').first()).toHaveText('Mức hỗ trợ của nguồn: Mạnh');
+  await cards.nth(1).getByRole('button', { name: 'Mức liên quan của nguồn: Trung bình' }).click();
+  await expect(cards.nth(1).getByRole('group', { name: 'Mức liên quan dựa trên điều gì' }).getByRole('listitem'))
+    .toHaveText([/Nói về trường này\s*Cao/, /Nguồn đáng tin\s*Cao/, /Đúng chủ đề\s*Trung bình/, /Trả lời được câu hỏi\s*Trung bình/]);
+  await expect(page.locator('.claim .claim-confidence').first()).toHaveText('Mức liên quan của nguồn: Cao');
 
   await page.goto('/#/admin');
   await expect(page.getByRole('heading', { name: 'Trang web', exact: true })).toBeVisible();
@@ -658,8 +658,8 @@ test('landing and help say where answers come from, in English and Vietnamese, w
 
 // 390x844: the narrow layout, with every breakdown open, in both languages.
 const narrow = {
-  en: { language: undefined, label: 'Source support:', adminLabel: 'Confidence:', tags: ['Source support: Strong', 'Source support: Partial', 'Source support: Weak'], origins: ['Approved document', 'Web page · example.edu', 'Web page · news.example.org'], fetched: 'Fetched 3 Nov 2026', group: 'What the support is based on', adminGroup: 'What the support is based on', parts: [/About this school\s*Strong/, /Trusted source\s*Strong/, /On topic\s*Partial/, /Answers the question\s*Partial/], notice: 'Includes pages found on the web. They have not been reviewed by Synthetic School staff.', pages: 'Web pages', adminTag: 'Confidence: High 88%', hint: 'is saved in its ASCII form', space: 'My space', save: 'Save', saved: 'Saved by you', waiting: 'Searching the web…', privateQuestion: 'Synthetic narrow private question' },
-  vi: { language: 'Tiếng Việt', label: 'Mức hỗ trợ của nguồn:', adminLabel: 'Độ tin cậy:', tags: ['Mức hỗ trợ của nguồn: Mạnh', 'Mức hỗ trợ của nguồn: Một phần', 'Mức hỗ trợ của nguồn: Yếu'], origins: ['Tài liệu đã duyệt', 'Trang web · example.edu', 'Trang web · news.example.org'], fetched: 'Tải về ngày 3 thg 11, 2026', group: 'Mức hỗ trợ dựa trên điều gì', adminGroup: 'Mức hỗ trợ dựa trên điều gì', parts: [/Nói về trường này\s*Mạnh/, /Nguồn đáng tin\s*Mạnh/, /Đúng chủ đề\s*Một phần/, /Trả lời được câu hỏi\s*Một phần/], notice: 'Có dùng các trang tìm thấy trên web. Nhân viên Synthetic School chưa kiểm duyệt các trang này.', pages: 'Trang web', adminTag: 'Độ tin cậy: Cao 88%', hint: 'được lưu ở dạng ASCII', space: 'Không gian của tôi', save: 'Lưu', saved: 'Bạn đã lưu', waiting: 'Đang tìm trên web…', privateQuestion: 'Câu hỏi riêng thử nghiệm trên màn hình hẹp' },
+  en: { language: undefined, label: 'Source relevance:', adminLabel: 'Confidence:', tags: ['Source relevance: High', 'Source relevance: Medium', 'Source relevance: Low'], origins: ['Approved document', 'Web page · example.edu', 'Web page · news.example.org'], fetched: 'Fetched 3 Nov 2026', group: 'What the relevance is based on', adminGroup: 'What the relevance is based on', parts: [/About this school\s*High/, /Trusted source\s*High/, /On topic\s*Medium/, /Answers the question\s*Medium/], notice: 'Includes pages found on the web. They have not been reviewed by Synthetic School staff.', pages: 'Web pages', adminTag: 'Confidence: High 88%', hint: 'is saved in its ASCII form', space: 'My space', save: 'Save', saved: 'Saved by you', waiting: 'Searching the web…', privateQuestion: 'Synthetic narrow private question' },
+  vi: { language: 'Tiếng Việt', label: 'Mức liên quan của nguồn:', adminLabel: 'Độ tin cậy:', tags: ['Mức liên quan của nguồn: Cao', 'Mức liên quan của nguồn: Trung bình', 'Mức liên quan của nguồn: Thấp'], origins: ['Tài liệu đã duyệt', 'Trang web · example.edu', 'Trang web · news.example.org'], fetched: 'Tải về ngày 3 thg 11, 2026', group: 'Mức liên quan dựa trên điều gì', adminGroup: 'Mức liên quan dựa trên điều gì', parts: [/Nói về trường này\s*Cao/, /Nguồn đáng tin\s*Cao/, /Đúng chủ đề\s*Trung bình/, /Trả lời được câu hỏi\s*Trung bình/], notice: 'Có dùng các trang tìm thấy trên web. Nhân viên Synthetic School chưa kiểm duyệt các trang này.', pages: 'Trang web', adminTag: 'Độ tin cậy: Cao 88%', hint: 'được lưu ở dạng ASCII', space: 'Không gian của tôi', save: 'Lưu', saved: 'Bạn đã lưu', waiting: 'Đang tìm trên web…', privateQuestion: 'Câu hỏi riêng thử nghiệm trên màn hình hẹp' },
 } as const;
 for (const [lang, copy] of Object.entries(narrow)) {
   test(`390x844 ${lang}: answer, open breakdowns, admin rows and My space fit without horizontal overflow`, async ({ page }) => {
@@ -708,7 +708,7 @@ for (const [lang, copy] of Object.entries(narrow)) {
 
     // The web passage reader on a phone.
     await page.getByRole('button', { name: 'Open source citation 3' }).click();
-    const reader = page.getByRole('article', { name: 'Source citation' });
+    const reader = page.getByRole('article', { name: /^(Source citation|Trích dẫn nguồn)$/ });
     await expect(reader.locator('.confidence-tag')).toHaveText(copy.tags[2]);
     await reader.locator('.confidence-toggle').click();
     await expect(reader.getByRole('group', { name: copy.group })).toBeVisible();

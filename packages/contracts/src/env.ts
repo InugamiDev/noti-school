@@ -26,6 +26,8 @@ export const Environment = z.object({
   API_INTERNAL_URL: z.string().default('http://127.0.0.1:3810'),
   AI_LIVE_CALLS_ENABLED: boolean,
   EVIDENCE_PROVIDER: z.enum(['openai', 'jev']).default('openai'),
+  // Final per-claim check: block = independent Jev check, off = none. Unset keeps the legacy provider check.
+  CLAIM_CHECK: z.enum(['off', 'block']).optional(),
   AI_MODE: z.enum(['disabled', 'mock', 'live']).default('disabled'),
   AI_MONTHLY_BUDGET_USD: z.literal('50').default('50'),
   OPENAI_API_KEY: optional,

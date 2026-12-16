@@ -5,7 +5,7 @@ import type { Lang } from './format';
 import { confidenceLevel, levelKey, parts, percent, supportKey, type ConfidenceParts, type Level } from './confidence-level';
 import './confidence.css';
 
-// intent: students see words only ("Source support: Strong"); the score is not calibrated against
+// intent: students see words only ("Source relevance: High"); the score is not calibrated against
 // verified outcomes, so a percentage would read as a probability of being right (review, 15 Dec 2026).
 // Admin views pass `numeric` and keep "Confidence: High 86%". Colour only reinforces the word, and the
 // accessible name is the same text a sighted reader sees.
@@ -32,7 +32,7 @@ function Bars(props: { level: Level }) {
   );
 }
 
-/** "Source support: Strong" for students, "Confidence: High 86%" with `numeric`. A missing score says so. */
+/** "Source relevance: High" for students, "Confidence: High 86%" with `numeric`. A missing score says so. */
 export function ConfidenceTag(props: { value: number | null; lang?: Lang | undefined; class?: string | undefined; numeric?: boolean | undefined }) {
   const label = () => t(props.lang, props.numeric ? 'confidence' : 'support');
   return (
