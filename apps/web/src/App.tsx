@@ -252,7 +252,12 @@ export default function App() {
       quota_exhausted: 'answersTemporary',
       no_approved_evidence: 'answersWaitingSources',
     };
-    return { key: reasons[answers.reason] ?? ('answersUnavailable' as StringKey), blocking: true };
+    // A provider failure stays reported until the next successful call, but the server admits asks
+    // again after a 30 s cooldown. Blocking Ask on it meant no call could ever clear it (16 Dec 2026).
+    return {
+      key: reasons[answers.reason] ?? ('answersUnavailable' as StringKey),
+      blocking: answers.reason !== 'provider_failed',
+    };
   };
   const answersUnavailable = () => !!answerState()?.blocking;
   // Questions also search the web by default (owner decision, 18 Nov 2026): there is no opt-in
