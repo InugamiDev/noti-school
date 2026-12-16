@@ -16,6 +16,21 @@ use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 pub const VERSION: &str = "discovery-v1";
+const SEARCH_TIMEOUT: Duration = Duration::from_secs(10);
+// A stale cached page is refreshed before retrieval, so the answer waits for it; a slow refresh is cut
+// short and the answer goes on without that page (measured: an 11.6 s refresh on 16 Dec 2026).
+const REFRESH_TIMEOUT: Duration = Duration::from_secs(8);
+const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
+
+enum Search {
+    Done(Vec<String>),
+    Call {
+        hash: String,
+        query: String,
+        domains: Vec<String>,
+        limit: Duration,
+    },
+}
 pub const SUB_BUDGET: Duration = Duration::from_secs(60);
 pub const MAX_FETCH: usize = 6;
 pub const MAX_EMBED: usize = 40;
@@ -86,45 +101,96 @@ impl Session {
             "embedded_chunks":self.embedded,"output_count":survivors,"limits":self.notes.iter().collect::<Vec<_>>()})
     }
 
-    async fn search(
+    // intent: a search is planned (cache, quota, time left) under &mut self, then the provider calls of
+    // one ask run concurrently, then results are recorded. TinyFish search takes 3-7 s (measured
+    // 16 Dec 2026), so two sequential searches doubled the wait. status: done | confidence: high
+    async fn plan_search(
         &mut self,
         s: &AppState,
         institution: Uuid,
         query: &str,
         domains: &[String],
         language: &str,
-    ) -> Result<Vec<String>> {
+    ) -> Result<Search> {
         let pool = s.pool()?;
         let hash = web::search_hash(query, domains, language);
         if let Some(urls) = web::cached_search(pool, institution, &hash).await? {
             self.cached_searches += 1;
-            return Ok(urls);
+            return Ok(Search::Done(urls));
         }
         if s.web.health() == Some(WebError::Quota) {
             self.notes.insert("quota_exhausted");
-            return Ok(vec![]);
+            return Ok(Search::Done(vec![]));
         }
         let Some(left) = self.remaining() else {
-            return Ok(vec![]);
+            return Ok(Search::Done(vec![]));
         };
         if !web::take_usage(pool, institution, "search", 1, self.search_limit).await? {
             self.notes.insert("quota_exhausted");
-            return Ok(vec![]);
+            return Ok(Search::Done(vec![]));
         }
         self.searches += 1;
-        let call = s.web.search(&self.key, query, domains, language);
-        match tokio::time::timeout(left.min(Duration::from_secs(10)), call).await {
-            Ok(Ok(hits)) => {
+        Ok(Search::Call {
+            hash,
+            query: query.to_owned(),
+            domains: domains.to_vec(),
+            limit: left.min(SEARCH_TIMEOUT),
+        })
+    }
+    async fn call_search(
+        s: &AppState,
+        key: &str,
+        language: &str,
+        plan: Search,
+    ) -> (
+        Search,
+        Option<std::result::Result<Vec<crate::tinyfish::SearchHit>, WebError>>,
+    ) {
+        let Search::Call {
+            query,
+            domains,
+            limit,
+            ..
+        } = &plan
+        else {
+            return (plan, None);
+        };
+        let call = s.web.search(key, query, domains, language);
+        // None after a Call means the time limit ended the search.
+        let result = tokio::time::timeout(*limit, call).await.ok();
+        (plan, result)
+    }
+    async fn finish_search(
+        &mut self,
+        s: &AppState,
+        institution: Uuid,
+        language: &str,
+        (plan, result): (
+            Search,
+            Option<std::result::Result<Vec<crate::tinyfish::SearchHit>, WebError>>,
+        ),
+    ) -> Result<Vec<String>> {
+        match (plan, result) {
+            (Search::Done(urls), _) => Ok(urls),
+            (
+                Search::Call {
+                    hash,
+                    query,
+                    domains,
+                    ..
+                },
+                Some(Ok(hits)),
+            ) => {
                 let params = json!({"include_domains":domains,"language":language,"page":1,"query_chars":query.chars().count()});
-                web::store_search(pool, institution, &hash, params, &hits).await?;
+                web::store_search(s.pool()?, institution, &hash, params, &hits).await?;
                 Ok(hits.into_iter().map(|h| h.url).collect())
             }
-            Ok(Err(e)) => {
-                self.web_failure(e);
+            (Search::Call { .. }, None) => {
+                self.notes.insert("timeout");
                 Ok(vec![])
             }
-            Err(_) => {
-                self.notes.insert("timeout");
+            (Search::Call { .. }, Some(Err(e))) => {
+                self.web_failure(e);
                 Ok(vec![])
             }
         }
@@ -136,6 +202,7 @@ impl Session {
         &mut self,
         run: &Run<'_>,
         targets: Vec<(String, Option<web::Doc>)>,
+        cap: Duration,
     ) -> Result<Vec<web::Stored>> {
         let s = run.state;
         let pool = s.pool()?;
@@ -162,7 +229,7 @@ impl Session {
             _ => None,
         };
         let call = s.web.fetch(&self.key, &urls, etag.as_deref());
-        let fetched = match tokio::time::timeout(left.min(Duration::from_secs(30)), call).await {
+        let fetched = match tokio::time::timeout(left.min(cap), call).await {
             Ok(Ok(f)) => f,
             Ok(Err(e)) => {
                 self.web_failure(e);
@@ -312,7 +379,7 @@ impl Session {
                 targets.push((hit.url.clone(), Some(doc)));
             }
         }
-        let stored = self.fetch(run, targets).await?;
+        let stored = self.fetch(run, targets, REFRESH_TIMEOUT).await?;
         self.embed(run, question, &stored).await
     }
 
@@ -328,19 +395,31 @@ impl Session {
         let s = run.state;
         let pool = s.pool()?;
         let mut urls = Vec::new();
-        if !space.domains.is_empty() {
-            urls.extend(
-                self.search(s, run.institution, &b.question, &space.domains, &b.language)
-                    .await?,
-            );
-        }
+        // Domain-restricted results come first, then the open search; both calls run at once.
+        let domain = if space.domains.is_empty() {
+            Search::Done(vec![])
+        } else {
+            self.plan_search(s, run.institution, &b.question, &space.domains, &b.language)
+                .await?
+        };
         let open = if space.personal {
             b.question.clone()
         } else {
             format!("{} {}", b.question, space.name)
         };
+        let open = self
+            .plan_search(s, run.institution, &open, &[], &b.language)
+            .await?;
+        let (domain, open) = tokio::join!(
+            Self::call_search(s, &self.key, &b.language, domain),
+            Self::call_search(s, &self.key, &b.language, open),
+        );
         urls.extend(
-            self.search(s, run.institution, &open, &[], &b.language)
+            self.finish_search(s, run.institution, &b.language, domain)
+                .await?,
+        );
+        urls.extend(
+            self.finish_search(s, run.institution, &b.language, open)
                 .await?,
         );
         let mut seen = BTreeSet::new();
@@ -372,7 +451,7 @@ impl Session {
                 }
             }
         }
-        let stored = self.fetch(run, targets).await?;
+        let stored = self.fetch(run, targets, FETCH_TIMEOUT).await?;
         sources.extend(stored.iter().map(|s| s.source));
         self.embed(run, &b.question, &stored).await?;
         if sources.is_empty() {
