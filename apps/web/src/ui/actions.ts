@@ -25,9 +25,11 @@ export function createActions(explain: (error: unknown) => string = errorText) {
       if (!disposed) { setMessage(explain(e)); setFailed(true); }
     } finally {
       if (!disposed) setBusy(false);
-      // Re-rendered lists drop focus to the page; land it on the outcome instead.
+      // Re-rendered lists drop focus to the page; land it on the outcome instead. The outcome line sits
+      // at the end of the page, so focus must not scroll there: the reader stays where they clicked and
+      // the line is pinned to the bottom of the viewport by CSS (Danny, 16 Dec 2026).
       queueMicrotask(() => {
-        if (!disposed && document.activeElement === document.body) line?.focus();
+        if (!disposed && document.activeElement === document.body) line?.focus({ preventScroll: true });
       });
     }
   };

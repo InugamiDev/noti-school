@@ -624,6 +624,10 @@ button.admin-quiet {
   outline: none;
 }
 .admin-message:not(:empty) {
+  /* Pinned in view while the console is on screen, so an outcome is seen without scrolling to it. */
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
   display: inline-block;
   padding: 10px 16px;
   border-radius: var(--r-md);
