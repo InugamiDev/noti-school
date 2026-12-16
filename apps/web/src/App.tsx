@@ -93,6 +93,24 @@ const citationParam = (query: string) => {
 type NavigateEvent = Event & { navigationType?: string };
 
 // intent: stable prompt-first HTML with truthful service state; status: implemented.
+// intent: HCMIU suggestions are questions an approved document answers directly (checked against the
+// stored passages on 16 Dec 2026: final/midterm exam notices HK I 2026-27, tuition notices, scholarship
+// regulation 877/QĐ-ĐHQT, Chỉ thị 37 notice). Update them when those documents are archived.
+const hcmiuSuggestions: Record<Lang, string[]> = {
+  vi: [
+    'Thi cuối kỳ học kỳ I năm học 2026-2027 diễn ra từ ngày nào đến ngày nào?',
+    'Học phí mỗi học kỳ của ngành Công nghệ Sinh học khóa 2026 là bao nhiêu?',
+    'Đến trễ bao nhiêu phút thì không được dự thi cuối kỳ?',
+    'Điểm rèn luyện phải đạt loại gì để được xét học bổng học tập?',
+  ],
+  en: [
+    'When is the Semester I 2026-2027 final exam period?',
+    'How much is the tuition per semester for Biotechnology, intake 2026?',
+    'How late can I arrive before I am not allowed into a final exam?',
+    'How do I pay tuition at HCMIU?',
+  ],
+};
+
 export default function App() {
   const readCallback = () => {
     // An older invitation link (#invitation=<token>) is rewritten to the account route as it is read.
@@ -971,9 +989,11 @@ export default function App() {
                   <span lang={siteLanguage()}>{t(siteLanguage(), 'heroSuggestions')}</span>
                   <For
                     each={
-                      siteLanguage() === 'vi'
-                        ? ['Tôi có thể tìm sổ tay sinh viên ở đâu?', 'Làm sao để tìm đúng mẫu đơn môn học?', 'Where can I find the student handbook?']
-                        : ['Where can I find the student handbook?', 'How do I find the right course form?', 'Tôi có thể tìm quy chế học vụ ở đâu?']
+                      selected()?.slug === 'hcmiu'
+                        ? hcmiuSuggestions[siteLanguage()]
+                        : siteLanguage() === 'vi'
+                          ? ['Tôi có thể tìm sổ tay sinh viên ở đâu?', 'Làm sao để tìm đúng mẫu đơn môn học?', 'Where can I find the student handbook?']
+                          : ['Where can I find the student handbook?', 'How do I find the right course form?', 'Tôi có thể tìm quy chế học vụ ở đâu?']
                     }
                   >
                     {(question) => (
