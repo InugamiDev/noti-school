@@ -54,6 +54,7 @@ pub struct Session {
     searches: usize,
     cached_searches: usize,
     pages: usize,
+    attachment_pages: usize,
     notes: BTreeSet<&'static str>,
 }
 impl Session {
@@ -75,6 +76,7 @@ impl Session {
             searches: 0,
             cached_searches: 0,
             pages: 0,
+            attachment_pages: 0,
             notes: BTreeSet::new(),
         })
     }
@@ -302,8 +304,15 @@ impl Session {
                 }));
         }
         // Attached PDFs on an allowed host are read and stored with the notice that links them.
-        let attached =
-            crate::attachments::collect(run.state, run.institution, final_url.as_str()).await;
+        let mut attached = String::new();
+        if self.attachment_pages < crate::attachments::PAGES_PER_ASK
+            && let Some(left) = self.remaining()
+        {
+            self.attachment_pages += 1;
+            attached =
+                crate::attachments::collect(run.state, run.institution, final_url.as_str(), left)
+                    .await;
+        }
         let with_attachments;
         let page = if attached.is_empty() {
             page

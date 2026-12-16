@@ -12,6 +12,8 @@ use uuid::Uuid;
 pub const MAX_ATTACHMENTS: usize = 4;
 /// Appended text is cut here so one notice cannot flood the chunk store.
 pub const MAX_TEXT_CHARS: usize = 200_000;
+/// Pages whose attachments are read during one answer; the rest are read on a later fetch.
+pub const PAGES_PER_ASK: usize = 2;
 /// The whole attachment phase of one page, including every download and parse.
 pub const PHASE_TIMEOUT: Duration = Duration::from_secs(25);
 
@@ -123,7 +125,7 @@ pub fn render(parts: &[(String, Vec<String>)]) -> String {
 
 /// Reads `page_url` (HTML) and its attached PDFs. Any failure skips that item; nothing here fails the
 /// answer, because the page text alone is still stored.
-pub async fn collect(s: &AppState, institution: Uuid, page_url: &str) -> String {
+pub async fn collect(s: &AppState, institution: Uuid, page_url: &str, limit: Duration) -> String {
     let Ok(mut allow) = ssrf::allowed_hosts(s, institution).await else {
         return String::new();
     };
@@ -185,7 +187,7 @@ pub async fn collect(s: &AppState, institution: Uuid, page_url: &str) -> String 
         }
         parts
     };
-    match tokio::time::timeout(PHASE_TIMEOUT, work).await {
+    match tokio::time::timeout(limit.min(PHASE_TIMEOUT), work).await {
         Ok(parts) => render(&parts),
         Err(_) => String::new(),
     }
