@@ -8,7 +8,7 @@ import Pagination, { pageSuffix } from './Pagination';
 import { SourceRow, formatLabel, type SourceItem, type VersionItem } from './CollectionPreview';
 import { DownloadButton, fileName } from './ui/Download';
 import { formatDate, type Lang } from './ui/format';
-import { t } from './ui/i18n';
+import { t, tx } from './ui/i18n';
 import { ConfidenceDetails } from './ui/Confidence';
 import { FetchedDate, OriginTag } from './ui/Origin';
 import './ui/sources.css';
@@ -30,30 +30,32 @@ export const documentHref = (sourceId: string, versionId: string, locate?: { pag
 };
 
 /** Student-facing wording for review states; approved needs no extra words. */
-const statusWords: Record<VersionItem['status'], string> = {
-  draft: 'Draft · not yet published',
-  quarantined: 'Held for safety checks',
-  pending_review: 'Awaiting review',
-  approved: '',
-  archived: '',
-  failed: 'Could not be processed',
+const statusWords: Record<VersionItem['status'], [string, string]> = {
+  draft: ['Draft · not yet published', 'Bản nháp · chưa công bố'],
+  quarantined: ['Held for safety checks', 'Đang được kiểm tra an toàn'],
+  pending_review: ['Awaiting review', 'Đang chờ duyệt'],
+  approved: ['', ''],
+  archived: ['', ''],
+  failed: ['Could not be processed', 'Không xử lý được'],
 };
-const indexingWords: Record<VersionItem['indexing'], string> = {
-  pending: 'Being prepared for search',
-  running: 'Being prepared for search',
-  ready: '',
-  failed: 'Not searchable right now',
-  disabled: 'Not used for answers',
+const indexingWords: Record<VersionItem['indexing'], [string, string]> = {
+  pending: ['Being prepared for search', 'Đang chuẩn bị cho tìm kiếm'],
+  running: ['Being prepared for search', 'Đang chuẩn bị cho tìm kiếm'],
+  ready: ['', ''],
+  failed: ['Not searchable right now', 'Hiện chưa tìm kiếm được'],
+  disabled: ['Not used for answers', 'Không dùng để trả lời'],
 };
+const pick = (lang: Lang, pair: [string, string]) => (lang === 'vi' ? pair[1] : pair[0]);
 
-export function validity(v: VersionItem) {
-  if (ended(v)) return `Ended ${formatDate(v.effective_until!)}`;
+export function validity(v: VersionItem, lang: Lang = 'en') {
+  const d = (value: string) => formatDate(value, lang);
+  if (ended(v)) return tx(lang, `Ended ${d(v.effective_until!)}`, `Hết hiệu lực từ ${d(v.effective_until!)}`);
   if (v.effective_from) {
-    const from = `In effect from ${formatDate(v.effective_from)}`;
-    return v.effective_until ? `${from} until ${formatDate(v.effective_until)}` : from;
+    const from = tx(lang, `In effect from ${d(v.effective_from)}`, `Có hiệu lực từ ${d(v.effective_from)}`);
+    return v.effective_until ? `${from} ${tx(lang, 'until', 'đến')} ${d(v.effective_until)}` : from;
   }
-  if (v.effective_until) return `In effect until ${formatDate(v.effective_until)}`;
-  return v.status === 'archived' ? '' : t('en', 'inEffect');
+  if (v.effective_until) return tx(lang, `In effect until ${d(v.effective_until)}`, `Có hiệu lực đến ${d(v.effective_until)}`);
+  return v.status === 'archived' ? '' : t(lang, 'inEffect');
 }
 
 export default function Sources(props: {
@@ -61,6 +63,8 @@ export default function Sources(props: {
   source?: string;
   citation?: string;
   lang?: Lang;
+  /** A signed-in reader is not offered a sign-in link next to an error. */
+  signedIn?: boolean;
   /** The citation belongs to the reader's private space, where a kept page reads "Saved by you". */
   personal?: boolean | undefined;
   /** Closes the citation reader; rendered as a close button when supplied. */
@@ -164,31 +168,34 @@ export default function Sources(props: {
   return (
     <section class="sources">
       <Show when={!props.citation && !props.source}>
-        <h1 tabIndex={-1}>Sources</h1>
-        <p class="muted">Original documents available to your account, with their current editions.</p>
+        <h1 tabIndex={-1}>{tx(lang(), 'Sources', 'Nguồn')}</h1>
+        <p class="muted">{tx(lang(), 'Original documents available to your account, with their current editions.', 'Tài liệu gốc mà tài khoản của bạn được xem, kèm phiên bản hiện hành.')}</p>
       </Show>
       <Show when={props.source}>
         <a class="back-link" href="#/sources">
           <ArrowLeft size={16} aria-hidden="true" />
-          All sources
+          {tx(lang(), 'All sources', 'Tất cả nguồn')}
         </a>
         {/* Always rendered so route focus lands here; the title fills in once loaded. */}
         <h1 tabIndex={-1} class="source-title">
-          {source()?.title ?? 'Source document'}
+          {source()?.title ?? tx(lang(), 'Source document', 'Tài liệu nguồn')}
         </h1>
       </Show>
       <Show when={!props.institution}>
         <p class="notice">
-          The collection is unavailable. Please return when the institution list is available.
+          {tx(lang(), 'The collection is unavailable. Please return when the institution list is available.', 'Bộ tài liệu hiện chưa khả dụng. Vui lòng quay lại khi danh sách trường đã sẵn sàng.')}
         </p>
       </Show>
       <Show when={loading()}>
-        <LoadingStatus>{props.citation ? 'Opening the passage…' : 'Loading sources…'}</LoadingStatus>
+        <LoadingStatus>{props.citation ? tx(lang(), 'Opening the passage…', 'Đang mở đoạn trích…') : tx(lang(), 'Loading sources…', 'Đang tải nguồn…')}</LoadingStatus>
         <SkeletonList rows={props.citation ? 1 : 4} />
       </Show>
       <Show when={error()}>
         <div class="notice" role="alert">
-          {errorText(error())} <a href="#/auth">Sign in</a>
+          {errorText(error(), lang())}{' '}
+          <Show when={!props.signedIn}>
+            <a href="#/auth">{t(lang(), 'signIn')}</a>
+          </Show>
         </div>
       </Show>
       <Show when={sources()}>
@@ -197,7 +204,7 @@ export default function Sources(props: {
             <Show when={data().items.length}>
               <div class="source-filters">
                 <label class="source-search">
-                  <span class="source-search-label">Search documents</span>
+                  <span class="source-search-label">{tx(lang(), 'Search documents', 'Tìm tài liệu')}</span>
                   <span class="source-search-field">
                     <Search size={18} aria-hidden="true" />
                     <input
@@ -205,20 +212,20 @@ export default function Sources(props: {
                       type="search"
                       value={query()}
                       onInput={(e) => setQuery(e.currentTarget.value)}
-                      placeholder="Title, e.g. regulation"
+                      placeholder={tx(lang(), 'Title, e.g. regulation', 'Tên tài liệu, ví dụ: quy chế')}
                       autocomplete="off"
                     />
                   </span>
                 </label>
                 <Show when={formats().length > 1}>
-                  <div class="format-chips" role="group" aria-label="Filter by format">
+                  <div class="format-chips" role="group" aria-label={tx(lang(), 'Filter by format', 'Lọc theo định dạng')}>
                     <button
                       type="button"
                       class="chip-button"
                       aria-pressed={format() === ''}
                       onClick={() => setFormat('')}
                     >
-                      All formats
+                      {tx(lang(), 'All formats', 'Mọi định dạng')}
                     </button>
                     <For each={formats()}>
                       {(kind) => (
@@ -235,13 +242,13 @@ export default function Sources(props: {
                   </div>
                 </Show>
                 <Show when={data().next_cursor || cursor()}>
-                  <p class="source-filter-hint">Search covers the documents on this page.</p>
+                  <p class="source-filter-hint">{tx(lang(), 'Search covers the documents on this page.', 'Tìm kiếm chỉ áp dụng cho tài liệu ở trang này.')}</p>
                 </Show>
               </div>
             </Show>
             <Show when={filtering()}>
               <p class="source-count" role="status">
-                {visible().length} of {data().items.length} documents
+                {tx(lang(), `${visible().length} of ${data().items.length} documents`, `${visible().length} trên ${data().items.length} tài liệu`)}
               </p>
             </Show>
             <For
@@ -251,21 +258,22 @@ export default function Sources(props: {
                   when={filtering()}
                   fallback={
                     <div class="source-empty">
-                      <p>No sources are available to your account yet.</p>
+                      <p>{tx(lang(), 'No sources are available to your account yet.', 'Tài khoản của bạn chưa có nguồn nào.')}</p>
                       <p>
-                        <a href="#/auth">Redeem an invitation</a> from your institution, or <a href="#/help">read how collections are added</a>.
+                        <a href="#/auth">{tx(lang(), 'Redeem an invitation', 'Dùng lời mời')}</a>{tx(lang(), ' from your institution, or ', ' từ trường của bạn, hoặc ')}<a href="#/help">{tx(lang(), 'read how collections are added', 'xem cách thêm bộ tài liệu')}</a>.
                       </p>
                     </div>
                   }
                 >
                       <div class="source-empty">
                     <p>
-                      No documents on this page match
-                      {query().trim() ? ` “${query().trim()}”` : ' that format'}.
+                      {query().trim()
+                        ? tx(lang(), `No documents on this page match “${query().trim()}”.`, `Không có tài liệu nào ở trang này khớp với “${query().trim()}”.`)
+                        : tx(lang(), 'No documents on this page match that format.', 'Không có tài liệu nào ở trang này có định dạng đó.')}
                     </p>
                     <button type="button" onClick={clearFilters}>
                       <X size={16} aria-hidden="true" />
-                      Clear search
+                      {tx(lang(), 'Clear search', 'Xóa tìm kiếm')}
                     </button>
                   </div>
                 </Show>
@@ -277,7 +285,7 @@ export default function Sources(props: {
               cursor={cursor()}
               next={data().next_cursor}
               change={changePage}
-              label="Source pages"
+              label={tx(lang(), 'Source pages', 'Các trang nguồn')}
             />
           </>
         )}
@@ -290,17 +298,17 @@ export default function Sources(props: {
               <Show when={safeLink(s().original_url)}>
                 {(url) => (
                   <a href={url()} target="_blank" rel="noopener noreferrer">
-                    {t('en', 'publisherPage')} <ExternalLink size={16} aria-hidden="true" />
+                    {t(lang(), 'publisherPage')} <ExternalLink size={16} aria-hidden="true" />
                   </a>
                 )}
               </Show>
             </p>
-            <h2 class="versions-heading">Editions</h2>
+            <h2 class="versions-heading">{tx(lang(), 'Editions', 'Các phiên bản')}</h2>
             <For
               each={versions()?.items}
               fallback={
                 <Show when={versions()}>
-                  <p class="muted">No editions of this document are available yet.</p>
+                  <p class="muted">{tx(lang(), 'No editions of this document are available yet.', 'Tài liệu này chưa có phiên bản nào.')}</p>
                 </Show>
               }
             >
@@ -308,7 +316,7 @@ export default function Sources(props: {
                 const isCurrent = () => v.id === s().current_version_id && v.status !== 'archived' && !ended(v);
                 const old = () => v.status === 'archived' || ended(v);
                 const note = () =>
-                  [statusWords[v.status], v.status === 'approved' ? indexingWords[v.indexing] : '']
+                  [pick(lang(), statusWords[v.status]), v.status === 'approved' ? pick(lang(), indexingWords[v.indexing]) : '']
                     .filter(Boolean)
                     .join(' · ');
                 return (
@@ -316,23 +324,23 @@ export default function Sources(props: {
                     <div class="version-head">
                       <h3>{v.label}</h3>
                       <Show when={isCurrent()}>
-                        <span class="chip chip-current">{t('en', 'current')}</span>
+                        <span class="chip chip-current">{t(lang(), 'current')}</span>
                       </Show>
                       <Show when={!isCurrent() && old()}>
-                        <span class="chip chip-old">{t('en', 'superseded')}</span>
+                        <span class="chip chip-old">{t(lang(), 'superseded')}</span>
                       </Show>
                     </div>
-                    <Show when={validity(v)}>{(text) => <p>{text()}</p>}</Show>
+                    <Show when={validity(v, lang())}>{(text) => <p>{text()}</p>}</Show>
                     <Show when={note()}>{(text) => <p class="version-note">{text()}</p>}</Show>
                     <div class="version-actions">
                       <a href={documentHref(s().id, v.id)}>
                         <BookOpen size={16} aria-hidden="true" />
-                        Open original version
+                        {tx(lang(), 'Open original version', 'Mở phiên bản gốc')}
                       </a>
                       <DownloadButton
                         href={scoped(props.institution, '/versions/{version_id}/file', { version_id: v.id })}
                         filename={fileName(s().title, v.label, s().kind)}
-                        label={`${t('en', 'downloadOriginal')} (${formatLabel(s().kind)})`}
+                        label={`${t(lang(), 'downloadOriginal')} (${formatLabel(s().kind)})`}
                       />
                     </div>
                   </article>
@@ -347,7 +355,7 @@ export default function Sources(props: {
           cursor={versionCursor()}
           next={versions()?.next_cursor}
           change={setVersionCursor}
-          label="Version pages"
+          label={tx(lang(), 'Version pages', 'Các trang phiên bản')}
         />
       </Show>
       <Show when={evidence()}>
@@ -368,7 +376,7 @@ export default function Sources(props: {
             return text && squash(text) !== squash(e().quote) ? text : undefined;
           };
           return (
-            <article class="reader" ref={reader} tabIndex={-1} aria-label="Source citation">
+            <article class="reader" ref={reader} tabIndex={-1} aria-label={tx(lang(), 'Source citation', 'Trích dẫn nguồn')}>
               <Show when={props.onClose}>
                 <button type="button" class="reader-close" aria-label={t(lang(), 'closePassage')} onClick={() => props.onClose?.()}>
                   <X size={18} aria-hidden="true" />
@@ -401,7 +409,7 @@ export default function Sources(props: {
                 </p>
               </Show>
               <Show when={expired()}>
-                <p class="notice">Expired version · historical citation</p>
+                <p class="notice">{tx(lang(), 'Expired version · historical citation', 'Phiên bản hết hiệu lực · trích dẫn lưu trữ')}</p>
               </Show>
               <blockquote>{e().quote}</blockquote>
               <Show when={fuller()}>

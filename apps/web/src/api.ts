@@ -50,9 +50,9 @@ export async function request<T>(
   const stopped = (error: unknown) =>
     init.signal?.aborted || (owned && scope.aborted)
       ? error
-      : new RequestError(path === '/api/v1/answers'
-        ? 'Stopped waiting for a response. Processing may continue. Submit the same question to check the same operation.'
-        : 'Connection unavailable. Please try again.');
+      : path === '/api/v1/answers'
+        ? new RequestError('Stopped waiting for a response. Processing may continue. Submit the same question to check the same operation.', 0, 'stopped')
+        : new RequestError('Connection unavailable. Please try again.', 0, 'connection');
   try {
     response = await fetch(path, {
       ...init,
@@ -84,6 +84,8 @@ export async function request<T>(
       budget_exhausted: 'Answers are paused for this month. Please browse the source collection.',
       conflict: 'This item changed or is already being processed. Refresh before trying again.',
       invalid_request: 'Please check the form and try again.',
+      not_found: 'This item does not exist, or your account cannot see it yet.',
+      rate_limited: 'Too many requests. Please wait a moment and try again.',
     };
     throw new RequestError(
       messages[code] || 'This action is unavailable. Please try again later.',
@@ -94,7 +96,7 @@ export async function request<T>(
   if (!schema) return undefined as T;
   const result = schema.safeParse(value);
   if (!result.success)
-    throw new RequestError('The response could not be read safely. Please try again later.', response.status);
+    throw new RequestError('The response could not be read safely. Please try again later.', response.status, 'unreadable');
   return result.data;
 }
 // AbortSignal.any is newer than the ES2022 baseline; combine manually where it is missing.
@@ -142,10 +144,26 @@ export function safeLink(value: string | null) {
   }
 }
 export const readAnswer = validateAnswer;
-export function errorText(value: unknown) {
-  return value instanceof RequestError
-    ? value.message
-    : 'This action could not be completed. Please try again.';
+// intent: show API failures in the interface language; the English text stays on RequestError.message.
+// status: done; confidence: high
+const errorVi: Record<string, string> = {
+  unauthenticated: 'Vui lòng đăng nhập để tiếp tục. Bản nháp của bạn vẫn được giữ.',
+  forbidden: 'Tài khoản của bạn không có quyền truy cập bộ tài liệu này.',
+  not_found: 'Mục này không có hoặc tài khoản của bạn chưa được cấp quyền xem.',
+  provider_unavailable: 'Tạm thời chưa thể trả lời. Bạn vẫn có thể xem các nguồn được phép truy cập.',
+  budget_exhausted: 'Tính năng trả lời tạm dừng trong tháng này. Vui lòng xem bộ tài liệu nguồn.',
+  conflict: 'Mục này đã thay đổi hoặc đang được xử lý. Hãy tải lại trước khi thử lại.',
+  invalid_request: 'Vui lòng kiểm tra lại biểu mẫu và thử lại.',
+  rate_limited: 'Bạn thao tác quá nhanh. Vui lòng đợi một chút rồi thử lại.',
+  stopped: 'Đã ngừng chờ phản hồi. Hệ thống có thể vẫn đang xử lý. Gửi lại cùng câu hỏi để kiểm tra.',
+  connection: 'Không có kết nối. Vui lòng thử lại.',
+  unreadable: 'Không thể đọc phản hồi một cách an toàn. Vui lòng thử lại sau.',
+  unavailable: 'Thao tác này hiện chưa thực hiện được. Vui lòng thử lại sau.',
+};
+export function errorText(value: unknown, lang: 'en' | 'vi' = 'en') {
+  if (!(value instanceof RequestError))
+    return lang === 'vi' ? 'Không thể hoàn tất thao tác. Vui lòng thử lại.' : 'This action could not be completed. Please try again.';
+  return lang === 'vi' ? (errorVi[value.code] ?? 'Thao tác này hiện chưa thực hiện được. Vui lòng thử lại sau.') : value.message;
 }
 export function saveDraft(value: string, owner = 'anonymous', conversation?: { id: string; institution: string }) {
   try {

@@ -59,7 +59,7 @@ export default function History(props: {
         <SkeletonList rows={3} />
       </Show>
       <Show when={props.historyError}>
-        <p role="alert" class="notice">{errorText(props.historyError)}</p>
+        <p role="alert" class="notice">{errorText(props.historyError, props.lang)}</p>
       </Show>
       <ol class="conversation-list">
         <For
@@ -175,7 +175,7 @@ export function DeleteConversation(props: {
       if (owner.aborted) return;
       location.hash = '/history';
     } catch (e) {
-      if (!owner.aborted) setError(errorText(e));
+      if (!owner.aborted) setError(errorText(e, props.lang));
     } finally {
       setDeleting(false);
     }

@@ -380,6 +380,8 @@ const strings = {
   askNeedsAccountTitle: { en: 'Sign in to get your answer', vi: 'Đăng nhập để nhận câu trả lời' },
   askNeedsAccountBody: { en: 'noti.school is an invitation-only pilot. Your question is kept in this tab; it will be waiting after you sign in.', vi: 'noti.school là bản thí điểm chỉ dành cho người được mời. Câu hỏi của bạn được giữ trong tab này và sẽ chờ sau khi bạn đăng nhập.' },
   askNoInvitation: { en: 'No invitation yet?', vi: 'Chưa có lời mời?' },
+  notMemberTitle: { en: 'Your account has not joined this school yet', vi: 'Tài khoản của bạn chưa tham gia trường này' },
+  notMemberBody: { en: 'You are signed in, but your account is not a member of {school}. Open the invitation link from your email to join. If you have no invitation, ask the school administrator for one.', vi: 'Bạn đã đăng nhập nhưng tài khoản chưa là thành viên của {school}. Hãy mở liên kết lời mời trong email để tham gia. Nếu chưa có lời mời, hãy liên hệ quản trị viên của trường.' },
   coverageNoneShort: { en: 'no documents yet', vi: 'chưa có tài liệu' },
   coverageEmptyTitle: { en: 'No university documents here yet', vi: 'Trường này chưa có tài liệu' },
   coverageEmptyBody: { en: '{school} has not added any approved documents to noti.school, so questions cannot be answered from its rules yet.', vi: '{school} chưa thêm tài liệu đã duyệt nào vào noti.school, nên chưa thể trả lời câu hỏi theo quy định của trường.' },

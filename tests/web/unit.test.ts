@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { endpoint, request, safeLink, readAnswer, RequestError, takeAuthCallback, legacyInvitationHash } from '../../apps/web/src/api.ts';
+import { endpoint, request, safeLink, readAnswer, RequestError, errorText, takeAuthCallback, legacyInvitationHash } from '../../apps/web/src/api.ts';
 import { emailAtDomain, invitationToken, isWebmail, OperatorEmailDomain, OperatorEmailDomainPage, problemKey, saasEndpoint, suggestSlug } from '../../apps/web/src/saas.ts';
 import { readRequest } from '../../apps/web/src/site/request.ts';
 import { byRegistration, methodsLine } from '../../apps/web/src/site/access.ts';
@@ -199,4 +199,14 @@ test('management failures become one localised line and never echo the server',(
   assert.equal(t('en','emailDomainPending'),'Waiting for noti.school to verify');
   assert.match(t('en','answersNotEnabled'),/^Answers are not enabled yet\./);
   assert.notEqual(t('vi','answersNotEnabled'),t('en','answersNotEnabled'));
+});
+
+test('API errors follow the interface language; a non-member 404 is explained', () => {
+  const missing = new RequestError('This item does not exist, or your account cannot see it yet.', 404, 'not_found');
+  assert.equal(errorText(missing), missing.message);
+  assert.match(errorText(missing, 'vi'), /chưa được cấp quyền/);
+  assert.match(errorText(new RequestError('x', 0, 'connection'), 'vi'), /kết nối/);
+  assert.match(errorText(new RequestError('x', 500, 'core_unavailable'), 'vi'), /Thao tác này/);
+  assert.match(errorText(new Error('raw'), 'vi'), /Không thể hoàn tất/);
+  assert.match(fill(t('vi', 'notMemberBody'), { school: 'HCMIU' }), /HCMIU/);
 });

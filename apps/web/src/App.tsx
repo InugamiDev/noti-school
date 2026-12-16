@@ -456,7 +456,7 @@ export default function App() {
     !!answerConversation() && !turns().length && !busy() && (restored.loading || (me.loading && !me()));
   const restoreError = () => {
     if (!answerConversation() || turns().length || busy() || restoring()) return '';
-    if (restored.error) return errorText(restored.error);
+    if (restored.error) return errorText(restored.error, siteLanguage());
     if (!member()) return 'Sign in with a member account to reopen this conversation.';
     if (restored() && !restored()!.length) return 'This conversation has no answers or was deleted.';
     return '';
@@ -597,7 +597,7 @@ export default function App() {
       setInstitution(space.id);
       setSpaceNote(undefined);
     } catch (e) {
-      setSpaceNote(sameAccount() ? { kind: 'error', text: errorText(e) } : undefined);
+      setSpaceNote(sameAccount() ? { kind: 'error', text: errorText(e, siteLanguage()) } : undefined);
     }
   }
   async function ask(event: SubmitEvent) {
@@ -608,6 +608,11 @@ export default function App() {
     setFeedback('');
     if (!institution()) {
       setError('The institution list is unavailable. Please try again later.');
+      return;
+    }
+    // A signed-in account without a membership gets a join hint, not an API 404 about a missing item.
+    if (me() && !member()) {
+      setError(fill(t(siteLanguage(), 'notMemberBody'), { school: selected()?.name ?? '' }));
       return;
     }
     const previous = conversation();
@@ -717,7 +722,7 @@ export default function App() {
       // Ambiguous outcomes (stop, disconnect, timeout, conflict) keep the key for an explicit replay.
       if (isDefinitiveOutcome(e)) retireOperation(key);
       if (!active.signal.aborted && owner === accessScope() && controller === active) {
-        setError(errorText(e), isAuthError(e));
+        setError(errorText(e, siteLanguage()), isAuthError(e));
         setTurns((list) => list.filter((turn) => turn !== pendingTurn));
         if (!draft()) updateDraft(question);
       }
@@ -1130,7 +1135,19 @@ export default function App() {
                 <Show
                   when={documentRoute()}
                   keyed
-                  fallback={<Sources institution={institution()} source={route().split('/')[2] || ''} />}
+                  fallback={
+                    <Show
+                      when={!me() || member()}
+                      fallback={
+                        <section class="sources" lang={siteLanguage()}>
+                          <h1 tabIndex={-1}>{t(siteLanguage(), 'notMemberTitle')}</h1>
+                          <p class="notice" role="status">{fill(t(siteLanguage(), 'notMemberBody'), { school: selected()?.name ?? '' })}</p>
+                        </section>
+                      }
+                    >
+                      <Sources institution={institution()} source={route().split('/')[2] || ''} lang={siteLanguage()} signedIn={!!me()} />
+                    </Show>
+                  }
                 >
                   {(doc) => (
                     <DocumentView institution={institution()} source={doc.source} version={doc.version} query={query()} />

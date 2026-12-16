@@ -9,7 +9,7 @@ import Sources from './Sources';
 import { scoped } from './App';
 import { SourceList, TurnView, type Turn } from './Thread';
 import { DeleteConversation } from './History';
-import { fill, t } from './ui/i18n';
+import { fill, t, tx } from './ui/i18n';
 import { formatDate, type Lang } from './ui/format';
 
 // intent: one conversation screen for live and reopened conversations: a uniform thread, a sources
@@ -84,7 +84,7 @@ export default function AnswerView(props: {
   const title = () => {
     const first = props.turns[0];
     if (first?.question) return first.question;
-    return first?.answer ? `${t(ui(), 'conversationFrom')} ${formatDate(first.answer.created_at, lang())}` : 'Your answer';
+    return first?.answer ? `${t(ui(), 'conversationFrom')} ${formatDate(first.answer.created_at, lang())}` : tx(ui(), 'Your answer', 'Câu trả lời của bạn');
   };
   // The title clamps at two lines, so a long first question keeps its bubble (hideQuestion below).
   const empty = () => !props.turns.length && !props.busy && !props.restoring;
@@ -292,7 +292,7 @@ export default function AnswerView(props: {
                               });
                               if (!owner.aborted) props.setFeedbackMessage('Feedback received. Thank you.');
                             } catch (err) {
-                              if (!owner.aborted) props.setFeedbackMessage(errorText(err));
+                              if (!owner.aborted) props.setFeedbackMessage(errorText(err, ui()));
                             }
                           }}
                         >
@@ -332,10 +332,10 @@ export default function AnswerView(props: {
           <div class="notice" role="alert">
             <p>{props.error}</p>
             <Show when={props.authError}>
-              <a href="#/auth">Sign in</a>
+              <a href="#/auth">{t(ui(), 'signIn')}</a>
             </Show>
             <Show when={!props.authError}>
-              <a href="#/sources">Browse sources</a>
+              <a href="#/sources">{tx(ui(), 'Browse sources', 'Xem nguồn')}</a>
               {' '}·{' '}
               <button
                 type="button"
