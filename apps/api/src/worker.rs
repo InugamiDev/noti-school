@@ -96,11 +96,22 @@ pub(crate) async fn reclaim_keys(db: &sqlx::PgPool) -> Result<u64> {
     Ok(sqlx::query(sqlx::AssertSqlSafe(format!("WITH selected AS MATERIALIZED (SELECT k.operation_id FROM product.idempotency_keys k WHERE {reclaimable} ORDER BY k.expires_at,k.operation_id LIMIT 100 FOR UPDATE OF k SKIP LOCKED) DELETE FROM product.idempotency_keys k USING selected WHERE k.operation_id=selected.operation_id", reclaimable=crate::ingestion::RECLAIMABLE_KEY))).execute(db).await?.rows_affected())
 }
 
+/// Passages embedded back to back in one worker cycle before other queues get a turn.
+const INDEX_BURST: usize = 32;
+
 pub async fn run(s: AppState) {
     let mut interval = tokio::time::interval(std::time::Duration::from_secs(2));
     loop {
         interval.tick().await;
-        let _ = tick(&s).await;
+        // intent: a new document is searchable in seconds, not minutes. Each tick embeds one passage;
+        // before 16 Dec 2026 the loop waited 2 s and ran a slow ontology call between passages, so a
+        // 9-passage PDF took about 4 minutes. Queued passages now run back to back (bounded per cycle,
+        // budget admission still runs on every tick), then the ontology queue. status: done
+        for _ in 0..INDEX_BURST {
+            if !matches!(tick(&s).await, Ok(true)) {
+                break;
+            }
+        }
         let _ = crate::ontology::tick(&s).await;
         if let Some(db) = &s.db {
             // Ontology jobs whose actor lost access or whose root expired cannot reserve; fail them visibly.
