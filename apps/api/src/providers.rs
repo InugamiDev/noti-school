@@ -291,12 +291,16 @@ pub fn generated(value: Value) -> Result<Generated> {
 //         refused nearly every answerable question. Conflict and the evidence gate now use
 //         "more likely than not"; the strict guard stays on each generated claim (>= 0.9).
 // status: done | confidence: medium (4 live questions measured; widen the EN/VI eval set)
+// Claim benchmark (16 Dec 2026, 36 EN/VI claims on 6 HCMIU documents, see the final-report
+// benchmark folder): wrong claims scored <= 0.06 and correct claims >= 0.66 on claim support, so 0.9
+// refused a correct claim (an English claim on a Vietnamese fee table, 0.66 to 0.78) and 0.6 refused
+// none. The cut-off is 0.6; widen the set before tightening or loosening it again.
 /// A Jev conflict probability at or above this means the sources conflict.
 pub const JEV_CONFLICT_AT: f64 = 0.5;
 /// Evidence gate: a passage is kept, and the set is sufficient, at or above this probability.
 pub const JEV_EVIDENCE_AT: f64 = 0.5;
 /// Every generated claim must be supported at or above this probability.
-pub const JEV_CLAIM_AT: f64 = 0.9;
+pub const JEV_CLAIM_AT: f64 = 0.6;
 // Evidence IDs alone are insufficient: every atomic claim needs a separate Jev support result.
 pub fn validate_claims(
     claims: &[Claim],
